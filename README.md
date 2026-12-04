@@ -10,8 +10,11 @@ interactive 3D architecture explorer with guided tours.
    refusing, citations that are checked against the code). Appendix A lists every change from v1.
 2. **Style candidates** — [`previews/`](previews/). Four style packs drawn by one shared engine from
    the same four sample maps (a web SaaS, a compiler, an ML research repo, flight-controller firmware).
-3. **Next** — pick a style; it is then written into §8 of the prompt and the whole thing is
-   consolidated into the skill.
+3. **UI style catalogue** — [`previews/ui-styles.html`](previews/ui-styles.html). One hundred interface
+   styles as flat swatches (colour, type, radius, stroke, shadow, material; no 3D parts), for choosing
+   the look of the chrome separately from the spatial arrangement. Click cards to collect numbers.
+4. **Next** — pick a UI style and an arrangement; both are then written into §8 of the prompt and the
+   whole thing is consolidated into the skill.
 
 ## Looking at the styles
 
@@ -69,5 +72,6 @@ previews/
 ├── src/style-*.js             one file per style pack
 ├── vendor/                    pinned three.js bundle, hash, licence
 ├── dist/                      built single-file previews
-└── shots/                     screenshots
+├── shots/                     screenshots
+└── ui-styles.html             100 UI style swatches (standalone page, no build step)
 ```

@@ -1,0 +1,409 @@
+<!DOCTYPE html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>repo3d UI 风格目录</title>
+<style>
+  /* Layout: a neutral page of ten families, ten swatch cards each. Every swatch is the same tiny piece of interface
+     (eyebrow, title, panel with two chips and a link, two buttons, palette) drawn only from that style's tokens. */
+  :root {
+    color-scheme: light;
+    --c-bg: #f2f3f5; --c-panel: #ffffff; --c-ink: #171a21; --c-muted: #5b6474; --c-line: rgba(23, 26, 33, .13);
+    --c-pick: #1f5fe0; --c-pick-ink: #ffffff; --c-bar: rgba(255, 255, 255, .94); --c-tag: #eceff4;
+    --c-font: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { color-scheme: dark; --c-bg: #0f1218; --c-panel: #181c24; --c-ink: #e8ecf3; --c-muted: #9aa4b5; --c-line: rgba(232, 236, 243, .15); --c-pick: #7fa9ff; --c-pick-ink: #0b1220; --c-bar: rgba(24, 28, 36, .94); --c-tag: #232936; }
+  }
+  :root[data-theme="dark"] { color-scheme: dark; --c-bg: #0f1218; --c-panel: #181c24; --c-ink: #e8ecf3; --c-muted: #9aa4b5; --c-line: rgba(232, 236, 243, .15); --c-pick: #7fa9ff; --c-pick-ink: #0b1220; --c-bar: rgba(24, 28, 36, .94); --c-tag: #232936; }
+
+  * { box-sizing: border-box; }
+  html { height: 100%; }
+  body { min-height: 100%; margin: 0; padding: 0 0 92px; background: var(--c-bg); color: var(--c-ink); font: 14px/1.5 var(--c-font); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; }
+  .wrap { max-width: 1500px; margin: 0 auto; padding: 0 20px; }
+
+  .top { padding: 28px 0 14px; }
+  .top h1 { margin: 0 0 6px; font-size: 24px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
+  .top h1 span { margin-left: 8px; font-size: 14px; font-weight: 400; color: var(--c-muted); letter-spacing: 0; }
+  .top p { margin: 0; max-width: 76ch; color: var(--c-muted); }
+  .top p b { color: var(--c-ink); font-weight: 600; }
+
+  .fam { position: sticky; top: 0; z-index: 20; background: var(--c-bar); border-bottom: 1px solid var(--c-line); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .fam .wrap { display: flex; gap: 6px; padding-top: 8px; padding-bottom: 8px; overflow-x: auto; scrollbar-width: none; }
+  .fam button { flex: none; padding: 5px 11px; border: 1px solid var(--c-line); border-radius: 999px; background: transparent; cursor: pointer; font-size: 13px; white-space: nowrap; }
+  .fam button b { margin-right: 5px; font-weight: 700; }
+  .fam button:hover { background: var(--c-tag); }
+
+  section { padding-top: 26px; scroll-margin-top: 52px; }
+  section[hidden] { display: none; }
+  section h2 { display: flex; align-items: baseline; gap: 10px; margin: 0 0 12px; font-size: 17px; font-weight: 700; }
+  section h2 i { font-style: normal; font-weight: 400; font-size: 13px; color: var(--c-muted); }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(252px, 1fr)); gap: 16px; }
+
+  .card { position: relative; display: flex; flex-direction: column; padding: 0; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-panel); overflow: hidden; text-align: left; cursor: pointer; transition: box-shadow .12s, transform .12s; }
+  .card:hover { box-shadow: 0 6px 20px rgba(0, 0, 0, .12); }
+  .card:focus-visible { outline: 3px solid var(--c-pick); outline-offset: 2px; }
+  .card[aria-pressed="true"] { border-color: var(--c-pick); box-shadow: 0 0 0 3px var(--c-pick); }
+  .card[hidden] { display: none; }
+  .cap { display: block; padding: 9px 12px 11px; border-top: 1px solid var(--c-line); }
+  .cap-1 { display: flex; align-items: center; gap: 7px; min-width: 0; }
+  .num { flex: none; font: 600 11.5px/1 ui-monospace, "SF Mono", Menlo, Consolas, monospace; color: var(--c-muted); }
+  .nm { flex: none; font-weight: 650; font-size: 13.5px; white-space: nowrap; }
+  .zh { flex: 1 1 auto; min-width: 0; font-size: 12.5px; color: var(--c-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .tag { flex: none; padding: 1px 6px; border-radius: 4px; background: var(--c-tag); font-size: 10.5px; color: var(--c-muted); white-space: nowrap; }
+  .ck { flex: none; position: relative; width: 18px; height: 18px; border: 1.5px solid var(--c-line); border-radius: 50%; }
+  .card[aria-pressed="true"] .ck { border-color: var(--c-pick); background: var(--c-pick); }
+  .card[aria-pressed="true"] .ck::after { content: ""; position: absolute; left: 5px; top: 2px; width: 4px; height: 8px; border: solid var(--c-pick-ink); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .ds { display: block; margin-top: 3px; font-size: 12px; line-height: 1.45; color: var(--c-muted); }
+
+  .bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; background: var(--c-bar); border-top: 1px solid var(--c-line); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); }
+  .bar .wrap { display: flex; align-items: center; gap: 10px; padding-top: 10px; padding-bottom: 10px; }
+  .bar p { flex: 1 1 auto; min-width: 0; margin: 0; font-size: 13.5px; max-height: 3.1em; overflow: auto; user-select: text; -webkit-user-select: text; }
+  .bar p.is-empty { color: var(--c-muted); }
+  .bar button { flex: none; padding: 7px 14px; border: 1px solid var(--c-line); border-radius: 8px; background: transparent; cursor: pointer; white-space: nowrap; }
+  .bar button:hover { background: var(--c-tag); }
+  .bar button[aria-pressed="true"] { border-color: var(--c-pick); color: var(--c-pick); }
+  .bar button.go { border-color: var(--c-pick); background: var(--c-pick); color: var(--c-pick-ink); font-weight: 600; }
+  .bar button:disabled { opacity: .45; cursor: default; }
+  .fam button:focus-visible, .bar button:focus-visible { outline: 2px solid var(--c-pick); outline-offset: 2px; }
+
+  /* The swatch. Every visual property comes from a token; the defaults below are a plain light style. */
+  .sw {
+    --bg: #ffffff; --bgi: none; --bgs: auto; --sf: #f4f4f5; --sfi: none; --ink: #111111; --sink: var(--ink);
+    --mut: color-mix(in srgb, var(--ink) 64%, var(--bg)); --ln: color-mix(in srgb, var(--ink) 20%, transparent); --pln: var(--ln);
+    --ac: #2563eb; --aci: #ffffff; --ac2: var(--ac); --d1: var(--ac); --d2: var(--ac2);
+    --r: 8px; --bw: 1px; --bs: solid; --sh: none; --bf: none; --tf: none; --cp: none;
+    --fe: var(--fb); --hw: 700; --hi: normal; --ht: none; --hl: -.01em; --hs: 22px; --hc: var(--ink); --ts: none;
+    --cr: 999px; --cbw: 1px; --cln: color-mix(in srgb, var(--sink) 28%, transparent); --csf: transparent; --csh: none;
+    --br: var(--r); --bbg: var(--ac); --bi: none; --bsh: none; --bbw: 1px; --bln: transparent; --bt: none; --bl: 0; --btf: none; --bcp: none;
+    --gbg: transparent; --gink: var(--ink); --gbw: 1px; --gln: var(--ln); --gsh: none;
+    --ov: none; --ovs: auto; --ovo: 1; --lk: color-mix(in srgb, var(--sink) 55%, transparent);
+    position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 7px; height: 192px; padding: 14px 16px; overflow: hidden;
+    background-color: var(--bg); background-image: var(--bgi); background-size: var(--bgs); color: var(--ink); font-family: var(--fb); font-size: 12px; line-height: 1.3;
+  }
+  .sw::after { content: ""; position: absolute; inset: 0; z-index: 3; pointer-events: none; background-image: var(--ov); background-size: var(--ovs); opacity: var(--ovo); }
+  .sw > span { position: relative; z-index: 1; }
+  .sw-eye { display: block; font: 500 9.5px/1.2 var(--fe); letter-spacing: .14em; text-transform: uppercase; color: var(--mut); white-space: nowrap; }
+  .sw-h { display: block; padding-right: 2px; font-family: var(--fh); font-weight: var(--hw); font-style: var(--hi); font-size: var(--hs); line-height: 1.15; letter-spacing: var(--hl); text-transform: var(--ht); color: var(--hc); text-shadow: var(--ts); white-space: nowrap; }
+  .sw-p { display: flex; align-items: center; gap: 6px; min-height: 42px; margin-top: 3px; padding: 9px 10px; background-color: var(--sf); background-image: var(--sfi); color: var(--sink); border: var(--bw) var(--bs) var(--pln); border-radius: var(--r); box-shadow: var(--sh); -webkit-backdrop-filter: var(--bf); backdrop-filter: var(--bf); transform: var(--tf); clip-path: var(--cp); }
+  .sw-chip { flex: none; display: inline-flex; align-items: center; gap: 5px; padding: 3px 8px; font-size: 10.5px; line-height: 1.2; white-space: nowrap; border: var(--cbw) solid var(--cln); border-radius: var(--cr); background: var(--csf); color: var(--cink, var(--sink)); box-shadow: var(--csh); }
+  .sw-chip i { width: 6px; height: 6px; border-radius: 50%; background: var(--d1); }
+  .sw-chip.b i { background: var(--d2); }
+  .sw-lk { flex: none; margin-left: auto; overflow: visible; }
+  .sw-lk path { fill: none; stroke: var(--lk); stroke-width: 1.4; }
+  .sw-lk .a { fill: var(--d1); } .sw-lk .b { fill: var(--d2); } .sw-lk .c { fill: none; stroke: var(--lk); stroke-width: 1.4; }
+  .sw-row { display: flex; align-items: center; gap: 8px; margin-top: auto; }
+  .sw-b1, .sw-b2 { flex: none; padding: 5px 12px; font: 600 11px/1.3 var(--fb); border-radius: var(--br); white-space: nowrap; text-transform: var(--bt); letter-spacing: var(--bl); }
+  .sw-b1 { background-color: var(--bbg); background-image: var(--bi); color: var(--aci); border: var(--bbw) solid var(--bln); box-shadow: var(--bsh); transform: var(--btf); clip-path: var(--bcp); }
+  .sw-b2 { background: var(--gbg); color: var(--gink); border: var(--gbw) solid var(--gln); box-shadow: var(--gsh); }
+  .sw-dots { flex: none; display: flex; gap: 3px; margin-left: auto; }
+  .sw-dots i { width: 10px; height: 10px; border-radius: 50%; box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 32%, transparent); }
+  .k-gt .sw-h { display: inline-block; align-self: flex-start; background-image: var(--hg); -webkit-background-clip: text; background-clip: text; color: transparent; -webkit-text-fill-color: transparent; }
+  .k-hud .sw-p::before, .k-hud .sw-p::after { content: ""; position: absolute; width: 9px; height: 9px; border: 2px solid var(--ac); }
+  .k-hud .sw-p::before { top: -2px; left: -2px; border-right: 0; border-bottom: 0; }
+  .k-hud .sw-p::after { right: -2px; bottom: -2px; border-left: 0; border-top: 0; }
+
+  @media (max-width: 640px) {
+    .wrap { padding: 0 12px; } .top { padding-top: 18px; } .top h1 span { display: block; margin: 4px 0 0; }
+    .bar .wrap { flex-wrap: wrap; } .bar p { flex-basis: 100%; }
+  }
+  @media (prefers-reduced-motion: reduce) { .card { transition: none; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="top">
+    <h1>100 种 UI 风格<span>repo3d 界面风格目录</span></h1>
+    <p>点卡片即可选中，可以多选；底部会汇总编号，复制后发回给我。这里<b>只比较界面语言</b>：配色、字体、圆角、描边、阴影与材质，每张卡都是同一小块界面，不渲染 3D 部件。3D 的空间排布（塔、图纸、梯田、环）是另一项选择，可以和任何一种风格组合。</p>
+  </header>
+</div>
+<nav class="fam" aria-label="风格分组"><div class="wrap" id="fam"></div></nav>
+<main class="wrap" id="list"></main>
+<div class="bar" role="region" aria-label="已选风格">
+  <div class="wrap">
+    <p id="picks" class="is-empty" aria-live="polite"></p>
+    <button type="button" id="only" aria-pressed="false">只看已选</button>
+    <button type="button" id="clear">清空</button>
+    <button type="button" id="copy" class="go">复制</button>
+  </div>
+</div>
+<script>
+(function () {
+  'use strict';
+
+  /* System font stacks only: nothing is downloaded, so a style shows the closest face the reader's machine has. */
+  var F = {
+    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", "PingFang SC", "Microsoft YaHei", sans-serif',
+    helv: '"Helvetica Neue", Helvetica, Arial, "Liberation Sans", sans-serif',
+    hum: '"Gill Sans", "Gill Sans MT", Optima, Candara, "Trebuchet MS", sans-serif',
+    geo: '"Avenir Next", Avenir, Futura, "Century Gothic", "Segoe UI", system-ui, sans-serif',
+    heavy: 'Impact, Haettenschweiler, "Arial Narrow Bold", "Arial Black", sans-serif',
+    serif: '"Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif',
+    times: '"Times New Roman", Times, "Liberation Serif", serif',
+    didone: 'Didot, "Bodoni MT", "Bodoni 72", "Playfair Display", Georgia, serif',
+    slab: 'Rockwell, "Rockwell Nova", "Roboto Slab", "Courier New", serif',
+    type: '"American Typewriter", "Courier New", Courier, monospace',
+    mono: 'ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Liberation Mono", monospace',
+    round: 'ui-rounded, "SF Pro Rounded", "Arial Rounded MT Bold", "Hiragino Maru Gothic ProN", Nunito, system-ui, sans-serif',
+    hand: '"Bradley Hand", "Segoe Print", "Comic Sans MS", "Chalkboard SE", cursive',
+    comic: '"Comic Sans MS", "Chalkboard SE", "Comic Neue", cursive',
+    deco: 'Copperplate, "Copperplate Gothic Light", "Engravers MT", Didot, serif',
+    cooper: '"Cooper Black", "Cooper Std", Rockwell, Georgia, serif',
+    tah: 'Tahoma, Verdana, Geneva, "DejaVu Sans", sans-serif',
+    chi: 'Chicago, Charcoal, Geneva, Tahoma, sans-serif',
+    euro: 'Eurostile, "Bank Gothic", Microgramma, "Square 721", "Arial Black", sans-serif'
+  };
+
+  var FAM = [
+    ['A', '极简', 'Minimal'], ['B', '编辑与印刷', 'Editorial & Print'], ['C', '技术与制图', 'Technical & Drafting'],
+    ['D', '专业暗色', 'Dark Pro'], ['E', '代码配色', 'Code Themes'], ['F', '玻璃与材质', 'Glass & Material'],
+    ['G', '大胆图形', 'Bold & Graphic'], ['H', '活泼柔和', 'Playful & Soft'], ['I', '复古怀旧', 'Retro'],
+    ['J', '自然、工艺与未来', 'Nature, Craft & Future']
+  ];
+
+  var BEVEL = 'inset -1px -1px #0a0a0a,inset 1px 1px #fff,inset -2px -2px #808080,inset 2px 2px #dfdfdf';
+  var PX4 = '-4px 0 0 #000,4px 0 0 #000,0 -4px 0 #000,0 4px 0 #000';
+  var PX3 = '-3px 0 0 #000,3px 0 0 #000,0 -3px 0 #000,0 3px 0 #000';
+  var SCAN = 'repeating-linear-gradient(0deg,rgba(0,0,0,.35) 0 1px,transparent 1px 3px)';
+
+  /* [English name, Chinese name, one line, tokens, flags (t = current trend, p = has a 3D preview), extra class] */
+  var S = [
+    /* A 极简 */
+    ['Swiss Grid', '瑞士网格', '白底、红色强调、粗无衬线、严格的网格', 'bg:#ffffff;bgi:linear-gradient(90deg,rgba(17,17,17,.07) 1px,transparent 1px);bgs:25% 100%;sf:#f1f1ee;ink:#111111;ac:#e2231a;aci:#ffffff;ac2:#111111;r:0;bw:0;fh:helv;fb:helv;hw:800;hl:-.035em;hs:27px;cr:0;br:0'],
+    ['Mono Ink', '纯黑白', '只有黑、白和一条细线', 'bg:#ffffff;sf:#ffffff;ink:#000000;ac:#000000;aci:#ffffff;ac2:#8a8a8a;r:2px;pln:#000;fh:sans;fb:sans;hw:600;cr:2px;cln:#000;br:2px;gln:#000'],
+    ['Soft Neutral', '柔和中性', '暖灰底、圆角、低对比，安静耐看', 'bg:#f4f2ee;sf:#fbfaf7;ink:#3a3733;ac:#6f6a61;aci:#ffffff;ac2:#b9a98f;r:14px;pln:rgba(58,55,51,.08);sh:0 1px 2px rgba(58,55,51,.06);fh:sans;fb:sans;hw:600;br:10px'],
+    ['Scandinavian', '北欧', '冷白、浅木色与雾蓝', 'bg:#f5f6f4;sf:#ffffff;ink:#26323a;ac:#4f7a8c;aci:#ffffff;ac2:#d9b38c;r:10px;pln:rgba(38,50,58,.1);fh:geo;fb:geo;hw:600;hl:0;br:999px'],
+    ['Japandi', '侘寂日式', '米色纸感、墨色、朱红点缀、大留白', 'bg:#efe9df;sf:#f7f3ea;ink:#2b2a27;ac:#2b2a27;aci:#f7f3ea;ac2:#b4452c;r:2px;pln:rgba(43,42,39,.16);fh:serif;fb:sans;hw:500;hl:.04em;hs:21px;cr:2px;br:2px'],
+    ['Whitespace SaaS', '留白 SaaS', '纯白、细边框、蓝紫强调，最常见的产品风', 'bg:#ffffff;sf:#ffffff;ink:#0f172a;mut:#64748b;ac:#4f46e5;aci:#ffffff;ac2:#0ea5e9;r:12px;pln:#e5e7eb;sh:0 1px 2px rgba(15,23,42,.05);fh:sans;fb:sans;hw:700;hl:-.025em;br:8px;cln:#e5e7eb', 't'],
+    ['Hairline', '线框', '全部用 1px 细线勾勒，不填色', 'bg:#fafafa;sf:transparent;ink:#1c1c1c;ac:#1c1c1c;bbg:transparent;aci:#1c1c1c;bln:#1c1c1c;ac2:#1c1c1c;r:0;pln:#1c1c1c;fh:sans;fb:sans;hw:300;hl:.01em;hs:25px;cr:0;cln:#1c1c1c;br:0;gln:rgba(28,28,28,.35)'],
+    ['Muji Paper', '素纸', '再生纸底色、深褐文字、几乎没有装饰', 'bg:#ebe6da;sf:#e2dccd;ink:#4a4238;ac:#7b2d26;aci:#f3efe6;ac2:#8c8473;r:3px;bw:0;fh:sans;fb:sans;hw:500;hl:.02em;hs:21px;cr:3px;br:3px'],
+    ['Airy Pastel', '清透粉彩', '极浅的粉彩渐变配白卡片', 'bg:#f6f4ff;bgi:linear-gradient(135deg,#f3f0ff,#eef8ff 55%,#fff3f6);sf:#ffffff;ink:#3b3663;ac:#7c6cf0;aci:#ffffff;ac2:#f7a8c4;r:16px;pln:rgba(139,124,246,.18);sh:0 6px 18px rgba(139,124,246,.12);fh:round;fb:round;hw:700;br:999px'],
+    ['Graphite', '石墨', '中性深灰、白字、一个冷色强调', 'bg:#2a2c30;sf:#34373c;ink:#eceef1;ac:#eceef1;aci:#2a2c30;ac2:#7fb2ff;r:8px;pln:rgba(255,255,255,.08);fh:sans;fb:sans;hw:600;hl:-.02em;br:6px'],
+
+    /* B 编辑与印刷 */
+    ['Editorial Serif', '杂志衬线', '衬线斜体大标题、纸白底，Atelier 的界面气质', 'bg:#f6f3ee;sf:#fffdf9;ink:#1d1b18;ac:#1d1b18;aci:#f6f3ee;ac2:#b0522d;r:4px;pln:rgba(29,27,24,.14);fh:serif;fb:sans;hw:500;hi:italic;hs:26px;hl:-.01em;br:999px', 'p'],
+    ['Newsprint', '报纸', '灰白新闻纸、Times 粗标题、上粗下细的栏线', 'bg:#efece4;sf:#efece4;ink:#161616;ac:#161616;aci:#efece4;ac2:#9a1b1b;r:0;bw:0;sh:inset 0 3px 0 #161616,inset 0 -1px 0 #161616;fh:times;fb:times;hw:700;hs:27px;hl:-.02em;cr:0;br:0;gln:#161616'],
+    ['Risograph', '孔版印刷', '两色叠印、错版、荧光粉与群青', 'bg:#f4efe2;sf:#f4efe2;ink:#1b36a0;ac:#ff5a7a;aci:#14297a;ac2:#1b36a0;r:0;bw:2px;pln:#1b36a0;sh:5px 5px 0 #ff5a7a;fh:heavy;fb:sans;hw:400;ht:uppercase;hl:.01em;hs:26px;ts:3px 2px 0 rgba(255,90,122,.75);cr:0;cln:#1b36a0;br:0;bln:#1b36a0;gln:#1b36a0;ov:radial-gradient(rgba(27,54,160,.2) 1px,transparent 1.2px);ovs:4px 4px;ovo:.5', 't'],
+    ['Academic Paper', '学术论文', '论文排版感：白纸、衬线、三线表、引用蓝', 'bg:#ffffff;sf:#ffffff;ink:#111111;ac:#1a3f8f;aci:#ffffff;ac2:#8a1c1c;r:0;bw:0;sh:inset 0 1.5px 0 #111,inset 0 -1.5px 0 #111;fh:times;fb:times;hw:700;hs:23px;cr:0;cbw:0;br:2px;gbw:0;gink:#1a3f8f'],
+    ['Field Notes', '田野笔记', '点阵内页、打字机字体、铅笔灰与橙', 'bg:#f3ecd9;bgi:radial-gradient(rgba(60,50,30,.2) 1px,transparent 1.2px);bgs:12px 12px;sf:#fbf6e6;ink:#3b3426;ac:#b8421a;aci:#fff8ea;ac2:#4d6a57;r:3px;pln:rgba(59,52,38,.3);fh:type;fb:type;hw:700;hs:21px;cr:3px;br:3px'],
+    ['Bauhaus', '包豪斯', '红黄蓝三原色、几何形、无衬线大写', 'bg:#f2ead6;sf:#f2ead6;ink:#141414;ac:#d62a1e;aci:#ffffff;ac2:#1d4fa3;r:0;bw:2px;pln:#141414;fh:geo;fb:geo;hw:700;ht:uppercase;hl:.06em;hs:22px;csf:#f3c21b;cln:#141414;br:0;bbw:2px;bln:#141414;gbw:2px;gln:#141414'],
+    ['Art Deco', '装饰艺术', '黑金、对称、双金线与大写字距', 'bg:#101312;sf:#161a18;ink:#ecdcae;ac:#c9a24a;aci:#101312;ac2:#2e9c85;r:0;pln:#c9a24a;sh:inset 0 0 0 3px #161a18,inset 0 0 0 4px rgba(201,162,74,.5);fh:deco;fb:sans;hw:400;ht:uppercase;hl:.16em;hs:19px;cr:0;cln:rgba(201,162,74,.6);br:0;bt:uppercase;bl:.1em;gln:#c9a24a'],
+    ['Mid-century', '中古现代', '芥末黄、橄榄绿、赤陶橙，圆润的几何', 'bg:#efe3c8;sf:#f7eed8;ink:#3a2f24;ac:#b84a1f;aci:#fff6e6;ac2:#6b7a3a;r:18px 18px 18px 4px;pln:rgba(58,47,36,.18);fh:geo;fb:geo;hw:700;hs:23px;csf:#e2b33c;cln:transparent;br:999px'],
+    ['Brutalist Print', '粗野印刷', '超大黑体、压到边缘、单一警示色', 'bg:#e9e9e6;sf:#111111;sink:#e9e9e6;ink:#111111;ac:#ff3b00;aci:#111111;ac2:#e9e9e6;r:0;bw:0;fh:heavy;fb:helv;hw:400;ht:uppercase;hl:-.01em;hs:32px;cr:0;br:0;gln:#111;gbw:2px'],
+    ['Letterpress', '活版', '厚棉纸、压印凹感、深墨绿', 'bg:#eee8dc;sf:#eee8dc;ink:#23372f;ac:#23372f;aci:#eee8dc;ac2:#a23b2a;r:6px;bw:0;sh:inset 0 1px 2px rgba(35,55,47,.35),0 1px 0 #fff;fh:didone;fb:serif;hw:700;hs:24px;ts:0 1px 0 #fff;br:4px;bsh:inset 0 1px 2px rgba(0,0,0,.4),0 1px 0 #fff'],
+
+    /* C 技术与制图 */
+    ['Blueprint', '蓝图', '蓝晒图：深蓝底、白线、等宽大写，Blueprint 的界面', 'bg:#103a6b;bgi:linear-gradient(rgba(255,255,255,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.07) 1px,transparent 1px);bgs:16px 16px;sf:rgba(255,255,255,.04);ink:#eaf2ff;mut:#a9c3e6;ac:#eaf2ff;aci:#103a6b;ac2:#ff7b68;r:0;pln:rgba(234,242,255,.7);fh:mono;fb:mono;hw:600;ht:uppercase;hl:.08em;hs:19px;cr:0;cln:rgba(234,242,255,.5);br:0;bt:uppercase;bl:.06em;gln:rgba(234,242,255,.6)', 'p'],
+    ['Vellum Draft', '硫酸纸', '描图纸、铅笔线、红色批注', 'bg:#eee9dc;bgi:linear-gradient(rgba(60,70,90,.08) 1px,transparent 1px),linear-gradient(90deg,rgba(60,70,90,.08) 1px,transparent 1px);bgs:16px 16px;sf:rgba(255,255,255,.45);ink:#2d3440;ac:#2d3440;aci:#eee9dc;ac2:#c8321f;r:0;pln:#2d3440;fh:mono;fb:mono;hw:600;ht:uppercase;hl:.08em;hs:19px;cr:0;cln:rgba(45,52,64,.5);br:0;bt:uppercase;bl:.06em;gln:#2d3440'],
+    ['Terminal Green', '绿色终端', '黑底磷光绿、等宽、扫描线', 'bg:#030a05;sf:#030a05;ink:#39ff7a;mut:#27b85a;ac:#39ff7a;aci:#030a05;ac2:#b6ffce;r:0;pln:#1fa34d;bs:dashed;fh:mono;fb:mono;hw:700;hs:21px;ts:0 0 8px rgba(57,255,122,.6);cr:0;cln:#1fa34d;br:0;gln:#1fa34d;ovo:.5;ov:' + SCAN],
+    ['Amber CRT', '琥珀终端', '黑底琥珀字、单色显示器的余晖', 'bg:#0d0700;sf:#0d0700;ink:#ffb000;mut:#c58500;ac:#ffb000;aci:#0d0700;ac2:#ffe1a0;r:0;pln:#a86f00;fh:mono;fb:mono;hw:700;hs:21px;ts:0 0 8px rgba(255,176,0,.55);cr:0;cln:#a86f00;br:0;gln:#a86f00;ovo:.5;ov:' + SCAN],
+    ['Schematic', '电路原理图', '白底黑线、直角走线、元件标注', 'bg:#fbfbf7;sf:#fbfbf7;ink:#1a1a1a;ac:#1a1a1a;aci:#fbfbf7;ac2:#0a7d4f;r:0;pln:#1a1a1a;bw:1.5px;fh:mono;fb:mono;hw:500;hs:20px;ht:uppercase;hl:.04em;cr:0;cln:#1a1a1a;br:0;gln:#1a1a1a;lk:#0a7d4f'],
+    ['PCB', '电路板', '阻焊绿、镀金焊盘、丝印白字', 'bg:#0c4a36;bgi:linear-gradient(135deg,rgba(255,255,255,.04) 25%,transparent 25% 50%,rgba(255,255,255,.04) 50% 75%,transparent 75%);bgs:14px 14px;sf:#0a3d2d;ink:#f1f5ec;mut:#b9d3c4;ac:#d9b24a;aci:#0c2f24;ac2:#f1f5ec;r:4px;pln:#d9b24a;fh:mono;fb:mono;hw:700;ht:uppercase;hl:.06em;hs:19px;cln:#d9b24a;br:999px;gln:rgba(217,178,74,.7);lk:#d9b24a'],
+    ['CAD Dark', 'CAD 暗色', '黑底、青品红黄三种图层色、点阵栅格', 'bg:#0b0e11;bgi:radial-gradient(rgba(255,255,255,.16) 1px,transparent 1.2px);bgs:16px 16px;sf:#0b0e11;ink:#e6edf3;ac:#00e5ff;aci:#001318;ac2:#ff3df2;r:0;pln:#00e5ff;fh:mono;fb:mono;hw:500;hs:20px;ht:uppercase;hl:.05em;cr:0;cln:rgba(230,237,243,.4);br:0;gln:#ffe14a;gink:#ffe14a;lk:#ffe14a'],
+    ['Graph Paper', '方格纸', '方格纸、蓝色圆珠笔、手写批注感', 'bg:#fbfcfd;bgi:linear-gradient(rgba(64,132,214,.22) 1px,transparent 1px),linear-gradient(90deg,rgba(64,132,214,.22) 1px,transparent 1px);bgs:12px 12px;sf:rgba(255,255,255,.85);ink:#1e3a6e;ac:#1e3a6e;aci:#ffffff;ac2:#d1342f;r:2px;pln:#1e3a6e;fh:hand;fb:sans;hw:700;hs:24px;cr:2px;cln:rgba(30,58,110,.5);br:2px;gln:#1e3a6e'],
+    ['Isometric Tech', '等轴插画', '科技插画风：浅底、靛蓝与薄荷、硬投影', 'bg:#eef1fb;sf:#ffffff;ink:#1b1f4b;ac:#4353ff;aci:#ffffff;ac2:#2fd6a3;r:6px;pln:#1b1f4b;bw:1.5px;sh:4px 4px 0 #c5cbf5;fh:geo;fb:geo;hw:700;hs:22px;br:6px;bsh:3px 3px 0 #1b1f4b;cln:#1b1f4b'],
+    ['Data Ink', '数据墨水', '米白、细衬线，颜色只留给数据', 'bg:#fffff8;sf:#fffff8;ink:#111111;ac:#111111;bbg:transparent;aci:#111111;bln:#111;ac2:#a00000;r:0;bw:0;sh:inset 0 -1px 0 rgba(17,17,17,.3);fh:serif;fb:serif;hw:400;hi:italic;hs:25px;cr:0;cbw:0;br:0;gbw:0;gink:#a00000;lk:#a00000'],
+
+    /* D 专业暗色 */
+    ['Midnight Slate', '午夜石板', '蓝灰深色、柔和分层，久看不累', 'bg:#0f172a;sf:#1e293b;ink:#e2e8f0;mut:#94a3b8;ac:#38bdf8;aci:#0b1220;ac2:#a78bfa;r:10px;pln:rgba(148,163,184,.18);fh:sans;fb:sans;hw:700;hl:-.02em;br:8px'],
+    ['Product Dark', '产品暗色', '近黑底、发丝边、顶部一抹紫色辉光', 'bg:#08090a;bgi:radial-gradient(120% 80% at 50% -20%,rgba(94,106,210,.3),transparent 60%);sf:rgba(255,255,255,.03);ink:#f7f8f8;mut:#8a8f98;ac:#5e6ad2;aci:#ffffff;ac2:#f7f8f8;r:8px;pln:rgba(255,255,255,.09);fh:sans;fb:sans;hw:600;hl:-.03em;hs:23px;cr:6px;br:6px;bsh:inset 0 1px 0 rgba(255,255,255,.2)', 't'],
+    ['OLED Black', '纯黑', '纯黑底、白字、一个亮色', 'bg:#000000;sf:#0c0c0c;ink:#ffffff;mut:#8e8e93;ac:#ffffff;aci:#000000;ac2:#30d158;r:14px;pln:#1f1f1f;fh:sans;fb:sans;hw:700;hl:-.02em;br:999px'],
+    ['Carbon', '碳黑', '工业感：碳灰、直角、蓝色功能色', 'bg:#161616;sf:#262626;ink:#f4f4f4;mut:#a8a8a8;ac:#0f62fe;aci:#ffffff;ac2:#42be65;r:0;bw:0;sh:inset 0 -1px 0 #6f6f6f;fh:helv;fb:helv;hw:400;hs:24px;hl:0;csf:#393939;cln:transparent;br:0;gln:#f4f4f4'],
+    ['Aurora Dark', '极光', '深底上的青绿到紫色光晕', 'bg:#070b14;bgi:radial-gradient(90% 70% at 15% 0%,rgba(45,212,191,.35),transparent 60%),radial-gradient(80% 70% at 95% 10%,rgba(139,92,246,.4),transparent 60%);sf:rgba(255,255,255,.06);ink:#eef6ff;mut:#a9b8cc;ac:#2dd4bf;bi:linear-gradient(90deg,#2dd4bf,#8b5cf6);aci:#04121a;ac2:#8b5cf6;r:14px;pln:rgba(255,255,255,.12);fh:sans;fb:sans;hw:700;hl:-.02em;br:999px', 't'],
+    ['Obsidian Purple', '黑曜紫', '紫黑底、淡紫文字，笔记软件的气质', 'bg:#1a1626;sf:#231e33;ink:#dcd7f0;ac:#a78bfa;aci:#1a1626;ac2:#f0abfc;r:8px;pln:rgba(167,139,250,.2);fh:sans;fb:sans;hw:700;br:6px'],
+    ['Deep Forest', '深林', '墨绿底、米白字、苔藓绿与琥珀', 'bg:#0f1f1a;sf:#162a23;ink:#e8efe6;ac:#9bd08a;aci:#0f1f1a;ac2:#e5b567;r:10px;pln:rgba(232,239,230,.12);fh:serif;fb:sans;hw:500;hs:24px;br:8px'],
+    ['Ember', '余烬', '炭黑底、橙红强调，温暖的暗色', 'bg:#16110f;sf:#211916;ink:#f3e9e2;ac:#ff6b35;aci:#1a0d07;ac2:#ffc078;r:8px;pln:rgba(243,233,226,.1);fh:sans;fb:sans;hw:700;hl:-.02em;br:8px'],
+    ['Dim Grey', '暗灰', '不够黑的暗色：中灰分层，减少刺眼对比', 'bg:#22272e;sf:#2d333b;ink:#cdd9e5;mut:#8b98a6;ac:#539bf5;aci:#0f1620;ac2:#57ab5a;r:6px;pln:#444c56;fh:sans;fb:sans;hw:600;br:6px'],
+    ['Ink & Gold', '墨金', '墨黑配哑金细线，克制的高级感', 'bg:#0e0e10;sf:#141416;ink:#ece6d8;ac:#c8a96a;bbg:transparent;aci:#c8a96a;bln:#c8a96a;ac2:#ece6d8;r:2px;pln:rgba(200,169,106,.45);fh:didone;fb:sans;hw:400;hs:25px;hl:.02em;cr:2px;cln:rgba(200,169,106,.4);br:2px'],
+
+    /* E 代码配色 */
+    ['Nord', '极地', '极地冷蓝灰，低饱和', 'bg:#2e3440;sf:#3b4252;ink:#eceff4;mut:#a3abbb;ac:#88c0d0;aci:#2e3440;ac2:#a3be8c;r:6px;pln:#434c5e;fh:mono;fb:sans;hw:700;br:6px'],
+    ['Dracula', '德古拉', '紫粉高饱和的暗色', 'bg:#282a36;sf:#343746;ink:#f8f8f2;mut:#9aa3c7;ac:#bd93f9;aci:#282a36;ac2:#ff79c6;r:6px;pln:#44475a;fh:mono;fb:sans;hw:700;br:6px'],
+    ['Solarized Light', '日晒浅色', '米黄底、青灰字、经过校准的八个强调色', 'bg:#fdf6e3;sf:#eee8d5;ink:#586e75;hc:#073642;mut:#657b83;ac:#268bd2;aci:#fdf6e3;ac2:#2aa198;r:4px;pln:rgba(88,110,117,.2);fh:mono;fb:sans;hw:700;br:4px'],
+    ['Solarized Dark', '日晒深色', '深青底、同一套强调色', 'bg:#002b36;sf:#073642;ink:#93a1a1;hc:#eee8d5;mut:#839496;ac:#b58900;aci:#002b36;ac2:#2aa198;r:4px;pln:rgba(147,161,161,.2);fh:mono;fb:sans;hw:700;br:4px'],
+    ['Gruvbox', '复古暖调', '复古暖色暗底，黄与橄榄绿', 'bg:#282828;sf:#3c3836;ink:#ebdbb2;mut:#a89984;ac:#fabd2f;aci:#282828;ac2:#b8bb26;r:4px;pln:#504945;fh:mono;fb:sans;hw:700;br:4px'],
+    ['Catppuccin', '卡布奇诺', '柔和粉彩的暗色，奶油感', 'bg:#1e1e2e;sf:#313244;ink:#cdd6f4;mut:#a6adc8;ac:#cba6f7;aci:#1e1e2e;ac2:#f5c2e7;r:10px;pln:#45475a;fh:mono;fb:sans;hw:700;br:999px', 't'],
+    ['Tokyo Night', '东京夜', '霓虹夜色的蓝紫', 'bg:#1a1b26;sf:#24283b;ink:#c0caf5;mut:#8a93bd;ac:#7aa2f7;aci:#1a1b26;ac2:#bb9af7;r:6px;pln:#343a55;fh:mono;fb:sans;hw:700;br:6px'],
+    ['One Dark', '经典暗色', '最常见的编辑器暗色', 'bg:#282c34;sf:#21252b;ink:#abb2bf;hc:#e6e9ef;mut:#8b93a1;ac:#61afef;aci:#1b1f27;ac2:#98c379;r:4px;pln:#3a3f4b;fh:mono;fb:sans;hw:700;br:4px'],
+    ['Rosé Pine', '玫瑰松', '玫瑰与松木，低调的暗色', 'bg:#191724;sf:#1f1d2e;ink:#e0def4;mut:#908caa;ac:#ebbcba;aci:#191724;ac2:#c4a7e7;r:8px;pln:#2a2740;fh:mono;fb:sans;hw:700;br:8px'],
+    ['Monokai', '荧光', '高对比的荧光绿与品红', 'bg:#272822;sf:#34352d;ink:#f8f8f2;mut:#a59f85;ac:#a6e22e;aci:#272822;ac2:#f92672;r:2px;pln:#49483e;fh:mono;fb:sans;hw:700;br:2px'],
+
+    /* F 玻璃与材质 */
+    ['Liquid Glass', '液态玻璃', '高折射的透明层、边缘高光，背景色透出来', 'bg:#3a6df0;bgi:radial-gradient(60% 80% at 20% 20%,#ff9bd2,transparent 60%),radial-gradient(70% 90% at 85% 30%,#6ee7ff,transparent 60%),linear-gradient(135deg,#4f46e5,#0ea5e9);sf:rgba(255,255,255,.16);ink:#ffffff;mut:rgba(255,255,255,.85);ac:rgba(255,255,255,.28);aci:#ffffff;ac2:#ffffff;d1:#ffffff;d2:#ffe36e;r:22px;pln:rgba(255,255,255,.5);sh:inset 0 1px 1px rgba(255,255,255,.8),inset 0 -6px 12px rgba(255,255,255,.12),0 10px 28px rgba(10,20,80,.28);bf:blur(14px) saturate(1.8);fh:sans;fb:sans;hw:700;hl:-.02em;br:999px;bln:rgba(255,255,255,.6);bsh:inset 0 1px 1px rgba(255,255,255,.9),0 4px 12px rgba(10,20,80,.25);cln:rgba(255,255,255,.45);gln:rgba(255,255,255,.5)', 't'],
+    ['Glassmorphism', '毛玻璃', '深色渐变上的磨砂玻璃卡片', 'bg:#1b1140;bgi:radial-gradient(60% 80% at 15% 15%,#7c3aed,transparent 60%),radial-gradient(60% 80% at 90% 80%,#db2777,transparent 60%);sf:rgba(255,255,255,.1);ink:#ffffff;mut:rgba(255,255,255,.75);ac:#ffffff;aci:#2a1463;ac2:#f9a8d4;r:16px;pln:rgba(255,255,255,.25);sh:0 8px 24px rgba(0,0,0,.25);bf:blur(12px);fh:sans;fb:sans;hw:700;br:10px;cln:rgba(255,255,255,.3);gln:rgba(255,255,255,.4)', 't'],
+    ['Frosted Light', '浅色磨砂', '浅底、半透明白层、柔和阴影', 'bg:#e8eef7;bgi:radial-gradient(50% 70% at 20% 30%,#c7d7ff,transparent 60%),radial-gradient(50% 70% at 85% 70%,#ffd6e7,transparent 60%);sf:rgba(255,255,255,.6);ink:#1c2333;mut:#4f5a70;ac:#1c2333;aci:#ffffff;ac2:#5b7cfa;r:18px;pln:rgba(255,255,255,.9);sh:0 8px 24px rgba(40,60,120,.12);bf:blur(12px);fh:sans;fb:sans;hw:700;hl:-.02em;br:999px'],
+    ['Neumorphism', '新拟物', '同色的凸起与凹陷，靠双向阴影塑形', 'bg:#e4e8ee;sf:#e4e8ee;ink:#44506a;ac:#3b63d9;bbg:#e4e8ee;aci:#3b63d9;ac2:#f08a5d;r:16px;bw:0;sh:6px 6px 12px #c3c8d1,-6px -6px 12px #ffffff;fh:round;fb:round;hw:700;br:12px;bsh:4px 4px 8px #c3c8d1,-4px -4px 8px #fff;cbw:0;csh:inset 2px 2px 4px #c3c8d1,inset -2px -2px 4px #fff;gbw:0;gsh:inset 2px 2px 4px #c3c8d1,inset -2px -2px 4px #fff'],
+    ['Claymorphism', '黏土', '胖圆角、内外双阴影，像软陶', 'bg:#f2e9ff;sf:#ffffff;ink:#3d2f66;ac:#7c4ff0;aci:#ffffff;ac2:#fb7185;r:24px;bw:0;sh:0 14px 24px rgba(139,92,246,.22),inset 0 -6px 10px rgba(139,92,246,.14),inset 0 6px 10px #fff;fh:round;fb:round;hw:800;br:999px;bsh:0 6px 12px rgba(139,92,246,.4),inset 0 -3px 6px rgba(0,0,0,.18),inset 0 3px 6px rgba(255,255,255,.4);csf:#f2e9ff;cln:transparent', 't'],
+    ['Material You', '动态色', '由一个主色推导出的色调面、超大圆角', 'bg:#fef7ff;sf:#f3edf7;ink:#1d1b20;mut:#49454f;ac:#6750a4;aci:#ffffff;ac2:#7d5260;r:20px;bw:0;fh:sans;fb:sans;hw:400;hs:24px;hl:0;cr:8px;cln:#79747e;br:999px;gln:#79747e;gink:#6750a4'],
+    ['Material Expressive', '表现力', '更大胆的形状与撞色，按钮形状各不相同', 'bg:#fff8f1;sf:#ffdcc2;ink:#2a1700;ac:#8f4c00;aci:#ffffff;ac2:#5b6300;r:28px 28px 28px 8px;bw:0;fh:round;fb:sans;hw:800;hs:25px;hl:-.02em;csf:#e3e9a0;cln:transparent;cink:#1a1d00;br:14px;gbg:#f3e0cf;gbw:0', 't'],
+    ['Fluent', '流畅', '云母材质、柔光、小圆角的桌面风', 'bg:#f3f3f3;bgi:linear-gradient(135deg,#eef3fb,#f6eef6);sf:rgba(255,255,255,.7);ink:#1b1b1b;mut:#5d5d5d;ac:#005fb8;aci:#ffffff;ac2:#0f7b0f;r:8px;pln:rgba(0,0,0,.06);sh:0 2px 4px rgba(0,0,0,.04);bf:blur(10px);fh:sans;fb:sans;hw:600;hs:22px;cr:4px;br:4px;gbg:rgba(255,255,255,.7);gln:rgba(0,0,0,.1)'],
+    ['Skeuo Revival', '拟物回潮', '真实材质回归：渐变、高光、有厚度的按钮', 'bg:#d9dce1;bgi:linear-gradient(#e6e8ec,#cfd3d9);sf:#f4f5f7;sfi:linear-gradient(#ffffff,#e7e9ed);ink:#22262d;mut:#525966;ac:#2f7cf6;bi:linear-gradient(#4f97fb,#1f66e0);aci:#ffffff;ac2:#f59e0b;r:10px;pln:#aab0ba;sh:inset 0 1px 0 #fff,0 2px 4px rgba(0,0,0,.18);fh:sans;fb:sans;hw:700;ts:0 1px 0 #fff;br:8px;bln:#1a4fb4;bsh:inset 0 1px 0 rgba(255,255,255,.5),0 1px 2px rgba(0,0,0,.3);gbg:linear-gradient(#fff,#e3e6eb);gln:#aab0ba;gsh:0 1px 2px rgba(0,0,0,.15)', 't'],
+    ['Frutiger Aero', '水晶清新', '蓝天绿地、水珠高光，千禧末的清新感回潮', 'bg:#57b7f0;bgi:linear-gradient(180deg,#8fd6ff 0%,#3ea4ea 55%,#7fd36b 100%);sf:rgba(255,255,255,.55);sfi:linear-gradient(180deg,rgba(255,255,255,.85),rgba(255,255,255,.25) 50%,rgba(255,255,255,.4));ink:#073b66;mut:#0b4576;ac:#1c8fdb;bi:linear-gradient(180deg,#63c4f7 0%,#1f93dd 50%,#0f7fc9 51%,#2ea6ea 100%);aci:#ffffff;ac2:#4fb82c;r:14px;pln:rgba(255,255,255,.9);sh:0 6px 16px rgba(7,59,102,.25);fh:hum;fb:hum;hw:700;hs:23px;ts:0 1px 0 rgba(255,255,255,.7);br:999px;bln:#0b6fb5;bsh:inset 0 1px 0 rgba(255,255,255,.8),0 2px 4px rgba(7,59,102,.3);csf:rgba(255,255,255,.6);cln:rgba(255,255,255,.9);gbg:rgba(255,255,255,.5);gln:rgba(255,255,255,.9)', 't'],
+
+    /* G 大胆图形 */
+    ['Neo-brutalism', '新粗野', '粗黑边、硬投影、明亮撞色', 'bg:#fff4d6;sf:#ffffff;ink:#111111;ac:#ff5c5c;aci:#111111;ac2:#4d7cff;r:6px;bw:2.5px;pln:#111;sh:5px 5px 0 #111;fh:sans;fb:sans;hw:900;hl:-.03em;hs:24px;cr:6px;cbw:2px;cln:#111;csf:#b8f5c0;br:6px;bbw:2.5px;bln:#111;bsh:3px 3px 0 #111;gbw:2.5px;gln:#111;gbg:#fff', 't'],
+    ['Brutal Mono', '粗野黑白', '浏览器默认样式的味道：衬线、蓝链接、不设计', 'bg:#ffffff;sf:#ffffff;ink:#000000;ac:#0000ee;bbg:#efefef;aci:#000000;bln:#000;ac2:#551a8b;r:0;pln:#000;fh:times;fb:times;fe:mono;hw:700;hs:26px;cr:0;cln:#000;br:0;gbw:0;gink:#0000ee'],
+    ['Memphis', '孟菲斯', '八十年代的几何碎花：波点、斜条、糖果色', 'bg:#fdf0f5;bgi:radial-gradient(rgba(17,17,17,.22) 1.5px,transparent 1.7px),linear-gradient(135deg,transparent 47%,rgba(34,193,195,.32) 47% 53%,transparent 53%);bgs:18px 18px,72px 72px;sf:#ffffff;ink:#111111;mut:#333;ac:#ff4f9a;aci:#111111;ac2:#22a9ab;r:0;bw:2.5px;pln:#111;sh:6px 6px 0 #22c1c3;fh:geo;fb:geo;hw:800;hs:24px;csf:#ffd23f;cln:#111;cbw:2px;br:999px;bbw:2.5px;bln:#111;gbw:2.5px;gln:#111;gbg:#fff'],
+    ['Pop Art', '波普', '漫画网点、原色、粗描边', 'bg:#ffe14a;bgi:radial-gradient(rgba(214,31,38,.2) 2px,transparent 2.3px);bgs:10px 10px;sf:#ffffff;ink:#111111;mut:#111;ac:#d61f26;aci:#ffffff;ac2:#1c6fd6;r:0;bw:3px;pln:#111;sh:5px 5px 0 #111;fh:heavy;fb:sans;hw:400;ht:uppercase;hi:italic;hs:27px;ts:2px 2px 0 #fff;cr:0;cbw:2px;cln:#111;br:0;bbw:3px;bln:#111;gbw:3px;gln:#111;gbg:#fff'],
+    ['Dopamine', '多巴胺', '高饱和撞色渐变、圆润大字，情绪明亮', 'bg:#ff7a59;bgi:linear-gradient(135deg,#ff4d8d 0%,#ff9a3d 50%,#ffe14a 100%);sf:#ffffff;ink:#2b0b3f;mut:#4a1a5c;ac:#6a2cf5;aci:#ffffff;ac2:#00a892;r:20px;bw:0;sh:0 8px 0 rgba(43,11,63,.18);fh:round;fb:round;hw:900;hs:25px;hl:-.02em;br:999px;csf:#f3ecff;cln:transparent;gbg:rgba(255,255,255,.6);gbw:0', 't'],
+    ['Bento', '便当格', '圆角大格子拼成的信息面板', 'bg:#f2f2f4;sf:#ffffff;ink:#16161a;ac:#16161a;aci:#ffffff;ac2:#ff6a3d;r:20px;bw:0;sh:0 1px 2px rgba(0,0,0,.04);fh:sans;fb:sans;hw:700;hl:-.03em;hs:24px;csf:#f2f2f4;cln:transparent;br:999px;gbg:#fff;gbw:0', 't'],
+    ['Big Type', '大字', '字体就是界面：超大字号、紧字距、几乎没有容器', 'bg:#f5f5f0;sf:transparent;ink:#0a0a0a;ac:#0a0a0a;aci:#f5f5f0;ac2:#ff4d00;r:0;bw:0;sh:inset 0 1px 0 #0a0a0a;fh:helv;fb:helv;hw:800;hl:-.05em;hs:38px;cr:0;cbw:0;br:999px;gbw:0', 't'],
+    ['Duotone', '双色', '整个界面只用两种颜色', 'bg:#1b1464;sf:#1b1464;ink:#ff5e5b;mut:#ff5e5b;ac:#ff5e5b;aci:#1b1464;ac2:#ff5e5b;r:10px;bw:1.5px;pln:#ff5e5b;fh:geo;fb:geo;hw:800;hs:25px;cln:#ff5e5b;br:999px;gln:#ff5e5b'],
+    ['Color Block', '色块', '大面积纯色分区，没有阴影和边线', 'bg:#0f4c5c;bgi:linear-gradient(90deg,#0f4c5c 0 62%,#e36414 62% 100%);sf:#f6e8c3;sink:#0f2a33;ink:#f6e8c3;mut:#c9dcd5;ac:#e36414;aci:#1a0a00;ac2:#0f4c5c;r:0;bw:0;fh:geo;fb:geo;hw:800;hs:24px;cr:0;csf:rgba(15,76,92,.12);cln:transparent;br:0;gbw:0;gbg:#f6e8c3;gink:#0f2a33'],
+    ['High Contrast', '高对比', '无障碍优先：黑底、黄与白、粗焦点框', 'bg:#000000;sf:#000000;ink:#ffffff;mut:#ffffff;ac:#ffe600;aci:#000000;ac2:#00e5ff;r:0;bw:2px;pln:#fff;fh:sans;fb:sans;hw:800;hs:24px;hc:#ffe600;cr:0;cbw:2px;cln:#fff;br:0;bbw:2px;bln:#ffe600;bsh:0 0 0 2px #000,0 0 0 4px #ffe600;gbw:2px;gln:#fff'],
+
+    /* H 活泼柔和 */
+    ['Clay Diorama', '黏土微缩', '陶土色、圆滚滚、柔和日光，Diorama 的界面', 'bg:#f1e4d3;bgi:linear-gradient(180deg,#f6ecdd,#ead8c2);sf:#fff8ee;ink:#4a3628;ac:#c4532b;aci:#fff8ee;ac2:#5f9e8f;r:18px;bw:0;sh:0 6px 0 #dcc6ab,0 12px 18px rgba(74,54,40,.14);fh:round;fb:round;hw:800;hs:23px;br:999px;bsh:0 3px 0 #96401f;csf:#f1e4d3;cln:transparent;gbg:#fff8ee;gbw:0;gsh:0 3px 0 #dcc6ab', 'p'],
+    ['Kawaii Pastel', '可爱粉彩', '奶油粉、薄荷绿、波点与胖圆角', 'bg:#fff0f5;bgi:radial-gradient(#ffd1e1 2px,transparent 2.3px);bgs:16px 16px;sf:#ffffff;ink:#7a4b62;ac:#ff8fb8;aci:#5a2a40;ac2:#6fcdb5;r:20px;bw:2px;pln:#ffc2d8;fh:round;fb:round;hw:800;hs:23px;br:999px;csf:#e9fbf6;cln:#bdeee0;gln:#ffc2d8;gbw:2px;gbg:#fff'],
+    ['Sticker Pack', '贴纸', '白色描边、轻微旋转，像贴在笔记本上', 'bg:#2d3142;bgi:radial-gradient(rgba(255,255,255,.08) 1px,transparent 1.2px);bgs:14px 14px;sf:#ffd166;sink:#2d3142;ink:#ffffff;ac:#d62f5a;aci:#ffffff;ac2:#06b88a;r:12px;bw:3px;pln:#fff;sh:0 4px 0 rgba(0,0,0,.35);tf:rotate(-1.5deg);fh:round;fb:round;hw:900;hs:24px;csf:#fff;cln:transparent;br:999px;bbw:3px;bln:#fff;bsh:0 3px 0 rgba(0,0,0,.35);btf:rotate(1.5deg);gbg:#06d6a0;gink:#0b3b30;gbw:3px;gln:#fff'],
+    ['Hand-drawn', '手绘草图', '抖动的手绘线、马克笔字、便签黄', 'bg:#fdfbf5;sf:#fff9c4;ink:#2b2b2b;ac:#2b2b2b;aci:#fdfbf5;ac2:#e4572e;r:255px 15px 225px 15px/15px 225px 15px 255px;bw:2px;pln:#2b2b2b;fh:hand;fb:hand;hw:700;hs:25px;cr:225px 15px 255px 15px/15px 255px 15px 225px;cbw:1.5px;cln:#2b2b2b;br:15px 225px 15px 255px/255px 15px 225px 15px;gbw:2px;gln:#2b2b2b'],
+    ['Chalkboard', '黑板', '墨绿黑板、粉笔白与彩色粉笔', 'bg:#2a3b35;bgi:radial-gradient(120% 90% at 50% 40%,rgba(255,255,255,.07),transparent 70%);sf:transparent;ink:#f4f1e6;ac:#f4f1e6;aci:#2a3b35;ac2:#ffd97a;d1:#ff9eb0;r:4px;bw:2px;bs:dashed;pln:rgba(244,241,230,.7);fh:hand;fb:hand;hw:700;hs:25px;cr:4px;cln:rgba(244,241,230,.6);br:4px;gbw:2px;gln:rgba(244,241,230,.7)'],
+    ['Crayon Kids', '蜡笔', '蜡笔原色、大圆角，儿童产品感', 'bg:#fffbe6;sf:#ffffff;ink:#263238;ac:#e53935;aci:#ffffff;ac2:#2979ff;r:22px;bw:3px;pln:#ffca28;fh:comic;fb:comic;hw:700;hs:24px;csf:#e3f2fd;cln:transparent;br:999px;bsh:0 4px 0 #a31515;gbg:#c8f7c5;gbw:0;gink:#1b5e20;gsh:0 4px 0 #81c784'],
+    ['Soft Gradient', '柔和渐变', '低饱和的网格渐变背景、白色浮层', 'bg:#eef2ff;bgi:radial-gradient(60% 80% at 10% 10%,#c7d2fe,transparent 60%),radial-gradient(60% 80% at 90% 20%,#fbcfe8,transparent 60%),radial-gradient(70% 80% at 50% 100%,#bae6fd,transparent 60%);sf:rgba(255,255,255,.8);ink:#1e1b4b;mut:#4b4880;ac:#1e1b4b;bi:linear-gradient(90deg,#5458e8,#d6377f);aci:#ffffff;ac2:#ec4899;d1:#6366f1;r:16px;pln:rgba(255,255,255,.9);sh:0 10px 30px rgba(99,102,241,.15);fh:sans;fb:sans;hw:700;hl:-.02em;br:999px', 't'],
+    ['Jelly', '果冻', '半透明、弹性高光、糖果色', 'bg:#e8fff6;bgi:linear-gradient(135deg,#d9fff0,#e6f0ff);sf:rgba(255,255,255,.6);ink:#14532d;ac:#22c55e;bi:linear-gradient(180deg,rgba(255,255,255,.55),rgba(255,255,255,0) 45%);aci:#052e16;ac2:#38bdf8;r:22px;bw:2px;pln:rgba(34,197,94,.35);sh:inset 0 8px 12px rgba(255,255,255,.8),0 8px 16px rgba(34,197,94,.18);fh:round;fb:round;hw:800;hs:25px;br:999px;bsh:inset 0 -4px 6px rgba(0,0,0,.15),0 4px 10px rgba(34,197,94,.35);gbg:rgba(56,189,248,.25);gbw:0;gink:#0c4a6e'],
+    ['Toy Blocks', '积木', '塑料积木：原色、厚底边、大写粗字', 'bg:#f4f6fa;sf:#ffcf00;ink:#1d1d1d;ac:#d01012;aci:#ffffff;ac2:#0055bf;r:6px;bw:0;sh:0 6px 0 #c9a200;fh:heavy;fb:sans;hw:400;hs:25px;ht:uppercase;cr:4px;csf:#fff;cln:transparent;br:6px;bsh:0 4px 0 #8f0b0c;gbg:#0055bf;gink:#fff;gbw:0;gsh:0 4px 0 #003a82'],
+    ['Cozy', '温馨', '暖米色、手账感、柔和的橘与棕', 'bg:#f7efe5;sf:#fffaf3;ink:#4b3a2f;ac:#b05a2c;aci:#fffaf3;ac2:#8aa67a;r:14px;pln:#ead9c6;bw:1.5px;sh:0 2px 0 #ead9c6;fh:serif;fb:sans;hw:600;hs:23px;br:12px;csf:#f7efe5;cln:transparent'],
+
+    /* I 复古怀旧 */
+    ['Classic Desktop', '经典桌面', '八十年代的黑白位图桌面：1px 黑线、硬投影', 'bg:#e8e8e8;bgi:repeating-conic-gradient(#cfcfcf 0 25%,#f4f4f4 0 50%);bgs:4px 4px;sf:#ffffff;ink:#000000;mut:#000;ac:#000000;aci:#ffffff;ac2:#000000;r:0;pln:#000;sh:2px 2px 0 #000;fh:chi;fb:chi;hw:700;hs:21px;cr:0;cln:#000;br:8px;bln:#000;bsh:0 0 0 2px #fff,0 0 0 4px #000;gbg:#fff;gln:#000'],
+    ['Retro 95', '九五桌面', '灰色立体斜面、青绿桌面、像素感', 'bg:#008080;sf:#c0c0c0;sink:#000000;ink:#ffffff;ac:#c0c0c0;aci:#000000;ac2:#000080;d1:#000080;d2:#008080;r:0;bw:0;sh:' + BEVEL + ';fh:tah;fb:tah;hw:700;hs:21px;cr:0;csf:#fff;cbw:0;csh:inset 1px 1px #808080,inset -1px -1px #fff;br:0;bbw:0;bsh:' + BEVEL + ';gbg:#c0c0c0;gink:#000;gbw:0;gsh:' + BEVEL],
+    ['Y2K Chrome', '千禧铬', '液态金属、镜面渐变、圆润的未来感', 'bg:#cfd6e6;bgi:linear-gradient(135deg,#eef2fb 0%,#aab4cc 35%,#f6f8ff 50%,#9aa6c4 70%,#e3e8f6 100%);sf:rgba(255,255,255,.5);sfi:linear-gradient(180deg,rgba(255,255,255,.9),rgba(255,255,255,.2));ink:#1d2340;mut:#2f3760;ac:#5b6cff;bi:linear-gradient(180deg,#fff 0%,#c9d1ea 45%,#8f9cc4 55%,#e9edfb 100%);aci:#1d2340;ac2:#ff5ad1;r:999px;pln:#fff;sh:0 4px 12px rgba(29,35,64,.25),inset 0 1px 0 #fff;fh:euro;fb:sans;hw:800;hs:21px;ht:uppercase;hl:.04em;br:999px;bln:#7c88b0;bsh:0 2px 6px rgba(29,35,64,.3);gbg:rgba(255,255,255,.4);gln:#fff', 't'],
+    ['Vaporwave', '蒸汽波', '粉紫青渐变、斜体衬线、错位投影', 'bg:#2b1055;bgi:linear-gradient(180deg,#2b1055 0%,#7597de 55%,#ff8ad8 100%);sf:rgba(20,8,50,.55);ink:#fdf2ff;mut:#e3d4ff;ac:#ff71ce;aci:#2b1055;ac2:#01cdfe;r:0;pln:#01cdfe;sh:4px 4px 0 #ff71ce;fh:times;fb:sans;hw:400;hi:italic;hs:27px;ts:2px 2px 0 #ff71ce;cr:0;cln:rgba(1,205,254,.6);br:0;gbg:rgba(20,8,50,.55);gln:#fdf2ff'],
+    ['Synthwave', '合成波', '深紫夜空、霓虹品红与青、发光描边', 'bg:#120826;bgi:linear-gradient(transparent 0 60%,rgba(255,45,149,.18) 100%),linear-gradient(rgba(255,45,149,.25) 1px,transparent 1px),linear-gradient(90deg,rgba(255,45,149,.25) 1px,transparent 1px);bgs:100% 100%,20px 20px,20px 20px;sf:rgba(18,8,38,.8);ink:#f9f0ff;mut:#b79cff;ac:#ff2d95;aci:#1a0010;ac2:#19f9d8;r:6px;pln:#19f9d8;sh:0 0 12px rgba(25,249,216,.5),inset 0 0 8px rgba(25,249,216,.2);fh:euro;fb:sans;hw:800;ht:uppercase;hs:20px;hl:.06em;hc:#ffffff;ts:0 0 6px #ff2d95,0 0 14px #ff2d95;br:6px;bsh:0 0 12px rgba(255,45,149,.7);cln:rgba(25,249,216,.5);gbg:rgba(18,8,38,.8);gln:#ff2d95'],
+    ['Pixel 8-bit', '像素', '八位游戏机：硬边、阶梯描边、有限调色板', 'bg:#1d2b53;sf:#fff1e8;sink:#1d2b53;ink:#fff1e8;ac:#ff004d;aci:#fff1e8;ac2:#29adff;r:0;bw:0;sh:' + PX4 + ';fh:mono;fb:mono;hw:800;ht:uppercase;hs:20px;hl:.04em;cr:0;cbw:2px;cln:#1d2b53;br:0;bbw:0;bsh:' + PX3 + ',inset -3px -3px 0 rgba(0,0,0,.3);gbg:#ffec27;gink:#1d2b53;gbw:0;gsh:' + PX3],
+    ['Handheld Green', '掌机绿', '四阶橄榄绿的液晶屏', 'bg:#9bbc0f;sf:#8bac0f;ink:#0f380f;mut:#306230;ac:#0f380f;aci:#9bbc0f;ac2:#306230;r:0;bw:2px;pln:#0f380f;fh:mono;fb:mono;hw:800;ht:uppercase;hs:20px;cr:0;cbw:2px;cln:#306230;br:0;gbw:2px;gln:#0f380f;ov:linear-gradient(rgba(15,56,15,.07) 1px,transparent 1px),linear-gradient(90deg,rgba(15,56,15,.07) 1px,transparent 1px);ovs:4px 4px'],
+    ['E-ink', '电子墨水', '灰白墨水屏：没有渐变和阴影，只有灰阶', 'bg:#e9e7e1;sf:#e9e7e1;ink:#1a1a1a;ac:#1a1a1a;aci:#e9e7e1;ac2:#6b6b6b;r:4px;bw:1.5px;pln:#1a1a1a;fh:serif;fb:serif;hw:700;hs:24px;cr:4px;cln:#1a1a1a;br:4px;gln:#1a1a1a;gbw:1.5px'],
+    ['Teletext', '图文电视', '黑底、八种纯色块、等宽大写', 'bg:#000000;sf:#0000ff;sink:#ffff00;ink:#ffffff;mut:#00ffff;ac:#ffff00;aci:#000000;ac2:#00ff00;d1:#ff0000;r:0;bw:0;fh:mono;fb:mono;hw:800;ht:uppercase;hs:22px;hc:#00ff00;cr:0;cbw:0;csf:#000;cink:#fff;br:0;bt:uppercase;gbg:#ff00ff;gink:#000;gbw:0'],
+    ['70s Groovy', '七十年代', '棕橙黄条纹、胖圆的衬线字', 'bg:#f3e2c0;bgi:linear-gradient(180deg,transparent 0 78%,#e9a23b 78% 85%,#d9642b 85% 92%,#7b3f1d 92% 100%);sf:#fff5dd;ink:#4a2511;ac:#d9642b;aci:#2a1005;ac2:#6b8f3a;r:24px;bw:2px;pln:#4a2511;fh:cooper;fb:sans;hw:900;hs:25px;br:999px;bbw:2px;bln:#4a2511;csf:#e9a23b;cln:transparent;gbw:2px;gln:#4a2511;gbg:#fff5dd'],
+
+    /* J 自然、工艺与未来 */
+    ['Brass Orrery', '黄铜星盘', '午夜蓝底、黄铜刻线、衬线大写，Orrery 的界面', 'bg:#0d1526;bgi:radial-gradient(circle at 100% 0,transparent 0 58px,rgba(201,162,74,.35) 58px 59px,transparent 59px 88px,rgba(201,162,74,.25) 88px 89px,transparent 89px);sf:rgba(201,162,74,.06);ink:#eadfc4;ac:#c9a24a;aci:#0d1526;ac2:#7fb7c9;r:3px;pln:rgba(201,162,74,.55);fh:serif;fb:sans;hw:500;hs:21px;ht:uppercase;hl:.1em;cr:3px;cln:rgba(201,162,74,.4);br:3px;gln:rgba(201,162,74,.6)', 'p'],
+    ['Ivory Chart', '象牙星图', '象牙纸、墨褐雕版线、朱砂标记', 'bg:#f4eddc;bgi:radial-gradient(circle at 100% 0,transparent 0 58px,rgba(74,56,36,.35) 58px 59px,transparent 59px 88px,rgba(74,56,36,.25) 88px 89px,transparent 89px);sf:rgba(255,255,255,.4);ink:#3a2c1c;ac:#3a2c1c;aci:#f4eddc;ac2:#b23a2a;r:3px;pln:rgba(58,44,28,.5);fh:serif;fb:sans;hw:500;hs:21px;ht:uppercase;hl:.1em;cr:3px;cln:rgba(58,44,28,.4);br:3px;gln:rgba(58,44,28,.5)'],
+    ['Kraft & Ink', '牛皮纸', '牛皮纸底、印章黑墨、白色标签', 'bg:#c9a877;bgi:linear-gradient(90deg,rgba(255,255,255,.06),rgba(0,0,0,.06));sf:#f6f0e2;ink:#1e1a14;mut:#3d3220;ac:#1e1a14;aci:#f6f0e2;ac2:#a8321f;r:2px;bw:0;sh:0 2px 4px rgba(30,26,20,.25);tf:rotate(-.6deg);fh:slab;fb:sans;hw:700;ht:uppercase;hs:22px;hl:.03em;cr:2px;cln:rgba(30,26,20,.4);br:2px;gbw:1.5px;gln:#1e1a14'],
+    ['Terracotta', '陶土', '赤陶、沙色、橄榄，地中海的手工感', 'bg:#f1e3d1;sf:#fbf3e7;ink:#4b2e22;ac:#b9532f;aci:#fff5ea;ac2:#6f7b45;r:14px 14px 4px 4px;pln:rgba(75,46,34,.18);fh:serif;fb:sans;hw:600;hs:24px;br:999px;csf:#f1e3d1;cln:transparent'],
+    ['Botanical', '植物图鉴', '奶白纸、墨绿、植物标本图的雅致', 'bg:#f3f1e7;sf:#fbfaf3;ink:#233629;ac:#2f5d3a;aci:#f3f1e7;ac2:#b98a2f;r:6px;pln:rgba(35,54,41,.22);fh:didone;fb:serif;hw:400;hi:italic;hs:26px;cln:rgba(47,93,58,.4);br:999px;gln:rgba(35,54,41,.4)'],
+    ['Ocean', '海洋', '深海蓝到浅青的层次、泡沫白', 'bg:#06304a;bgi:linear-gradient(180deg,#0a4a6e 0%,#06304a 60%,#03202f 100%);sf:rgba(255,255,255,.07);ink:#e6f7fb;mut:#a5c9d6;ac:#3ad6c5;aci:#03202f;ac2:#ffb86b;r:14px;pln:rgba(230,247,251,.16);fh:hum;fb:hum;hw:600;hs:24px;br:999px'],
+    ['Cyberpunk', '赛博朋克', '黑底、警示黄与青、切角、故障错位', 'bg:#0a0a0f;bgi:repeating-linear-gradient(135deg,rgba(252,238,10,.05) 0 8px,transparent 8px 16px);sf:#12121a;ink:#fcee0a;mut:#00f0ff;ac:#fcee0a;aci:#0a0a0f;ac2:#ff003c;d1:#00f0ff;r:0;bw:0;sh:inset 3px 0 0 #00f0ff;cp:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,0 100%);fh:euro;fb:mono;hw:800;ht:uppercase;hs:21px;hl:.05em;ts:2px 0 0 #ff003c,-2px 0 0 #00f0ff;cr:0;cln:rgba(0,240,255,.5);cink:#e8fbff;br:0;bcp:polygon(0 0,100% 0,100% calc(100% - 8px),calc(100% - 8px) 100%,0 100%);bt:uppercase;gln:#00f0ff;gink:#00f0ff;lk:#00f0ff'],
+    ['Holographic', '全息', '珠光彩虹渐变、镭射箔的质感', 'bg:#f5f3ff;bgi:linear-gradient(120deg,#ffd6f3 0%,#d6e4ff 25%,#d6fff1 50%,#fff6d6 75%,#ffd6e6 100%);sf:rgba(255,255,255,.55);ink:#2a2350;mut:#4a4378;ac:#2a2350;bi:linear-gradient(90deg,#ff7ad9,#7aa8ff,#6ef0c2);aci:#1b1440;ac2:#7aa8ff;d1:#ff7ad9;r:16px;pln:rgba(255,255,255,.9);sh:0 8px 24px rgba(122,168,255,.25),inset 0 1px 0 #fff;bf:blur(8px);fh:geo;fb:geo;hw:800;hs:24px;hg:linear-gradient(90deg,#d43fb0,#3f6fe0,#11a57c);br:999px', 't', 'k-gt'],
+    ['Spatial', '空间计算', '头显界面：悬浮的磨砂面板、大圆角、柔光与景深', 'bg:#5a6472;bgi:radial-gradient(80% 90% at 30% 20%,#aab6c6,transparent 70%),linear-gradient(160deg,#6d7888,#3b4350);sf:rgba(255,255,255,.18);ink:#ffffff;mut:rgba(255,255,255,.8);ac:rgba(255,255,255,.92);aci:#1e2430;ac2:#ffffff;d1:#ffffff;d2:#9fd0ff;r:26px;pln:rgba(255,255,255,.35);sh:0 16px 40px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.5);bf:blur(16px) saturate(1.4);fh:sans;fb:sans;hw:600;hs:23px;br:999px;csf:rgba(255,255,255,.14);cln:transparent;gbg:rgba(255,255,255,.14);gbw:0', 't'],
+    ['Sci-fi HUD', '科幻 HUD', '青色线框、角标括号、读数字体', 'bg:#020d14;bgi:radial-gradient(100% 80% at 50% 50%,rgba(0,229,255,.12),transparent 70%);sf:rgba(0,229,255,.05);ink:#bdf6ff;mut:#5fbccb;ac:#00e5ff;bbg:transparent;aci:#00e5ff;bln:#00e5ff;ac2:#ffb300;r:0;pln:rgba(0,229,255,.35);fh:euro;fb:mono;hw:600;ht:uppercase;hs:19px;hl:.14em;ts:0 0 8px rgba(0,229,255,.6);cr:0;cln:rgba(0,229,255,.4);br:0;bsh:inset 0 0 8px rgba(0,229,255,.35);bt:uppercase;bl:.08em;gln:rgba(255,179,0,.7);gink:#ffb300', '', 'k-hud']
+  ];
+
+  var KEYS = ('bg bgi bgs sf sfi sink ink mut ln pln ac aci ac2 d1 d2 r bw bs sh bf tf cp fh fb fe hw hi ht hl hs hc ts hg ' +
+    'cr cbw cln csf cink csh br bbg bi bsh bbw bln bt bl btf bcp gbg gink gbw gln gsh ov ovs ovo lk').split(' ');
+  var STORE = 'repo3d-ui-style-picks';
+
+  function el(tag, cls, text) { var n = document.createElement(tag); if (cls) n.className = cls; if (text != null) n.textContent = text; return n; }
+  function svg(tag, attrs) { var n = document.createElementNS('http://www.w3.org/2000/svg', tag); Object.keys(attrs).forEach(function (k) { n.setAttribute(k, attrs[k]); }); return n; }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  function swatch(s) {
+    var sw = el('span', 'sw' + (s[5] ? ' ' + s[5] : ''));
+    sw.setAttribute('aria-hidden', 'true');
+    s[3].split(';').forEach(function (pair) {
+      var i = pair.indexOf(':'), k = pair.slice(0, i), v = pair.slice(i + 1);
+      if (KEYS.indexOf(k) < 0) { if (window.console) console.warn('unknown token', s[0], k); return; }
+      if (k === 'fh' || k === 'fb' || k === 'fe') v = F[v] || F.sans;
+      sw.style.setProperty('--' + k, v);
+    });
+    sw.appendChild(el('span', 'sw-eye', 'Layer 02 · Services'));
+    sw.appendChild(el('span', 'sw-h', s[0]));
+    var p = el('span', 'sw-p');
+    [['', 'Gateway'], [' b', 'Ledger']].forEach(function (c) { var chip = el('span', 'sw-chip' + c[0]); chip.appendChild(el('i')); chip.appendChild(document.createTextNode(c[1])); p.appendChild(chip); });
+    var lk = svg('svg', { 'class': 'sw-lk', viewBox: '0 0 48 18', width: '48', height: '18' });
+    lk.appendChild(svg('path', { d: 'M6 12 L24 5 L42 12' }));
+    lk.appendChild(svg('circle', { 'class': 'a', cx: '6', cy: '12', r: '3.2' }));
+    lk.appendChild(svg('circle', { 'class': 'b', cx: '24', cy: '5', r: '3.2' }));
+    lk.appendChild(svg('circle', { 'class': 'c', cx: '42', cy: '12', r: '2.6' }));
+    p.appendChild(lk);
+    sw.appendChild(p);
+    var row = el('span', 'sw-row');
+    row.appendChild(el('span', 'sw-b1', 'Explore'));
+    row.appendChild(el('span', 'sw-b2', 'Reset'));
+    var dots = el('span', 'sw-dots');
+    ['bg', 'sf', 'ink', 'ac', 'ac2'].forEach(function (k) { var d = el('i'); d.style.background = 'var(--' + k + ')'; dots.appendChild(d); });
+    row.appendChild(dots);
+    sw.appendChild(row);
+    return sw;
+  }
+
+  var picks = {}, cards = [], sections = [], onlyPicked = false;
+  try { JSON.parse(localStorage.getItem(STORE) || '[]').forEach(function (n) { if (n >= 1 && n <= S.length) picks[n] = true; }); } catch (e) { picks = {}; }
+
+  var list = document.getElementById('list'), fam = document.getElementById('fam');
+  var out = document.getElementById('picks'), onlyBtn = document.getElementById('only'), clearBtn = document.getElementById('clear'), copyBtn = document.getElementById('copy');
+  var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  FAM.forEach(function (f, fi) {
+    var sec = el('section'), h = el('h2', null, f[0] + ' · ' + f[1]), grid = el('div', 'grid');
+    h.appendChild(el('i', null, f[2] + '　' + pad(fi * 10 + 1) + '–' + (fi * 10 + 10 === 100 ? '100' : pad(fi * 10 + 10))));
+    sec.appendChild(h); sec.appendChild(grid); list.appendChild(sec); sections.push(sec);
+    var jump = el('button'); jump.type = 'button'; jump.appendChild(el('b', null, f[0])); jump.appendChild(document.createTextNode(f[1]));
+    jump.addEventListener('click', function () { sec.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', block: 'start' }); });
+    fam.appendChild(jump);
+    for (var i = fi * 10; i < fi * 10 + 10; i++) grid.appendChild(card(i + 1, S[i]));
+  });
+
+  function card(n, s) {
+    var b = el('button', 'card'); b.type = 'button';
+    b.setAttribute('aria-label', pad(n) + ' ' + s[0] + ' ' + s[1]);
+    b.appendChild(swatch(s));
+    var cap = el('span', 'cap'), l1 = el('span', 'cap-1');
+    l1.appendChild(el('span', 'num', pad(n))); l1.appendChild(el('span', 'nm', s[0])); l1.appendChild(el('span', 'zh', s[1]));
+    var flags = s[4] || '';
+    if (flags.indexOf('p') >= 0) l1.appendChild(el('span', 'tag', '有 3D 预览'));
+    if (flags.indexOf('t') >= 0) l1.appendChild(el('span', 'tag', '趋势'));
+    l1.appendChild(el('span', 'ck'));
+    cap.appendChild(l1); cap.appendChild(el('span', 'ds', s[2])); b.appendChild(cap);
+    b.addEventListener('click', function () { if (picks[n]) delete picks[n]; else picks[n] = true; sync(); });
+    cards[n] = b;
+    return b;
+  }
+
+  function chosen() { return Object.keys(picks).map(Number).sort(function (a, b) { return a - b; }); }
+  function picksText() { var c = chosen(); return c.length ? '我选：' + c.map(function (n) { return pad(n) + ' ' + S[n - 1][0]; }).join('、') : ''; }
+
+  function sync() {
+    var c = chosen();
+    if (!c.length) onlyPicked = false;
+    for (var n = 1; n <= S.length; n++) { cards[n].setAttribute('aria-pressed', String(!!picks[n])); cards[n].hidden = onlyPicked && !picks[n]; }
+    sections.forEach(function (sec, fi) { sec.hidden = onlyPicked && !c.some(function (n) { return Math.floor((n - 1) / 10) === fi; }); });
+    out.textContent = c.length ? '已选 ' + c.length + ' 个　' + picksText() : '还没有选择。点任意卡片选中，可以多选。';
+    out.classList.toggle('is-empty', !c.length);
+    onlyBtn.setAttribute('aria-pressed', String(onlyPicked));
+    onlyBtn.disabled = clearBtn.disabled = copyBtn.disabled = !c.length;
+    try { localStorage.setItem(STORE, JSON.stringify(c)); } catch (e) { /* storage may be unavailable; picks still work for this visit */ }
+  }
+
+  onlyBtn.addEventListener('click', function () { onlyPicked = !onlyPicked; sync(); fit(); });
+  clearBtn.addEventListener('click', function () { picks = {}; sync(); });
+  copyBtn.addEventListener('click', function () {
+    var text = picksText(); if (!text) return;
+    function done(ok) { copyBtn.textContent = ok ? '已复制' : '请手动复制左侧文字'; setTimeout(function () { copyBtn.textContent = '复制'; }, 1800); }
+    function legacy() {
+      var ta = el('textarea'); ta.value = text; ta.setAttribute('readonly', ''); ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); var ok = false; try { ok = document.execCommand('copy'); } catch (e) { ok = false; } ta.remove(); done(ok);
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(function () { done(true); }, legacy); else legacy();
+  });
+
+  /* Style names differ a lot in length and each style sets its own type size, so shrink a title until it fits its card. */
+  function fit() {
+    var hs = document.querySelectorAll('.sw-h');
+    for (var i = 0; i < hs.length; i++) {
+      var h = hs[i]; h.style.fontSize = '';
+      if (!h.clientWidth) continue;
+      var size = parseFloat(getComputedStyle(h).fontSize);
+      while (h.scrollWidth > h.clientWidth + 1 && size > 12) { size -= 1; h.style.fontSize = size + 'px'; }
+    }
+  }
+  var timer = 0;
+  window.addEventListener('resize', function () { clearTimeout(timer); timer = setTimeout(fit, 150); });
+
+  sync(); fit();
+})();
+</script>
+</body>
+</html>
