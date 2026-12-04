@@ -20,6 +20,7 @@ STYLES = {
     "blueprint": "Blueprint",
     "diorama": "Diorama",
     "orrery": "Orrery",
+    "neumorph": "Neumorph",
 }
 # First-party code must stay offline and deterministic. The vendor bundle is exempt: it is pinned by hash instead.
 BANNED = ("http://", "https://", "fetch(", "XMLHttpRequest", "WebSocket", "EventSource", "sendBeacon", "innerHTML", "Math.random", "@import")

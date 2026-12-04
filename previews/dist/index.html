@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>repo3d style previews</title>
 <style>
-  /* Layout: a quiet tab strip over one full-bleed preview frame; the chrome stays neutral so the four styles do the talking. */
+  /* Layout: a quiet tab strip over one full-bleed preview frame; the chrome stays neutral so the styles do the talking. */
   :root {
     --bg: #eceef1; --panel: #ffffff; --ink: #1b1f27; --muted: #5f6877; --line: rgba(27, 31, 39, .14); --on: #1b1f27; --on-ink: #ffffff;
     --font-display: "Avenir Next", "Segoe UI", system-ui, -apple-system, "Helvetica Neue", sans-serif;
@@ -37,14 +37,15 @@
 <header>
   <h1>repo3d <span>style previews</span></h1>
   <nav role="tablist" aria-label="Style">
-    <button role="tab" id="tab-atelier" data-style="atelier" aria-selected="true"><b>Atelier</b><i>Glass tower, architect's maquette</i></button>
+    <button role="tab" id="tab-neumorph" data-style="neumorph" aria-selected="true"><b>Neumorph</b><i>Soft console, one material</i></button>
+    <button role="tab" id="tab-atelier" data-style="atelier" aria-selected="false"><b>Atelier</b><i>Glass tower, architect's maquette</i></button>
     <button role="tab" id="tab-blueprint" data-style="blueprint" aria-selected="false"><b>Blueprint</b><i>Drafting sheet, technical drawing</i></button>
     <button role="tab" id="tab-diorama" data-style="diorama" aria-selected="false"><b>Diorama</b><i>Terraces, clay miniature</i></button>
     <button role="tab" id="tab-orrery" data-style="orrery" aria-selected="false"><b>Orrery</b><i>Concentric rings, brass instrument</i></button>
   </nav>
 </header>
 <main>
-  <iframe id="view" title="Atelier preview" src="atelier.html"></iframe>
+  <iframe id="view" title="Neumorph preview" src="neumorph.html"></iframe>
 </main>
 <script>
   (function () {

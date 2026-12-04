@@ -4689,6 +4689,8 @@ void main() {
         var sr = st.selected && nodes[st.selected];
         marker.visible = !!sr; if (sr) { marker.position.copy(sr.base); marker.scale.setScalar(sr.radius); }
       }
+      /* a style that marks the selection on the part itself, rather than with one shared marker */
+      if (style.onSelect) style.onSelect(st.selected ? nodes[st.selected] : null, ctx);
       if (now) applyMats();
       needs = true; settlePending = true;
     }

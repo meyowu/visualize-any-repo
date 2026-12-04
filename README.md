@@ -8,8 +8,9 @@ interactive 3D architecture explorer with guided tours.
 1. **Prompt, v2** — [`PROMPT.md`](PROMPT.md). The build prompt rewritten so it holds for any
    repository (authored layers, eight position-free roles, a scanner that degrades instead of
    refusing, citations that are checked against the code). Appendix A lists every change from v1.
-2. **Style candidates** — [`previews/`](previews/). Four style packs drawn by one shared engine from
+2. **Style candidates** — [`previews/`](previews/). Five style packs drawn by one shared engine from
    the same four sample maps (a web SaaS, a compiler, an ML research repo, flight-controller firmware).
+   The newest, Neumorph, is catalogue style 54 taken to a full 3D preview.
 3. **UI style catalogue** — [`previews/ui-styles.html`](previews/ui-styles.html). One hundred interface
    styles as flat swatches (colour, type, radius, stroke, shadow, material; no 3D parts), for choosing
    the look of the chrome separately from the spatial arrangement. Click cards to collect numbers.
@@ -18,7 +19,11 @@ interactive 3D architecture explorer with guided tours.
 
 ## Looking at the styles
 
-![The four style candidates on the same sample repository](previews/shots/overview.jpg)
+![Neumorph: the web SaaS sample as one soft console](previews/shots/neumorph.jpg)
+
+The first four candidates on the same sample repository:
+
+![Atelier, Blueprint, Diorama and Orrery on the same sample repository](previews/shots/overview.jpg)
 
 The same four on other repository types and themes: [`previews/shots/overview-alt.jpg`](previews/shots/overview-alt.jpg).
 
@@ -27,6 +32,7 @@ works from `file://` with no network.
 
 | Style | Arrangement | Character | File |
 |---|---|---|---|
+| Neumorph | one console, layers as trays pressed into it | soft UI, one material, one accent | `previews/dist/neumorph.html` |
 | Atelier | tower of glass floor discs | architect's maquette | `previews/dist/atelier.html` |
 | Blueprint | one drafting sheet, layers as bands | technical drawing | `previews/dist/blueprint.html` |
 | Diorama | stepped terraces | clay miniature | `previews/dist/diorama.html` |
