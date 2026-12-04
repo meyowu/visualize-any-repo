@@ -69,6 +69,7 @@ def main() -> None:
     for style_id in wanted:
         out = build(style_id)
         print(f"{out.relative_to(HERE.parent)}  {out.stat().st_size / 1024:.0f} KiB")
+    (DIST / "index.html").write_text(read(SRC / "gallery.html"), encoding="utf-8")
 
 
 if __name__ == "__main__":

@@ -1,0 +1,63 @@
+# visualize-any-repo
+
+Working repository for **repo3d**: a skill and CLI that turns any code repository into one offline,
+interactive 3D architecture explorer with guided tours.
+
+## Where things stand
+
+1. **Prompt, v2** — [`PROMPT.md`](PROMPT.md). The build prompt rewritten so it holds for any
+   repository (authored layers, eight position-free roles, a scanner that degrades instead of
+   refusing, citations that are checked against the code). Appendix A lists every change from v1.
+2. **Style candidates** — [`previews/`](previews/). Four style packs drawn by one shared engine from
+   the same four sample maps (a web SaaS, a compiler, an ML research repo, flight-controller firmware).
+3. **Next** — pick a style; it is then written into §8 of the prompt and the whole thing is
+   consolidated into the skill.
+
+## Looking at the styles
+
+Open `previews/dist/index.html` in a browser. Every file in `previews/dist/` is self-contained and
+works from `file://` with no network.
+
+| Style | Arrangement | Character | File |
+|---|---|---|---|
+| Atelier | tower of glass floor discs | architect's maquette | `previews/dist/atelier.html` |
+| Blueprint | one drafting sheet, layers as bands | technical drawing | `previews/dist/blueprint.html` |
+| Diorama | stepped terraces | clay miniature | `previews/dist/diorama.html` |
+| Orrery | concentric rings | engraved brass instrument | `previews/dist/orrery.html` |
+
+In each preview: switch the sample repository at the top, toggle light and dark, click a part to
+inspect it, start the tour. URL hash parameters set the initial state, for example
+`atelier.html#sample=compiler&theme=dark&select=sema` or `#sample=firmware&tour=2`.
+
+Still images are in [`previews/shots/`](previews/shots/).
+
+## Rebuilding
+
+```bash
+python3 previews/build.py
+```
+
+```bash
+node previews/shoot.cjs atelier "sample=saas" shots/atelier.png 1440 900 2
+```
+
+`build.py` needs only the Python standard library. It audits first-party code for network and
+randomness, verifies the vendored three.js bundle against its SHA-256, and writes deterministic
+output. `shoot.cjs` needs Playwright with Chromium.
+
+## What the previews are and are not
+
+They demonstrate look, spatial arrangement and the basic interaction model (orbit, select, inspect,
+tour, themes) on real map data. They do not yet implement the full specification in `PROMPT.md`:
+drill-down, search, the SVG fallback, distance-based label fading and the test contract come with
+the real build.
+
+```text
+previews/
+├── src/core.js, core.css      shared engine and chrome
+├── src/samples.js             four sample repo maps (schema v2 shape)
+├── src/style-*.js             one file per style pack
+├── vendor/                    pinned three.js bundle, hash, licence
+├── dist/                      built single-file previews
+└── shots/                     screenshots
+```
