@@ -188,7 +188,7 @@
     var styleTag = h('div', { 'class': 'r3-styletag', text: 'repo3d · ' + style.name });
     var deco = h('div', { 'class': 'r3-deco' });
     var stage = h('div', { 'class': 'r3-stage' }, canvas, deco, overlay,
-      h('header', { 'class': 'r3-top' }, brand, h('div', { 'class': 'r3-controls' }, segs, tourBtn, themeBtn, resetBtn)), legend, tourCard, styleTag);
+      h('header', { 'class': 'r3-top' }, brand, h('div', { 'class': 'r3-controls' }, segs, tourBtn, themeBtn, resetBtn)), legend, styleTag);
     var inspector = h('aside', { 'class': 'r3-inspector', 'aria-label': 'Inspector' });
     document.body.append(h('div', { 'class': 'r3-app' }, stage, inspector));
     if (style.css) document.head.append(h('style', { text: style.css }));
@@ -278,7 +278,7 @@
     function makeLabels() {
       Object.keys(nodes).forEach(function (id) {
         var r = nodes[id], n = r.node;
-        r.label = h('button', { 'class': 'r3-label' + (n.isExternal ? ' is-ext' : '') + (n.hasEntry ? ' has-entry' : ''), type: 'button', 'data-role': n.role,
+        r.label = h('button', { 'class': 'r3-label is-hidden' + (n.isExternal ? ' is-ext' : '') + (n.hasEntry ? ' has-entry' : ''), type: 'button', 'data-role': n.role,
           onpointerenter: function () { hover(id); }, onpointerleave: function () { hover(null); }, onclick: function () { select(id); } },
           glyph(n.role), h('span', { text: n.label }));
         overlay.append(r.label);
@@ -361,10 +361,10 @@
       needs = true; settlePending = true;
     }
     function applyMats() {
-      Object.keys(nodes).forEach(function (id) { var r = nodes[id]; r.mats.forEach(function (m) { m.opacity = m.userData.o * r.e; m.transparent = m.userData.t || r.e < .995; }); });
+      Object.keys(nodes).forEach(function (id) { var r = nodes[id]; r.mats.forEach(function (m) { var tr = m.userData.t || r.e < .995; m.opacity = m.userData.o * r.e; if (m.transparent !== tr) { m.transparent = tr; m.needsUpdate = true; } }); });
       edgeRegs.forEach(function (er) {
         er.mats.forEach(function (m) {
-          m.opacity = Math.min(1, m.userData.o * er.e * (1 + .5 * er.hot)); m.transparent = true;
+          m.opacity = Math.min(1, m.userData.o * er.e * (1 + .5 * er.hot)); if (!m.transparent) { m.transparent = true; m.needsUpdate = true; }
           if (m.userData.w) m.linewidth = m.userData.w * (1 + .45 * er.hot);
         });
       });
@@ -443,7 +443,7 @@
           h('section', null,
             h('div', { 'class': 'r3-langbar' }, repo.stats.languages.map(function (l) { return h('i', { style: 'flex:' + l[1] }); })),
             h('div', { 'class': 'r3-langs' }, repo.stats.languages.map(function (l) { return h('span', null, h('b', { text: l[0] }), ' ' + l[1] + '%'); }))),
-          model.tours[0] ? h('button', { 'class': 'r3-cta', type: 'button', onclick: function () { setTour(0); } }, h('span', { text: 'Tour: ' + model.tours[0].title }), h('span', { text: model.tours[0].steps.length + ' steps' })) : null,
+          model.tours[0] && st.tour < 0 ? h('button', { 'class': 'r3-cta', type: 'button', onclick: function () { setTour(0); } }, h('span', { text: 'Tour: ' + model.tours[0].title }), h('span', { text: model.tours[0].steps.length + ' steps' })) : null,
           h('section', null, h('h4', { text: 'Layers, surface to foundation' }), h('ul', { 'class': 'r3-list' }, model.layers.map(function (l, i) {
             return h('li', null, h('div', { 'class': 'r3-row' }, h('span', { 'class': 'r3-n', text: String(i + 1).padStart(2, '0') }), h('span', null, l.label), h('em', { text: l.nodes.length + (l.nodes.length === 1 ? ' part' : ' parts') })));
           }))),
@@ -451,7 +451,7 @@
             return h('li', null, h('button', { 'class': 'r3-row', type: 'button', onclick: function () { select(x.n.id); } }, glyph(x.n.role), h('span', { 'class': 'r3-mono', text: x.p.path + ':' + x.p.line }), h('em', { text: x.p.label })));
           }))));
       }
-      inspector.replaceChildren.apply(inspector, kids.filter(Boolean));
+      inspector.replaceChildren.apply(inspector, [st.tour >= 0 ? tourCard : null].concat(kids).filter(Boolean));
       inspector.scrollTop = 0;
     }
 

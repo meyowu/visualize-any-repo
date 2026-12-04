@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>/*__CSS__*/</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+</head>
+<body>
+<script>
+window.__r3boot = function () {
+/*__CORE__*/
+/*__SAMPLES__*/
+/*__STYLE__*/
+Repo3D.boot("__STYLE_ID__");
+};
+setTimeout(function () {
+  if (window.THREE) return;
+  var p = document.createElement('p');
+  p.textContent = 'three.js could not be loaded from the CDN. The files in previews/dist/ are fully offline and work without it.';
+  p.style.cssText = 'margin:24px;font:14px/1.5 system-ui,sans-serif';
+  document.body.append(p);
+}, 9000);
+</script>
+<script type="module">
+import * as Core from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { Line2 } from 'three/addons/lines/Line2.js';
+import { LineSegments2 } from 'three/addons/lines/LineSegments2.js';
+import { LineGeometry } from 'three/addons/lines/LineGeometry.js';
+import { LineSegmentsGeometry } from 'three/addons/lines/LineSegmentsGeometry.js';
+import { LineMaterial } from 'three/addons/lines/LineMaterial.js';
+window.THREE = Object.assign({}, Core, { OrbitControls, RoundedBoxGeometry, Line2, LineSegments2, LineGeometry, LineSegmentsGeometry, LineMaterial });
+window.__r3boot();
+</script>
+</body>
+</html>

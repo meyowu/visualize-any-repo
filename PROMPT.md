@@ -343,7 +343,8 @@ template; this prompt states the guarantees, and the tests in §9 hold the numbe
 ### 7.6 Inspector, search, keyboard, URL
 
 - Inspector (side panel; bottom sheet under 880 px wide). Overview: purpose, language bar, layers,
-  entry points, tours. Part: role, layer, summary, responsibilities, children, entry points and key
+  entry points, tours. The current tour step is shown at the top of the inspector, never as a card over
+  the scene. Part: role, layer, summary, responsibilities, children, entry points and key
   files with copy buttons, links in and out, trace upstream or downstream. Link: label, evidence as
   `path:line` with the matched text.
 - Search (`/`) over part names, paths and entry points. Link filters by kind. Keys: arrows to move

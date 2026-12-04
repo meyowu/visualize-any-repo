@@ -11,7 +11,7 @@ const [style, hash = '', out = `shots/${style}.png`, w = '1440', h = '900', scal
   await page.goto('file://' + path.join(__dirname, 'dist', `${style}.html`) + (hash ? '#' + hash : ''));
   await page.waitForFunction(() => window.__r3d && window.__r3d.state().nodes > 0, null, { timeout: 15000 }).catch(e => errors.push('not ready: ' + e.message));
   await page.waitForTimeout(1200);
-  await page.screenshot({ path: path.resolve(__dirname, out) });
+  await page.screenshot(/\.jpe?g$/.test(out) ? { path: path.resolve(__dirname, out), type: 'jpeg', quality: 88 } : { path: path.resolve(__dirname, out) });
   if (errors.length) console.log(errors.slice(0, 12).join('\n'));
   console.log('saved', out, JSON.stringify(await page.evaluate(() => (window.__r3d ? window.__r3d.state() : null))));
   await browser.close();

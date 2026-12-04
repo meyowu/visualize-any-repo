@@ -15,6 +15,10 @@ interactive 3D architecture explorer with guided tours.
 
 ## Looking at the styles
 
+![The four style candidates on the same sample repository](previews/shots/overview.jpg)
+
+The same four on other repository types and themes: [`previews/shots/overview-alt.jpg`](previews/shots/overview-alt.jpg).
+
 Open `previews/dist/index.html` in a browser. Every file in `previews/dist/` is self-contained and
 works from `file://` with no network.
 
@@ -41,9 +45,15 @@ python3 previews/build.py
 node previews/shoot.cjs atelier "sample=saas" shots/atelier.png 1440 900 2
 ```
 
+```bash
+python3 previews/build.py --hosted
+```
+
 `build.py` needs only the Python standard library. It audits first-party code for network and
 randomness, verifies the vendored three.js bundle against its SHA-256, and writes deterministic
-output. `shoot.cjs` needs Playwright with Chromium.
+output. `--hosted` writes the same pages to `previews/dist-hosted/` with three.js imported from a pinned
+CDN URL instead of inlined, for hosts that want libraries loaded rather than pasted. `shoot.cjs` needs
+Playwright with Chromium.
 
 ## What the previews are and are not
 
