@@ -4906,7 +4906,7 @@ void main() {
   };
 })();
 </script>
-<script>/* Four fictional repositories, one per archetype. Every style pack renders all four from the
+<script>/* Five fictional repositories: one per archetype, and a dense monorepo that stresses the wiring. Every style pack renders all four from the
    same data: the template never changes, only this payload does. Shape follows repo_map schema v2
    (authored `layers`, eight repo-agnostic `role`s). Paths and line numbers are illustrative. */
 (function () {
@@ -5163,6 +5163,113 @@ void main() {
         { title: 'Estimate, then control', body: 'The estimator fuses sensor topics into a state. Attitude control closes the loop against setpoints from the active flight mode.', focus: ['bus', 'ekf', 'attitude', 'modes'] },
         { title: 'Out to the motors', body: 'The mixer turns torque commands into per-motor values; the output driver encodes them as DShot.', focus: ['attitude', 'mixer', 'outputs', 'airframe'] },
         { title: 'The link home', body: 'Telemetry subscribes to vehicle state and streams it to the ground station; commands come back the same way.', focus: ['bus', 'telemetry', 'gcs'] }
+      ]
+    }]
+  });
+  /* A deliberately dense map: 21 parts and 49 links, about three times the others. It is here to show what a
+     style does when there is a lot of flow, which is where arrangements usually fall apart. */
+  S.push({
+    key: 'platform', short: 'Dense monorepo',
+    repo: {
+      name: 'meridian', archetype: 'Commerce platform',
+      tagline: 'One monorepo behind four storefronts',
+      purpose: 'Four client apps share an edge tier, five domain services and one event log. Almost everything talks to almost everything one layer down, which makes it a good test of how a view copes with many links.',
+      revision: 'c07f1b9',
+      stats: { files: 5230, loc: 684000, languages: [['TypeScript', 52], ['Kotlin', 27], ['Python', 11], ['SQL', 10]] }
+    },
+    layers: [
+      { id: 'apps', label: 'Apps', hint: 'Four ways in' },
+      { id: 'edge', label: 'Edge', hint: 'Public APIs' },
+      { id: 'services', label: 'Services', hint: 'Business capabilities' },
+      { id: 'shared', label: 'Shared', hint: 'Code every service imports' },
+      { id: 'data', label: 'Data', hint: 'Stores and the jobs between them' }
+    ],
+    nodes: [
+      { id: 'store', label: 'Storefront', role: 'interface', layer: 'apps', summary: 'Server-rendered shop: browse, cart, checkout.', paths: ['apps/storefront'], stats: { files: 640, loc: 88000 }, entry_points: [{ path: 'apps/storefront/src/server.ts', line: 22, label: 'SSR server' }], key_files: ['apps/storefront/src/routes/checkout.tsx'] },
+      { id: 'admin', label: 'Admin console', role: 'interface', layer: 'apps', summary: 'Back office for catalogue, orders and refunds.', paths: ['apps/admin'], stats: { files: 510, loc: 64000 }, entry_points: [{ path: 'apps/admin/src/main.tsx', line: 11, label: 'SPA bootstrap' }] },
+      { id: 'mobile', label: 'Mobile app', role: 'interface', layer: 'apps', summary: 'React Native shop with offline cart.', paths: ['apps/mobile'], stats: { files: 430, loc: 52000 }, entry_points: [{ path: 'apps/mobile/index.js', line: 5, label: 'App registry' }] },
+      { id: 'partner', label: 'Partner portal', role: 'interface', layer: 'apps', summary: 'Self-service for marketplace sellers and their webhooks.', paths: ['apps/partner'], stats: { files: 190, loc: 21000 }, entry_points: [{ path: 'apps/partner/src/main.tsx', line: 9, label: 'SPA bootstrap' }] },
+      { id: 'graph', label: 'GraphQL gateway', role: 'service', layer: 'edge', summary: 'One schema over every service; batching and per-field auth.', paths: ['edge/graph'], stats: { files: 380, loc: 47000 }, entry_points: [{ path: 'edge/graph/src/index.ts', line: 31, label: 'HTTP server' }], key_files: ['edge/graph/src/schema/index.ts'] },
+      { id: 'auth', label: 'Auth', role: 'service', layer: 'edge', summary: 'Sessions, tokens and seller API keys.', paths: ['edge/auth'], stats: { files: 150, loc: 19000 }, entry_points: [{ path: 'edge/auth/src/Main.kt', line: 14, label: 'HTTP server' }] },
+      { id: 'search', label: 'Search API', role: 'service', layer: 'edge', summary: 'Query parsing, facets and ranking over the product index.', paths: ['edge/search'], stats: { files: 120, loc: 15000 }, entry_points: [{ path: 'edge/search/app.py', line: 18, label: 'ASGI app' }] },
+      { id: 'hooks', label: 'Webhooks', role: 'service', layer: 'edge', summary: 'Delivers order events to sellers with retries and signatures.', paths: ['edge/webhooks'], stats: { files: 70, loc: 8200 }, entry_points: [{ path: 'edge/webhooks/src/Worker.kt', line: 20, label: 'Queue worker' }] },
+      { id: 'catalog', label: 'Catalog', role: 'service', layer: 'services', summary: 'Products, variants, media and categories.', paths: ['services/catalog'], stats: { files: 420, loc: 58000 }, key_files: ['services/catalog/src/domain/Product.kt'] },
+      { id: 'orders', label: 'Orders', role: 'service', layer: 'services', summary: 'Cart to fulfilment: the order state machine.', paths: ['services/orders'], stats: { files: 560, loc: 79000 }, key_files: ['services/orders/src/domain/OrderState.kt'] },
+      { id: 'pay', label: 'Payments', role: 'service', layer: 'services', summary: 'Authorise, capture, refund; reconciles with the card network.', paths: ['services/payments'], stats: { files: 310, loc: 43000 } },
+      { id: 'stock', label: 'Inventory', role: 'service', layer: 'services', summary: 'Stock levels, reservations and shipment booking.', paths: ['services/inventory'], stats: { files: 260, loc: 34000 } },
+      { id: 'price', label: 'Pricing', role: 'service', layer: 'services', summary: 'Price lists, promotions and tax.', paths: ['services/pricing'], stats: { files: 210, loc: 29000 } },
+      { id: 'kit', label: 'Domain kit', role: 'library', layer: 'shared', summary: 'Money, identifiers, result types and the outbox helper.', paths: ['shared/kit'], stats: { files: 180, loc: 16000 }, key_files: ['shared/kit/src/Money.kt'] },
+      { id: 'events', label: 'Event schemas', role: 'contract', layer: 'shared', summary: 'Avro schemas for everything written to the event log.', paths: ['shared/events'], stats: { files: 95, loc: 6100 }, key_files: ['shared/events/order/OrderPlaced.avsc'] },
+      { id: 'flags', label: 'Feature flags', role: 'library', layer: 'shared', summary: 'Typed flag client with local evaluation.', paths: ['shared/flags'], stats: { files: 40, loc: 3900 } },
+      { id: 'orderdb', label: 'Order DB', role: 'storage', layer: 'data', summary: 'Postgres: orders, payments, ledger entries.', paths: ['data/orderdb'], stats: { files: 210, loc: 14000 }, key_files: ['data/orderdb/migrations/0001_init.sql'] },
+      { id: 'catdb', label: 'Catalog DB', role: 'storage', layer: 'data', summary: 'Postgres: products, stock and price lists.', paths: ['data/catalogdb'], stats: { files: 160, loc: 11000 } },
+      { id: 'log', label: 'Event log', role: 'storage', layer: 'data', summary: 'Kafka topics; the only way services hear about each other.', paths: ['data/topics'], stats: { files: 60, loc: 2800 } },
+      { id: 'index', label: 'Search index', role: 'storage', layer: 'data', summary: 'OpenSearch mappings and analysers for products.', paths: ['data/search'], stats: { files: 45, loc: 3100 } },
+      { id: 'sync', label: 'Index sync', role: 'pipeline', layer: 'data', summary: 'Streams catalogue and stock changes into the search index.', paths: ['jobs/index-sync'], stats: { files: 85, loc: 9400 }, entry_points: [{ path: 'jobs/index-sync/main.py', line: 27, label: 'Stream job' }] }
+    ],
+    externals: [
+      { id: 'idp', label: 'Identity provider', role: 'service', summary: 'Social and enterprise sign-in.' },
+      { id: 'cards', label: 'Card network', role: 'service', summary: 'Authorisations, captures and chargebacks.' },
+      { id: 'carriers', label: 'Carrier APIs', role: 'service', summary: 'Shipment booking and tracking.' }
+    ],
+    edges: [
+      { from: 'store', to: 'graph', kind: 'call', label: 'GraphQL', evidence: { path: 'apps/storefront/src/api/client.ts', line: 40 } },
+      { from: 'store', to: 'search', kind: 'call', label: 'search', evidence: { path: 'apps/storefront/src/api/search.ts', line: 12 } },
+      { from: 'store', to: 'auth', kind: 'call', label: 'session', evidence: { path: 'apps/storefront/src/auth/session.ts', line: 28 } },
+      { from: 'admin', to: 'graph', kind: 'call', label: 'GraphQL', evidence: { path: 'apps/admin/src/api/client.ts', line: 33 } },
+      { from: 'admin', to: 'auth', kind: 'call', label: 'staff sign-in', evidence: { path: 'apps/admin/src/auth/login.ts', line: 19 } },
+      { from: 'mobile', to: 'graph', kind: 'call', label: 'GraphQL', evidence: { path: 'apps/mobile/src/api/client.ts', line: 37 } },
+      { from: 'mobile', to: 'auth', kind: 'call', label: 'session', evidence: { path: 'apps/mobile/src/auth/session.ts', line: 24 } },
+      { from: 'mobile', to: 'search', kind: 'call', label: 'search', evidence: { path: 'apps/mobile/src/api/search.ts', line: 15 } },
+      { from: 'partner', to: 'graph', kind: 'call', label: 'GraphQL', evidence: { path: 'apps/partner/src/api/client.ts', line: 29 } },
+      { from: 'partner', to: 'auth', kind: 'call', label: 'API keys', evidence: { path: 'apps/partner/src/keys/api.ts', line: 17 } },
+      { from: 'partner', to: 'hooks', kind: 'call', label: 'subscriptions', evidence: { path: 'apps/partner/src/hooks/api.ts', line: 21 } },
+      { from: 'graph', to: 'auth', kind: 'call', label: 'verify token', evidence: { path: 'edge/graph/src/auth/verify.ts', line: 16 } },
+      { from: 'auth', to: 'idp', kind: 'call', label: 'OIDC', evidence: { path: 'edge/auth/src/oidc/Client.kt', line: 44 } },
+      { from: 'graph', to: 'catalog', kind: 'call', label: 'gRPC', evidence: { path: 'edge/graph/src/sources/catalog.ts', line: 23 } },
+      { from: 'graph', to: 'orders', kind: 'call', label: 'gRPC', evidence: { path: 'edge/graph/src/sources/orders.ts', line: 26 } },
+      { from: 'graph', to: 'price', kind: 'call', label: 'gRPC', evidence: { path: 'edge/graph/src/sources/pricing.ts', line: 19 } },
+      { from: 'graph', to: 'stock', kind: 'call', label: 'gRPC', evidence: { path: 'edge/graph/src/sources/inventory.ts', line: 21 } },
+      { from: 'search', to: 'catalog', kind: 'call', label: 'hydrate', evidence: { path: 'edge/search/hydrate.py', line: 34 } },
+      { from: 'hooks', to: 'orders', kind: 'call', label: 'order lookup', evidence: { path: 'edge/webhooks/src/OrderClient.kt', line: 18 } },
+      { from: 'orders', to: 'pay', kind: 'call', label: 'authorise', evidence: { path: 'services/orders/src/checkout/Pay.kt', line: 52 } },
+      { from: 'orders', to: 'stock', kind: 'call', label: 'reserve', evidence: { path: 'services/orders/src/checkout/Reserve.kt', line: 38 } },
+      { from: 'orders', to: 'price', kind: 'call', label: 'quote', evidence: { path: 'services/orders/src/checkout/Quote.kt', line: 27 } },
+      { from: 'catalog', to: 'price', kind: 'call', label: 'list price', evidence: { path: 'services/catalog/src/price/Client.kt', line: 22 } },
+      { from: 'pay', to: 'cards', kind: 'call', label: 'authorise', evidence: { path: 'services/payments/src/psp/Client.kt', line: 61 } },
+      { from: 'stock', to: 'carriers', kind: 'call', label: 'book shipment', evidence: { path: 'services/inventory/src/ship/Carrier.kt', line: 35 } },
+      { from: 'catalog', to: 'catdb', kind: 'data', label: 'products', evidence: { path: 'services/catalog/src/store/ProductRepo.kt', line: 29 } },
+      { from: 'stock', to: 'catdb', kind: 'data', label: 'stock levels', evidence: { path: 'services/inventory/src/store/StockRepo.kt', line: 31 } },
+      { from: 'price', to: 'catdb', kind: 'data', label: 'price lists', evidence: { path: 'services/pricing/src/store/PriceRepo.kt', line: 26 } },
+      { from: 'orders', to: 'orderdb', kind: 'data', label: 'orders', evidence: { path: 'services/orders/src/store/OrderRepo.kt', line: 33 } },
+      { from: 'pay', to: 'orderdb', kind: 'data', label: 'ledger', evidence: { path: 'services/payments/src/store/LedgerRepo.kt', line: 37 } },
+      { from: 'orders', to: 'log', kind: 'data', label: 'order.*', evidence: { path: 'services/orders/src/outbox/Publish.kt', line: 24 } },
+      { from: 'pay', to: 'log', kind: 'data', label: 'payment.*', evidence: { path: 'services/payments/src/outbox/Publish.kt', line: 22 } },
+      { from: 'stock', to: 'log', kind: 'data', label: 'stock.*', evidence: { path: 'services/inventory/src/outbox/Publish.kt', line: 20 } },
+      { from: 'catalog', to: 'log', kind: 'data', label: 'product.*', evidence: { path: 'services/catalog/src/outbox/Publish.kt', line: 21 } },
+      { from: 'log', to: 'hooks', kind: 'data', label: 'order.*', evidence: { path: 'edge/webhooks/src/Consume.kt', line: 30 } },
+      { from: 'log', to: 'sync', kind: 'data', label: 'product.*, stock.*', evidence: { path: 'jobs/index-sync/consume.py', line: 41 } },
+      { from: 'sync', to: 'index', kind: 'data', label: 'documents', evidence: { path: 'jobs/index-sync/sink.py', line: 36 } },
+      { from: 'search', to: 'index', kind: 'data', label: 'queries', evidence: { path: 'edge/search/index.py', line: 25 } },
+      { from: 'catalog', to: 'kit', kind: 'static', weight: 64 },
+      { from: 'orders', to: 'kit', kind: 'static', weight: 88 },
+      { from: 'pay', to: 'kit', kind: 'static', weight: 51 },
+      { from: 'stock', to: 'kit', kind: 'static', weight: 37 },
+      { from: 'price', to: 'kit', kind: 'static', weight: 42 },
+      { from: 'orders', to: 'events', kind: 'static', weight: 19 },
+      { from: 'pay', to: 'events', kind: 'static', weight: 11 },
+      { from: 'hooks', to: 'events', kind: 'static', weight: 8 },
+      { from: 'graph', to: 'flags', kind: 'static', weight: 14 },
+      { from: 'store', to: 'flags', kind: 'static', weight: 23 },
+      { from: 'price', to: 'flags', kind: 'static', weight: 6 }
+    ],
+    tours: [{
+      title: 'What one checkout touches',
+      steps: [
+        { title: 'Every app uses the same door', body: 'All four apps call the GraphQL gateway and Auth. Only the storefront and the mobile app talk to Search directly.', focus: ['store', 'admin', 'mobile', 'partner', 'graph', 'auth'] },
+        { title: 'Orders drives the checkout', body: 'The gateway hands the cart to Orders, which asks Pricing for a quote, Inventory for a reservation and Payments for an authorisation.', focus: ['graph', 'orders', 'price', 'stock', 'pay'] },
+        { title: 'Two databases, one log', body: 'Orders and Payments write to the order database; every service also publishes what happened to the event log.', focus: ['orders', 'pay', 'orderdb', 'log'] },
+        { title: 'Everyone else listens', body: 'Webhooks and Index sync consume the log. Search reads the index that the sync job keeps fresh.', focus: ['log', 'hooks', 'sync', 'index', 'search'] }
       ]
     }]
   });

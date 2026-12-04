@@ -9,7 +9,8 @@ interactive 3D architecture explorer with guided tours.
    repository (authored layers, eight position-free roles, a scanner that degrades instead of
    refusing, citations that are checked against the code). Appendix A lists every change from v1.
 2. **Style candidates** — [`previews/`](previews/). Five style packs drawn by one shared engine from
-   the same four sample maps (a web SaaS, a compiler, an ML research repo, flight-controller firmware).
+   the same five sample maps (a web SaaS, a compiler, an ML research repo, flight-controller firmware,
+   and a deliberately dense monorepo with 49 links that shows what each arrangement does under load).
    The newest, Neumorph, is catalogue style 54 taken to a full 3D preview.
 3. **UI style catalogue** — [`previews/ui-styles.html`](previews/ui-styles.html). One hundred interface
    styles as flat swatches (colour, type, radius, stroke, shadow, material; no 3D parts), for choosing
@@ -19,7 +20,13 @@ interactive 3D architecture explorer with guided tours.
 
 ## Looking at the styles
 
-![Neumorph: the web SaaS sample as a stack of soft trays, cables hanging between them](previews/shots/neumorph.jpg)
+![Neumorph: the web SaaS sample as a stack of soft trays wired with shared rails and risers](previews/shots/neumorph.jpg)
+
+The dense sample, 21 parts and 49 links, with one part selected. Links of one kind between two trays
+share a rail and a riser, so the wiring stays the same size as the link count grows; the exact route of
+a link lights up on focus:
+
+![Neumorph: the dense sample with Orders selected](previews/shots/neumorph-dense.jpg)
 
 The first four candidates on the same sample repository:
 
@@ -32,7 +39,7 @@ works from `file://` with no network.
 
 | Style | Arrangement | Character | File |
 |---|---|---|---|
-| Neumorph | a stack of trays, one per layer; links between layers are cables hanging in front | soft UI, one material, one accent | `previews/dist/neumorph.html` |
+| Neumorph | a stack of trays, one per layer; links share rails under each tray and risers between them | soft UI, one material, one accent | `previews/dist/neumorph.html` |
 | Atelier | tower of glass floor discs | architect's maquette | `previews/dist/atelier.html` |
 | Blueprint | one drafting sheet, layers as bands | technical drawing | `previews/dist/blueprint.html` |
 | Diorama | stepped terraces | clay miniature | `previews/dist/diorama.html` |
@@ -74,7 +81,7 @@ the real build.
 ```text
 previews/
 ├── src/core.js, core.css      shared engine and chrome
-├── src/samples.js             four sample repo maps (schema v2 shape)
+├── src/samples.js             five sample repo maps (schema v2 shape)
 ├── src/style-*.js             one file per style pack
 ├── vendor/                    pinned three.js bundle, hash, licence
 ├── dist/                      built single-file previews

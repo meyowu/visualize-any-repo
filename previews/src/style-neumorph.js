@@ -1,11 +1,13 @@
 /* Neumorph: a stack of soft trays moulded from a single material. Each layer is a tray floating above the
    next (surface on top, foundation at the bottom), and every part is a control standing on its own raised
    key: dials, pills, stacks. Nothing is told apart by colour; shape is read from a highlight on the side
-   facing the light and a soft shadow on the other. Links between layers are cables that leave a key, drop
-   over the front edge of its tray and come in over the front edge of another, so the third dimension
-   carries the flow instead of one crowded plane. Cables are quiet until something is in focus: the one
-   accent marks what is active, one signal colour marks where to start. Parts that are out of focus do not
-   fade: they stay solid and lose their accent, like a disabled control. */
+   facing the light and a soft shadow on the other. Links are wired like a rack rather than strung point to
+   point: all links of one kind between two trays share a rail under each tray's front edge and one riser
+   between them, and a part taps that rail once. The amount of wiring therefore grows with the number of
+   layer pairs, not the number of links, so a dense repository stays as tidy as a small one. Wiring is quiet
+   until something is in focus; then the exact route of each link lights up end to end in the one accent.
+   One signal colour marks where to start. Parts that are out of focus do not fade: they stay solid and lose
+   their accent, like a disabled control. */
 (function () {
   'use strict';
   var R3 = window.Repo3D, T = window.THREE, U = R3.util;
@@ -140,9 +142,6 @@
     build: function (ctx) {
       var pal = ctx.pal, model = ctx.model, scene = ctx.scene, L = model.layers, nL = L.length;
       var PITCH = 2.35, D = 2.7, RIMW = .26, RIMH = .12, THICK = .22, PEDH = .23, LY = .17, PAD = .14, SIZE = 1.28, Z0 = -.14;
-      /* trays are spaced so that, from the default view, there is a clear band between one tray and the parts on
-         the next, and that band is where the cables hang */
-      var G = D * Math.tan(U.rad(EL)) + 2.35, floorY = function (k) { return (nL - 1 - k) * G; };
       var soft = function (color, o) { return new T.MeshLambertMaterial(Object.assign({ color: color || pal.base }, o || {})); };
 
       /* ---- rows: order each tray so parts stand above and below what they talk to, which keeps cables short */
@@ -175,6 +174,45 @@
         var k = x.layerIndex, i = extCount[k] || 0; extCount[k] = i + 1; extMax = Math.max(extMax, i + 1);
         P[x.id] = { k: k, x: X1 + 1.25 + i * 1.9, ext: true };
       });
+
+      /* ---- links, planned before anything is built because the wiring decides how far apart the trays must be.
+         Neighbours on one tray are joined key to key. Every other link joins a bus: all links of one kind between
+         the same two trays (or along one tray) share a rail under each tray's front edge and one riser between
+         the two. A part taps a rail once, however many links it has there. So the number of lines grows with the
+         number of layer pairs, not with the number of links, and every run follows one of the scene's axes.
+         Which part talks to which is shown on focus, when the exact route lights up end to end. */
+      var rowsOf = L.map(function () { return []; }), pairSeen = {}, nets = {}, netList = [], direct = [];
+      Object.keys(P).forEach(function (id) { rowsOf[P[id].k].push(P[id]); });
+      model.edges.forEach(function (e) {
+        var A = P[e.from], B = P[e.to];
+        if (A.k === B.k) {
+          var lo = Math.min(A.x, B.x), hi = Math.max(A.x, B.x);
+          if (!rowsOf[A.k].some(function (q) { return q.x > lo + .01 && q.x < hi - .01; })) {
+            var pk = [e.from, e.to].sort().join('|'), lane = pairSeen[pk] || 0; pairSeen[pk] = lane + 1; direct.push({ e: e, A: A, B: B, lane: lane }); return;
+          }
+        }
+        var st = Math.min(A.k, B.k), en = Math.max(A.k, B.k), key = st + ':' + en + ':' + e.kind, net = nets[key];
+        if (!net) { net = nets[key] = { s: st, t: en, kind: e.kind, edges: [], taps: {} }; netList.push(net); }
+        net.edges.push(e);
+        [e.from, e.to].forEach(function (id, end) {
+          var tap = net.taps[id] || (net.taps[id] = { id: id, p: P[id], net: net, edges: [], into: [] });
+          tap.edges.push(e); if (end) tap.into.push(e);
+        });
+      });
+      /* a bus gets a depth of its own among the buses whose trays overlap, so a riser passes in front of rails it
+         does not belong to; under each tray the rails hang in that same order, nearest first */
+      var KIND = { call: 0, data: 1, 'static': 2 };
+      netList.sort(function (a, b) { return (a.t - a.s) - (b.t - b.s) || a.s - b.s || KIND[a.kind] - KIND[b.kind]; });
+      netList.forEach(function (net, i) {
+        var used = {}; for (var j = 0; j < i; j++) { var o = netList[j]; if (o.s <= net.t && net.s <= o.t) used[o.slot] = true; }
+        net.slot = 0; while (used[net.slot]) net.slot++;
+      });
+      var railsOn = L.map(function () { return []; }), maxLanes = 0;
+      netList.forEach(function (net) { railsOn[net.s].push(net); if (net.t !== net.s) railsOn[net.t].push(net); });
+      railsOn.forEach(function (list) { list.sort(function (a, b) { return a.slot - b.slot; }); maxLanes = Math.max(maxLanes, list.length); });
+      /* trays are spaced so that, from the default view, the rails under one tray clear the parts on the next */
+      var G = D * Math.tan(U.rad(EL)) + 2.05 + .15 * maxLanes, floorY = function (k) { return (nL - 1 - k) * G; };
+      var railY = function (net, k) { return floorY(k) - THICK - .22 - .15 * railsOn[k].indexOf(net); };
 
       /* ---- light: from the top-left of the default view, as the style always assumes. No cast shadows: one tray
          would darken the next. The soft shadow and highlight around each key are painted on the tray instead. */
@@ -218,7 +256,7 @@
       });
 
       /* ---- parts: a control on a raised key; outside systems float on their own buttons beside the tray they serve */
-      var regs = [], rings = ctx.rings = [], zfMax = 0;
+      var regs = [], rings = ctx.rings = [];
       function stand(n) {
         var p = P[n.id], ghost = n.isExternal, y = floorY(p.k);
         var grp = new T.Group(), body = new T.Group(), acc = [], ledMat = null;
@@ -249,94 +287,124 @@
           var led = new T.Mesh(new T.SphereGeometry(.085, 20, 12), soft(pal.signal, { emissive: new T.Color(pal.signal), emissiveIntensity: pal.signalE }));
           led.scale.y = .55; led.position.set(lx0 + .2, PEDH, lz1 - .2); led.userData.keep = true; ledMat = led.material; grp.add(led);
         }
-        p.y = y + LY; p.x0 = p.x + lx0; p.x1 = p.x + lx1; p.cx = (p.x0 + p.x1) / 2; p.zb = Z0 + lz0; p.zf = Z0 + lz1; if (!ghost) zfMax = Math.max(zfMax, p.zf);
+        p.y = y + LY; p.x0 = p.x + lx0; p.x1 = p.x + lx1; p.cx = (p.x0 + p.x1) / 2; p.zb = Z0 + lz0; p.zf = Z0 + lz1;
         var top = PEDH + bb.max.y; see(p.cx, y + top + .95, Z0, -1.3); see(p.cx, y + top + .95, Z0, 1.3); see(p.x1 + .15, y, Z0);
         var reg = ctx.node(n, grp, { top: top + .05, radius: Math.max(bb.max.x - bb.min.x, bb.max.z - bb.min.z) / 2, height: top });
         reg.ring = ring; reg.acc = acc; reg.led = ledMat; regs.push(reg); rings.push(ring);
       }
-      model.nodes.forEach(stand); model.externals.forEach(stand); ctx.frame(seen);
+      model.nodes.forEach(stand); model.externals.forEach(stand);
 
-      /* ---- links. Every run follows one of the scene's three axes, so the wiring reads as tidy rather than
-         tangled. Neighbours on one tray are joined key to key. Parts further apart on one tray use a lane on its
-         floor in front of the keys. Links between trays are cables: out over the front edge, sideways in a duct
-         under the upper tray (one lane each), then straight down, or up, to the other key. */
-      var rowsOf = L.map(function () { return []; }), ports = {}, pairSeen = {}, group = {}, lanes = {}, ducts = {};
-      Object.keys(P).forEach(function (id) { ports[id] = []; rowsOf[P[id].k].push(P[id]); });
-      var routes = model.edges.map(function (e) {
-        var A = P[e.from], B = P[e.to], r = { e: e, A: A, B: B };
-        if (A.k === B.k) {
-          var lo = Math.min(A.x, B.x), hi = Math.max(A.x, B.x);
-          if (!rowsOf[A.k].some(function (q) { return q.x > lo + .01 && q.x < hi - .01; })) {
-            var pk = [e.from, e.to].sort().join('|'); r.direct = true; r.lane = pairSeen[pk] || 0; pairSeen[pk] = r.lane + 1; return r;
+      /* ---- links, built. A piece of wiring is drawn once and remembers which links run through it: it is as thick
+         as the number it carries, and it lights when any of them is in focus. */
+      var UP = new T.Vector3(0, 1, 0), ball = new T.SphereGeometry(1, 16, 12), beadGeo = new T.SphereGeometry(.058, 14, 10), mtx = new T.Matrix4();
+      var pieces = [], routeOf = {}, STEP = .13, RR = .22;
+      var V = function (x, y, z) { return new T.Vector3(x, y, z); };
+      var bore = function (n, kind) { return (kind === 'static' ? .012 : kind === 'data' ? .029 : .023) + .005 * Math.min(n - 1, 6); };
+      function piece(kind, members, obj) { obj.userData.keep = true; scene.add(obj); pieces.push({ mat: obj.material, members: members, off: new T.Color(kind === 'static' ? pal.stat : pal.wire) }); return obj; }
+      function run(kind, pts, members) { /* a length of wiring along a polyline: a tube, or for data a string of beads */
+        if (!members.length) return;
+        var color = kind === 'static' ? pal.stat : pal.wire, r = bore(members.length, kind), straight = pts.length === 2;
+        if (kind === 'data') {
+          var at = [];
+          if (straight) { /* beads sit on one grid along each axis, so neighbouring lengths read as one line */
+            var a = pts[0], b = pts[1], ax = Math.abs(b.x - a.x) > .001 ? 'x' : Math.abs(b.y - a.y) > .001 ? 'y' : 'z', lo = Math.min(a[ax], b[ax]), hi = Math.max(a[ax], b[ax]);
+            for (var g = Math.ceil((lo + .06) / STEP); g * STEP < hi - .06; g++) { var q = a.clone(); q[ax] = g * STEP; at.push(q); }
+          } else {
+            var c = new T.CatmullRomCurve3(pts, false, 'catmullrom', 0), len = c.getLength();
+            for (var d = len - STEP; d > .05; d -= STEP) at.push(c.getPointAt(d / len));
           }
-          var li = lanes[A.k] || 0; lanes[A.k] = li + 1; r.zc = zfMax + .17 + .15 * (li % 2); r.rr = .13;
-        } else { /* longer drops hang further out and no two cables share a depth, so crossings read as over and under */
-          var span = Math.abs(A.k - B.k), gk = Math.min(A.k, B.k) + ':' + span, gi = group[gk] || 0; group[gk] = gi + 1;
-          r.zc = D / 2 + .3 + .16 * (span - 1) + .055 * (gi % 5);
+          if (!at.length) return;
+          var dots = new T.InstancedMesh(ball, soft(color), at.length);
+          at.forEach(function (q, i) { dots.setMatrixAt(i, mtx.makeScale(r, r, r).setPosition(q)); });
+          return piece(kind, members, dots);
         }
-        ports[e.from].push({ r: r, end: 'a', ox: B.x, oy: B.y }); ports[e.to].push({ r: r, end: 'b', ox: A.x, oy: A.y });
-        return r;
-      });
-      Object.keys(ports).forEach(function (id) {
-        var p = P[id], list = ports[id].sort(function (a, b) { return a.ox - b.ox || a.oy - b.oy || a.r.e.index - b.r.e.index; });
-        var m = list.length, span = Math.min(.24, (p.x1 - p.x0 - .4) / Math.max(1, m));
-        list.forEach(function (pt, i) { var px = p.cx + (i - (m - 1) / 2) * span; if (pt.end === 'a') pt.r.ax = px; else pt.r.bx = px; });
-      });
-      routes.filter(function (r) { return !r.direct && r.A.k !== r.B.k; }).sort(function (p, q) { return Math.min(p.ax, p.bx) - Math.min(q.ax, q.bx); }).forEach(function (r) {
-        var up = r.A.k < r.B.k ? r.A : r.B, lo = Math.min(r.ax, r.bx), hi = Math.max(r.ax, r.bx), y = floorY(up.k) - THICK;
-        var list = ducts[up.k] || (ducts[up.k] = []), i = 0;
-        while (list[i] != null && list[i] > lo - .3) i++;
-        list[i] = hi; r.yl = y - .2 - .17 * i;
-      });
-      var quarter = function (fn) { for (var i = 1; i <= 6; i++) fn(i / 6 * Math.PI / 2); };
-      function cable(r, inset) { /* sample points of a lane or a cable, stopping `inset` short of the far key for the arrowhead */
-        var A = r.A, B = r.B, zc = r.zc, rr = r.rr || .22, pts = [];
-        var add = function (x, y, z) { pts.push(new T.Vector3(x, y, z)); };
-        if (A.k === B.k) { /* a lane lying on the tray floor, under the cables that leave the keys */
-          var a = r.ax, b = r.bx, y = A.y - LY + .08, dir = b > a ? 1 : -1, rx = Math.min(rr, Math.abs(b - a) / 2);
-          add(a, y, A.zf); add(a, y, zc - rr);
-          quarter(function (t) { add(a + dir * rx * (1 - Math.cos(t)), y, zc - rr + rr * Math.sin(t)); });
-          quarter(function (t) { add(b - dir * rx * (1 - Math.sin(t)), y, zc - rr * (1 - Math.cos(t))); });
-          add(b, y, B.zf + inset);
-        } else { /* traced from the upper key to the lower one, then turned round if the link runs upward */
-          var down = A.k < B.k, Up = down ? A : B, Lo = down ? B : A, xu = down ? r.ax : r.bx, xw = down ? r.bx : r.ax;
-          var yu = Up.y, yw = Lo.y, yl = r.yl, d = xw > xu ? 1 : -1, rc = Math.min(.2, Math.abs(xw - xu) / 2);
-          add(xu, yu, Up.zf + (down ? 0 : inset)); add(xu, yu, zc - rr);
-          quarter(function (t) { add(xu, yu - rr * (1 - Math.cos(t)), zc - rr + rr * Math.sin(t)); });
-          if (rc > .005) {
-            add(xu, yl + rc, zc);
-            quarter(function (t) { add(xu + d * rc * (1 - Math.cos(t)), yl + rc * (1 - Math.sin(t)), zc); });
-            quarter(function (t) { add(xw - d * rc * (1 - Math.sin(t)), yl - rc * (1 - Math.cos(t)), zc); });
-          }
-          add(xw, yw + rr, zc);
-          quarter(function (t) { add(xw, yw + rr * (1 - Math.sin(t)), zc - rr * (1 - Math.cos(t))); });
-          add(xw, yw, Lo.zf + (down ? inset : 0));
-          if (!down) pts.reverse();
+        if (straight) {
+          var rod = new T.Mesh(new T.CylinderGeometry(r, r, pts[0].distanceTo(pts[1]), 10, 1, true), soft(color));
+          rod.position.copy(pts[0]).add(pts[1]).multiplyScalar(.5); rod.quaternion.setFromUnitVectors(UP, pts[1].clone().sub(pts[0]).normalize());
+          return piece(kind, members, rod);
         }
-        var end = pts[pts.length - 1];
-        return { pts: pts, tip: new T.Vector3(r.bx, end.y, B.zf), dir: new T.Vector3(0, 0, -1) };
+        var curve = new T.CatmullRomCurve3(pts, false, 'catmullrom', 0);
+        return piece(kind, members, new T.Mesh(new T.TubeGeometry(curve, Math.min(240, Math.ceil(curve.getLength() / .04)), r, 10, false), soft(color)));
       }
-      var UP = new T.Vector3(0, 1, 0), beadGeo = new T.SphereGeometry(.07, 14, 10), dotGeo = new T.SphereGeometry(.03, 12, 8), plugGeo = new T.SphereGeometry(.052, 14, 10), wires = [];
-      routes.forEach(function (r) {
-        var e = r.e, A = r.A, B = r.B, isStatic = e.kind === 'static', al = isStatic ? .17 : .23, path;
-        if (r.direct) {
-          var right = B.x > A.x, zo = (r.lane === 0 ? 0 : (r.lane % 2 ? 1 : -1) * .22 * Math.ceil(r.lane / 2)), xa = right ? A.x1 : A.x0, xb = right ? B.x0 : B.x1, sx = right ? 1 : -1;
-          path = { pts: [new T.Vector3(xa, A.y, zo), new T.Vector3((xa + xb) / 2, A.y, zo), new T.Vector3(xb - sx * Math.min(al * .8, Math.abs(xb - xa) * .6), A.y, zo)], tip: new T.Vector3(xb, A.y, zo), dir: new T.Vector3(sx, 0, 0) };
-        } else path = cable(r, al * .8);
-        var curve = new T.CatmullRomCurve3(path.pts, false, 'catmullrom', 0), color = isStatic ? pal.stat : pal.wire, objs = [];
-        if (e.kind === 'data') { /* data: a string of beads */
-          var clen = curve.getLength(), count = Math.max(3, Math.floor(clen / .13)), dots = new T.InstancedMesh(dotGeo, soft(color), count), mtx = new T.Matrix4();
-          for (var i = 0; i < count; i++) { var q = curve.getPointAt((i + .5) / count); mtx.makeTranslation(q.x, q.y, q.z); dots.setMatrixAt(i, mtx); }
-          objs.push(dots);
-        } else objs.push(new T.Mesh(new T.TubeGeometry(curve, Math.min(480, Math.ceil(curve.getLength() / .045)), isStatic ? .013 : .026, 8, false), soft(color)));
-        var head = new T.Mesh(new T.ConeGeometry(isStatic ? .055 : .08, al, 18), soft(color));
-        head.quaternion.setFromUnitVectors(UP, path.dir); head.position.copy(path.tip).addScaledVector(path.dir, -al / 2); objs.push(head);
-        if (!isStatic) { var plug = new T.Mesh(plugGeo, soft(color)); plug.position.copy(path.pts[0]); objs.push(plug); }
-        var er = ctx.edge(e, objs, { curve: curve, bead: new T.Mesh(beadGeo, new T.MeshBasicMaterial({ color: pal.accent })), speed: 1.5 });
-        wires.push({ reg: er, off: new T.Color(color) });
+      function knot(kind, at, members, k) { /* a round joint: where it sits, the lines that meet are connected */
+        if (!members.length) return;
+        var m = new T.Mesh(ball, soft(kind === 'static' ? pal.stat : pal.wire)); m.position.copy(at); m.scale.setScalar(bore(members.length, kind) * (k || 1.75)); return piece(kind, members, m);
+      }
+      function head(kind, tip, dir, members) { /* an arrowhead at the key a link arrives at */
+        var al = kind === 'static' ? .17 : .23, m = new T.Mesh(new T.ConeGeometry(kind === 'static' ? .055 : .08, al, 18), soft(kind === 'static' ? pal.stat : pal.wire));
+        m.quaternion.setFromUnitVectors(UP, dir); m.position.copy(tip).addScaledVector(dir, -al / 2); piece(kind, members, m); return al * .8;
+      }
+
+      /* neighbours: key to key along the row */
+      direct.forEach(function (r) {
+        var e = r.e, A = r.A, B = r.B, right = B.x > A.x, sx = right ? 1 : -1, xa = right ? A.x1 : A.x0, xb = right ? B.x0 : B.x1;
+        var z = Z0 + (r.lane === 0 ? 0 : (r.lane % 2 ? 1 : -1) * .22 * Math.ceil(r.lane / 2)), inset = head(e.kind, V(xb, A.y, z), V(sx, 0, 0), [e]);
+        run(e.kind, [V(xa, A.y, z), V(xb - sx * Math.min(inset, Math.abs(xb - xa) * .6), A.y, z)], [e]);
+        if (e.kind !== 'static') knot(e.kind, V(xa, A.y, z), [e], 2.1);
+        routeOf[e.index] = [V(xa, A.y, z), V((xa + xb) / 2, A.y, z), V(xb, A.y, z)];
       });
 
-      /* focus is shown with the accent alone: parts out of focus lose it, cables in focus gain it */
+      /* where each tap leaves its key: ordered by which way its rail runs, so taps from one key do not cross */
+      var tapsOf = {};
+      netList.forEach(function (net) {
+        var ids = Object.keys(net.taps), xs = ids.map(function (id) { return P[id].cx; }).sort(function (a, b) { return a - b; });
+        net.mid = xs[(xs.length - 1) >> 1]; net.z = D / 2 + .3 + .07 * net.slot;
+        ids.forEach(function (id) { (tapsOf[id] || (tapsOf[id] = [])).push(net.taps[id]); });
+      });
+      Object.keys(tapsOf).forEach(function (id) {
+        var p = P[id], list = tapsOf[id].sort(function (a, b) { return (a.net.mid - p.cx) - (b.net.mid - p.cx) || a.net.slot - b.net.slot; });
+        var m = list.length, step = Math.min(.24, (p.x1 - p.x0 - .4) / Math.max(1, m));
+        list.forEach(function (tap, i) { tap.x = p.cx + (i - (m - 1) / 2) * step; });
+      });
+      netList.forEach(function (net) {
+        var kind = net.kind, z = net.z, cross = net.t !== net.s;
+        if (cross) { /* the riser stands where it keeps the rails shortest: at the middle tap */
+          var all = []; net.edges.forEach(function (e) { all.push(net.taps[e.from].x, net.taps[e.to].x); }); all.sort(function (a, b) { return a - b; });
+          net.x = all[(all.length - 1) >> 1];
+        }
+        /* taps: out of the key's front, over the edge of the tray, down to the rail */
+        Object.keys(net.taps).forEach(function (id) {
+          var tap = net.taps[id], p = tap.p, y = p.y, ry = railY(net, p.k), pts = [V(tap.x, y, p.zf), V(tap.x, y, z - RR)];
+          for (var i = 1; i <= 6; i++) { var t = i / 6 * Math.PI / 2; pts.push(V(tap.x, y - RR * (1 - Math.cos(t)), z - RR + RR * Math.sin(t))); }
+          pts.push(V(tap.x, ry, z)); tap.pts = pts; tap.ry = ry;
+          var drawn = pts.slice();
+          if (tap.into.length) drawn[0] = V(tap.x, y, p.zf + head(kind, pts[0], V(0, 0, -1), tap.into));
+          else if (kind !== 'static') knot(kind, pts[0], tap.edges, 2.1);
+          run(kind, drawn, tap.edges); knot(kind, pts[pts.length - 1], tap.edges);
+          see(tap.x, ry - .1, z);
+        });
+        /* rails: one under each tray, cut at every junction so each length knows what flows through it */
+        (cross ? [net.s, net.t] : [net.s]).forEach(function (k) {
+          var ry = railY(net, k), spans = [], cuts = cross ? [net.x] : [];
+          net.edges.forEach(function (e) {
+            var a = cross ? net.taps[P[e.from].k === k ? e.from : e.to].x : net.taps[e.from].x, b = cross ? net.x : net.taps[e.to].x;
+            spans.push({ e: e, lo: Math.min(a, b), hi: Math.max(a, b) }); cuts.push(a, b);
+          });
+          cuts = cuts.sort(function (a, b) { return a - b; }).filter(function (x, i, list) { return !i || x - list[i - 1] > .001; });
+          for (var i = 0; i + 1 < cuts.length; i++) {
+            var x0 = cuts[i], x1 = cuts[i + 1];
+            run(kind, [V(x0, ry, z), V(x1, ry, z)], spans.filter(function (q) { return q.lo <= x0 + .001 && q.hi >= x1 - .001; }).map(function (q) { return q.e; }));
+          }
+        });
+        if (cross) {
+          var y0 = railY(net, net.s), y1 = railY(net, net.t);
+          run(kind, [V(net.x, y0, z), V(net.x, y1, z)], net.edges); knot(kind, V(net.x, y0, z), net.edges); knot(kind, V(net.x, y1, z), net.edges);
+        }
+        /* the route of each link through the bus, for its flow beads */
+        net.edges.forEach(function (e) {
+          var A = net.taps[e.from], B = net.taps[e.to], pts = A.pts.slice();
+          if (cross) pts.push(V(net.x, A.ry, z), V(net.x, B.ry, z));
+          routeOf[e.index] = pts.concat(B.pts.slice().reverse()).filter(function (q, i, list) { return !i || q.distanceTo(list[i - 1]) > .001; });
+        });
+      });
+      ctx.frame(seen);
+      var regOf = {};
+      model.edges.forEach(function (e) {
+        regOf[e.index] = ctx.edge(e, [], { curve: new T.CatmullRomCurve3(routeOf[e.index], false, 'catmullrom', 0), bead: new T.Mesh(beadGeo, new T.MeshBasicMaterial({ color: pal.accent })), speed: 1.5 });
+      });
+      pieces.forEach(function (pc) { pc.regs = pc.members.map(function (e) { return regOf[e.index]; }); });
+
+      /* focus is shown with the accent alone: parts out of focus lose it, wiring in focus gains it and the rest thins out */
       var cOn = new T.Color(pal.accent), cOff = new T.Color(pal.mute), sOn = new T.Color(pal.signal);
       ctx.tick(function () {
         var changed = false;
@@ -346,9 +414,11 @@
           r.acc.forEach(function (m) { m.color.copy(cOff).lerp(cOn, t); });
           if (r.led) { r.led.color.copy(cOff).lerp(sOn, t); r.led.emissiveIntensity = pal.signalE * t; }
         });
-        wires.forEach(function (w) {
-          if (w.reg.hot === w.seen) return; w.seen = w.reg.hot; changed = true;
-          w.reg.mats.forEach(function (m) { m.color.copy(w.off).lerp(cOn, w.reg.hot); });
+        pieces.forEach(function (pc) {
+          var hot = 0, e = 0; pc.regs.forEach(function (r) { hot = Math.max(hot, r.hot); e = Math.max(e, r.e); });
+          if (hot === pc.hot && e === pc.e) return; pc.hot = hot; pc.e = e; changed = true;
+          var o = Math.min(1, e * (1 + .5 * hot)), m = pc.mat;
+          m.color.copy(pc.off).lerp(cOn, hot); m.opacity = o; if (m.transparent !== (o < .995)) { m.transparent = o < .995; m.needsUpdate = true; }
         });
         return changed;
       });
