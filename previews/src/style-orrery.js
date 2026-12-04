@@ -81,7 +81,7 @@
   R3.style({
     id: 'orrery', name: 'Orrery', signature: 'dark', dim: .12,
     camera: { fov: 16, az: -18, el: 38, margin: .88, depth: .1, maxPolar: 86 },
-    label: { gap: 6 },
+    label: { gap: 6, full: 48 },
     palette: {
       dark: { plate: '#0f1730', limb: '#8f7537', limbTick: '#141a30', band: '#b8924a', bandOp: .3, ring: '#a88a4c', ringOp: .62, brass: '#c9a45c', brassHi: '#ecd08a', body: '#b3904a',
         edge: '#ecd49a', edgeOp: .8, call: '#ffe3a3', data: '#9fc4f0', stat: '#6c7390', entry: '#fff0c2', accent: '#ffe3a3', spoke: .09,
@@ -103,11 +103,11 @@
       '--r3-accent:#ffe3a3;--r3-accent-ink:#0a0f1e;--r3-call:#ffe3a3;--r3-data:#9fc4f0;--r3-static:#6c7390;--r3-entry:#fff0c2;',
       '--r3-label-bg:rgba(10,15,30,.84);--r3-label-line:rgba(201,164,92,.55)}',
       '.r3-brand h1{font-style:italic;font-weight:500;font-size:32px}',
-      '.r3-label{border:0;border-bottom:1px solid var(--r3-label-line);font:italic 500 12.5px/1.3 var(--r3-font-display);padding:1px 7px 2px 5px}',
+      '.r3-label{border:0;border-bottom:1px solid var(--r3-label-line);font:italic 500 12.5px/1.3 var(--r3-font-display);font-size:calc(12.5px * var(--r3-ls,1));padding:.08em .56em .16em .4em}',
       '.r3-label.is-hot{border-bottom-color:var(--r3-accent)}',
       '.r3-layer--left{margin-left:13px;padding:2px 8px 3px 7px;background:var(--r3-label-bg);border-left:2px solid var(--r3-layer-ink)}',
-      '.r3-layer b{font-size:10px}',
-      '.r3-layer i{font:italic 400 11.5px/1.25 var(--r3-font-display)}',
+      '.r3-layer b{--r3-layer-size:10px}',
+      '.r3-layer i{font:italic 400 11.5px/1.25 var(--r3-font-display);font-size:calc(11.5px * var(--r3-cs,1))}',
       '.r3-seg button,.r3-btn{font-size:13px}',
       '.r3-inspector h2{font-weight:500}',
       '.r3-styletag{font:italic 400 12px/1.2 var(--r3-font-display)}'

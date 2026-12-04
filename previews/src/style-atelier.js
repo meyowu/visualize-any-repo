@@ -5,7 +5,7 @@
   var R3 = window.Repo3D, T = window.THREE, TAU = Math.PI * 2;
 
   R3.style({
-    id: 'atelier', name: 'Atelier', signature: 'light', dim: .13,
+    id: 'atelier', name: 'Atelier', signature: 'light', dim: .13, label: { full: 62 },
     camera: { fov: 26, az: -27, el: 19, margin: 1.0, depth: .2, maxPolar: 96 },
     palette: {
       light: { ink: '#2b3038', ceramic: '#f8f5ee', call: '#2f55d4', data: '#1f8a84', stat: '#8f897c', entry: '#d98a1f', accent: '#2f55d4',
@@ -27,7 +27,7 @@
       '--r3-accent:#7ea2ff;--r3-accent-ink:#0b1020;--r3-call:#7ea2ff;--r3-data:#5fd0c5;--r3-static:#66728c;--r3-entry:#f0b24a;',
       '--r3-label-bg:rgba(17,24,35,.92)}',
       '.r3-brand h1{font-weight:500;font-size:30px;font-style:italic}',
-      '.r3-label{font-size:11.5px;padding:2px 8px 2px 6px;box-shadow:0 1px 0 rgba(0,0,0,.03),0 4px 14px rgba(20,24,32,.07)}',
+      '.r3-label{--r3-label-size:11.5px;padding:.17em .7em .17em .52em;box-shadow:0 1px 0 rgba(0,0,0,.03),0 4px 14px rgba(20,24,32,.07)}',
       '.r3-layer b{letter-spacing:.14em}'
     ].join(''),
 

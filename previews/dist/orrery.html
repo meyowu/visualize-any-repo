@@ -31,21 +31,24 @@ button { font: inherit; color: inherit; background: none; border: 0; padding: 0;
 .r3-overlay { position: absolute; inset: 0; pointer-events: none; overflow: hidden; }
 
 /* ---------- labels over the scene */
-.r3-label { position: absolute; left: 0; top: 0; pointer-events: auto; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap;
-  padding: 3px 9px 3px 7px; border: 1px solid var(--r3-label-line); border-radius: var(--r3-label-radius);
-  background: var(--r3-label-bg); color: var(--r3-label-ink); font: 500 12px/1.35 var(--r3-font-body);
+/* everything inside a label is sized in em, and its font size follows the view (--r3-ls is set by the engine) */
+.r3-label { position: absolute; left: 0; top: 0; pointer-events: auto; display: inline-flex; align-items: center; gap: .5em; white-space: nowrap;
+  padding: .25em .75em .25em .58em; border: 1px solid var(--r3-label-line); border-radius: var(--r3-label-radius);
+  background: var(--r3-label-bg); color: var(--r3-label-ink); font: 500 12px/1.35 var(--r3-font-body); font-size: calc(var(--r3-label-size, 12px) * var(--r3-ls, 1));
   transition: opacity .18s ease, background-color .15s, color .15s, border-color .15s; will-change: transform; }
 .r3-label.is-hidden { opacity: 0; pointer-events: none; }
 .r3-label.is-dim { opacity: .3; }
 .r3-label.is-ext { border-style: dashed; color: var(--r3-ink-2); }
 .r3-label.is-hot { border-color: var(--r3-accent); opacity: 1; }
 .r3-label.is-selected { background: var(--r3-accent); color: var(--r3-accent-ink); border-color: var(--r3-accent); border-style: solid; opacity: 1; }
-.r3-label.has-entry::after { content: ""; width: 6px; height: 6px; border-radius: 50%; background: var(--r3-entry); flex: none; }
+.r3-label.has-entry::after { content: ""; width: .5em; height: .5em; border-radius: 50%; background: var(--r3-entry); flex: none; }
+.r3-label .r3-glyph { width: 1.08em; height: 1.08em; }
 .r3-glyph { width: 13px; height: 13px; fill: none; stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; stroke-linejoin: round; flex: none; }
 
 .r3-layer { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; gap: 1px; white-space: nowrap; color: var(--r3-ink-2); will-change: transform; }
-.r3-layer b { font: 600 10.5px/1.2 var(--r3-font-body); letter-spacing: var(--r3-caps); text-transform: uppercase; color: var(--r3-layer-ink, var(--r3-ink)); }
-.r3-layer i { font: 400 11px/1.3 var(--r3-font-body); font-style: normal; opacity: .85; }
+.r3-layer b { font: 600 10.5px/1.2 var(--r3-font-body); font-size: calc(var(--r3-layer-size, 10.5px) * var(--r3-cs, 1)); letter-spacing: var(--r3-caps); text-transform: uppercase; color: var(--r3-layer-ink, var(--r3-ink)); }
+.r3-layer i { font: 400 11px/1.3 var(--r3-font-body); font-size: calc(var(--r3-hint-size, 11px) * var(--r3-cs, 1)); font-style: normal; opacity: .85; }
+.r3-overlay.is-far .r3-layer i { display: none; }
 .r3-layer--right { align-items: flex-end; text-align: right; }
 
 /* ---------- top bar */
@@ -4541,6 +4544,8 @@ void main() {
     var lastMove = 0, settlePending = true, needs = true;
     controls.addEventListener('start', function () { st.userMoved = true; });
     controls.addEventListener('change', function () { lastMove = performance.now(); settlePending = true; needs = true; });
+    /* a label sits above the canvas: scrolling over one should still zoom the scene */
+    overlay.addEventListener('wheel', function (e) { e.preventDefault(); canvas.dispatchEvent(new WheelEvent('wheel', e)); }, { passive: false });
 
     var scene, ctx, model, nodes = {}, edgeRegs = [], badges = [], beads = [], proxies = [], tickers = [], marker = null;
     var PROXY = new T.MeshBasicMaterial();
@@ -4622,16 +4627,33 @@ void main() {
         if (style.layerInk) b.el.style.setProperty('--r3-layer-ink', style.layerInk(b.layer, ctx));
         overlay.append(b.el);
       });
+      var own = Object.keys(nodes).filter(function (id) { return !nodes[id].node.isExternal; });
+      partSize = 2 * own.reduce(function (sum, id) { return sum + nodes[id].radius; }, 0) / Math.max(1, own.length);
+      labelScale = 0; sizeLabels();
+    }
+    /* Labels belong to the scene, so they follow its size: full size when an average part is drawn about
+       `label.full` pixels wide, smaller as the view pulls back, a little larger close up. Below the smallest
+       readable size they stop shrinking and the less important ones give way instead (see settle). */
+    var gap = (style.label && style.label.gap) || 7, fullAt = (style.label && style.label.full) || 56, partSize = 1, labelScale = 0, viewScale = 1;
+    function sizeLabels() {
+      var H = stage.clientHeight;
+      var ppu = camera.isPerspectiveCamera ? H / (2 * Math.tan(rad(camera.fov) / 2) * Math.max(.001, camera.position.distanceTo(controls.target))) : H * camera.zoom / 2;
+      viewScale = ppu * partSize / fullAt;
+      var q = clamp(Math.round(viewScale * 20) / 20, .7, 1.2);
+      if (q === labelScale) return;
+      labelScale = q;
+      overlay.style.setProperty('--r3-ls', q); overlay.style.setProperty('--r3-cs', Math.max(q, .8)); overlay.classList.toggle('is-far', viewScale < .72);
       Object.keys(nodes).forEach(function (id) { var r = nodes[id]; r.lw = r.label.offsetWidth; r.lh = r.label.offsetHeight; });
       badges.forEach(function (b) { b.w = b.el.offsetWidth; b.h = b.el.offsetHeight; });
+      settlePending = true;
     }
-    var gap = (style.label && style.label.gap) || 7;
     function placeLabels() {
-      var W = stage.clientWidth, H = stage.clientHeight;
+      sizeLabels();
+      var W = stage.clientWidth, H = stage.clientHeight, lift = gap * labelScale;
       Object.keys(nodes).forEach(function (id) {
         var r = nodes[id]; v3.copy(r.anchor).project(camera);
         r.sx = (v3.x * .5 + .5) * W; r.sy = (-v3.y * .5 + .5) * H; r.off = v3.z > 1;
-        r.label.style.transform = 'translate3d(' + (r.sx - r.lw / 2 + (r.dx || 0)).toFixed(1) + 'px,' + (r.sy - r.lh - gap + (r.dy || 0)).toFixed(1) + 'px,0)';
+        r.label.style.transform = 'translate3d(' + (r.sx - r.lw / 2 + (r.dx || 0)).toFixed(1) + 'px,' + (r.sy - r.lh - lift + (r.dy || 0)).toFixed(1) + 'px,0)';
       });
       badges.forEach(function (b) {
         var a = typeof b.anchor === 'function' ? b.anchor(camera) : b.anchor; v3.copy(a).project(camera);
@@ -4646,14 +4668,16 @@ void main() {
       var placed = [];
       badges.forEach(function (b) { var m = b.el.style.transform.match(/translate3d\(([-\d.]+)px,\s*([-\d.]+)px/); if (m) placed.push([+m[1], +m[2], +m[1] + b.w, +m[2] + b.h]); });
       var W = stage.clientWidth, H = stage.clientHeight;
-      /* slots in label widths / heights: above, one row up, left, right, two rows up */
-      var SLOTS = [[0, 0], [0, -1.1], [-.5, .95], [.5, .95], [0, -2.2]];
+      /* slots in label widths / heights: above, one row up, left, right, two rows up. Seen from far away a label
+         that cannot sit on or just above its part is dropped rather than scattered. */
+      var SLOTS = [[0, 0], [0, -1.1], [-.5, .95], [.5, .95], [0, -2.2]], far = viewScale < .72, lift = gap * labelScale;
       Object.keys(nodes).map(function (id) { return nodes[id]; }).sort(function (a, b) { return prio(b) - prio(a); }).forEach(function (r) {
         var pinned = r.node.id === st.selected || r.node.id === st.hovered, found = null;
         var order = [r.slot || 0].concat([0, 1, 2, 3, 4].filter(function (i) { return i !== (r.slot || 0); }));
+        if (far) order = order.filter(function (i) { return i < 2; });
         for (var i = 0; i < order.length && !found; i++) {
           var sl = SLOTS[order[i]], dx = sl[0] * (r.lw + 22), dy = sl[1] * (r.lh + 5);
-          var x0 = r.sx - r.lw / 2 + dx - 3, y0 = r.sy - r.lh - gap + dy - 2, box = [x0, y0, x0 + r.lw + 6, y0 + r.lh + 4];
+          var x0 = r.sx - r.lw / 2 + dx - 3, y0 = r.sy - r.lh - lift + dy - 2, box = [x0, y0, x0 + r.lw + 6, y0 + r.lh + 4];
           var clash = box[0] < 4 || box[2] > W - 4 || box[1] < 4 || box[3] > H - 4 || placed.some(function (q) { return box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1]; });
           if (!clash || (pinned && i === order.length - 1)) found = { slot: order[i], dx: dx, dy: dy, box: box };
         }
@@ -4878,7 +4902,7 @@ void main() {
     if (P.select && model.all[P.select]) select(P.select);
     if (P.tour) setTour(+P.tour - 1);
     requestAnimationFrame(frame);
-    window.__r3d = Object.freeze({ state: function () { return { style: style.id, theme: st.theme, sample: R3.samples[st.sample].key, selected: st.selected, tour: st.tour, nodes: Object.keys(nodes).length, edges: edgeRegs.length }; } });
+    window.__r3d = Object.freeze({ state: function () { return { style: style.id, theme: st.theme, sample: R3.samples[st.sample].key, selected: st.selected, tour: st.tour, nodes: Object.keys(nodes).length, edges: edgeRegs.length, view: Math.round(viewScale * 100) / 100, labelScale: labelScale, labelsShown: Object.keys(nodes).filter(function (id) { return !nodes[id].hidden; }).length }; } });
   };
 })();
 </script>
@@ -5227,7 +5251,7 @@ void main() {
   R3.style({
     id: 'orrery', name: 'Orrery', signature: 'dark', dim: .12,
     camera: { fov: 16, az: -18, el: 38, margin: .88, depth: .1, maxPolar: 86 },
-    label: { gap: 6 },
+    label: { gap: 6, full: 48 },
     palette: {
       dark: { plate: '#0f1730', limb: '#8f7537', limbTick: '#141a30', band: '#b8924a', bandOp: .3, ring: '#a88a4c', ringOp: .62, brass: '#c9a45c', brassHi: '#ecd08a', body: '#b3904a',
         edge: '#ecd49a', edgeOp: .8, call: '#ffe3a3', data: '#9fc4f0', stat: '#6c7390', entry: '#fff0c2', accent: '#ffe3a3', spoke: .09,
@@ -5249,11 +5273,11 @@ void main() {
       '--r3-accent:#ffe3a3;--r3-accent-ink:#0a0f1e;--r3-call:#ffe3a3;--r3-data:#9fc4f0;--r3-static:#6c7390;--r3-entry:#fff0c2;',
       '--r3-label-bg:rgba(10,15,30,.84);--r3-label-line:rgba(201,164,92,.55)}',
       '.r3-brand h1{font-style:italic;font-weight:500;font-size:32px}',
-      '.r3-label{border:0;border-bottom:1px solid var(--r3-label-line);font:italic 500 12.5px/1.3 var(--r3-font-display);padding:1px 7px 2px 5px}',
+      '.r3-label{border:0;border-bottom:1px solid var(--r3-label-line);font:italic 500 12.5px/1.3 var(--r3-font-display);font-size:calc(12.5px * var(--r3-ls,1));padding:.08em .56em .16em .4em}',
       '.r3-label.is-hot{border-bottom-color:var(--r3-accent)}',
       '.r3-layer--left{margin-left:13px;padding:2px 8px 3px 7px;background:var(--r3-label-bg);border-left:2px solid var(--r3-layer-ink)}',
-      '.r3-layer b{font-size:10px}',
-      '.r3-layer i{font:italic 400 11.5px/1.25 var(--r3-font-display)}',
+      '.r3-layer b{--r3-layer-size:10px}',
+      '.r3-layer i{font:italic 400 11.5px/1.25 var(--r3-font-display);font-size:calc(11.5px * var(--r3-cs,1))}',
       '.r3-seg button,.r3-btn{font-size:13px}',
       '.r3-inspector h2{font-weight:500}',
       '.r3-styletag{font:italic 400 12px/1.2 var(--r3-font-display)}'

@@ -329,6 +329,12 @@ template; this prompt states the guarantees, and the tests in §9 hold the numbe
 - Labels fade out continuously with distance; layer captions never do. At far zoom, hovering a part
   (with a generous hit area when it is only a few pixels wide) shows its label at readable size.
 - Hovering a label never moves any other label.
+- Label size follows the scene, not the screen. A label is full size when an average part is drawn at
+  the width the style was designed for; it shrinks in proportion as the view pulls back, down to a floor
+  of 70% (about 8 px), and grows to at most 120% close up. Size moves in 5% steps so text never shimmers.
+  At the floor, a label that no longer fits on or just above its part is dropped by priority (selected,
+  hovered, tour focus, entry point, weight) rather than pushed aside. Layer captions shrink to 80% at most
+  and lose their hint line. Scrolling over a label zooms the scene like scrolling anywhere else.
 
 ### 7.5 Camera and tours
 

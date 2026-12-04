@@ -93,7 +93,7 @@
   R3.style({
     id: 'diorama', name: 'Diorama', signature: 'light', dim: .16, shadows: true,
     camera: { fov: 20, az: -30, el: 31, margin: 1.03, depth: .12, maxPolar: 84 },
-    label: { gap: 6 },
+    label: { gap: 6, full: 68 },
     palette: {
       light: { clay: CLAY, cream: '#fffaf0', darkTone: '#3a4460', glow: '#fff3cf', glowE: '#000000', glowI: 0, entry: '#f5a524', entryE: '#000000', entryI: 0,
         call: '#3d52cc', data: '#e0486e', stat: '#9eadbc', accent: '#3d52cc', ghost: '#d3dde2', base: '#c4d3d4', pad: '#eef3f4', bead: '#ffffff',
@@ -120,11 +120,11 @@
       '.r3-brand h1{font-weight:700;font-size:29px;letter-spacing:-.015em}.r3-inspector h2{font-weight:700;font-size:21px}',
       '.r3-stats b{font-weight:700}.r3-tour h3{font-weight:700}.r3-tour{border-radius:20px}',
       '.r3-seg,.r3-btn{box-shadow:0 1px 0 rgba(38,48,74,.05),0 4px 12px rgba(38,48,74,.06)}.r3-seg button,.r3-btn{font-weight:600}',
-      '.r3-label{font-weight:600;font-size:12px;padding:4px 11px 4px 8px;box-shadow:0 1.5px 0 rgba(38,48,74,.08),0 6px 16px rgba(38,48,74,.14)}',
+      '.r3-label{font-weight:600;padding:.33em .92em .33em .67em;box-shadow:0 1.5px 0 rgba(38,48,74,.08),0 6px 16px rgba(38,48,74,.14)}',
       '.r3-label.is-ext{border:1.5px dashed var(--r3-line);box-shadow:none;background:transparent}',
       '.r3-label.is-hot{box-shadow:0 0 0 2px var(--r3-accent),0 6px 16px rgba(38,48,74,.14)}',
       '.r3-label .r3-glyph{stroke-width:1.6}.r3-label.is-selected .r3-glyph,.r3-label.is-ext .r3-glyph{color:inherit!important}',
-      '.r3-layer{background:var(--r3-label-bg);padding:6px 11px;border-radius:12px;box-shadow:0 1.5px 0 rgba(38,48,74,.06),0 6px 16px rgba(38,48,74,.1)}.r3-layer b{font-weight:700;font-size:11px}.r3-cta{border-radius:16px;font-weight:600}.r3-chip{font-weight:700}',
+      '.r3-layer{background:var(--r3-label-bg);padding:6px 11px;border-radius:12px;box-shadow:0 1.5px 0 rgba(38,48,74,.06),0 6px 16px rgba(38,48,74,.1)}.r3-layer b{font-weight:700;--r3-layer-size:11px}.r3-cta{border-radius:16px;font-weight:600}.r3-chip{font-weight:700}',
       '@media (max-width:880px){.r3-inspector{margin:0 10px 10px;border-radius:18px}}',
       roleCss(GLYPH_LIGHT, false), roleCss(CLAY, true)
     ].join(''),

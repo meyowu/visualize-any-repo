@@ -33,7 +33,7 @@
   function loop(x0, z0, x1, z1, y) { return [x0, y, z0, x1, y, z0, x1, y, z1, x0, y, z1, x0, y, z0]; }
 
   R3.style({
-    id: 'blueprint', name: 'Blueprint', signature: 'dark', dim: .13, label: { gap: 6 },
+    id: 'blueprint', name: 'Blueprint', signature: 'dark', dim: .13, label: { gap: 6, full: 61 },
     camera: { ortho: true, az: -38, el: 41, margin: 1.02, minPolar: 12, maxPolar: 80 },
     palette: {
       dark: { sheet: '#113c6b', line: '#e9f1ff', fill: '#184a80', toneMix: .3, red: '#ff6a48', grid: .075, shadow: '#061a33', shadowA: .55 },
@@ -53,13 +53,13 @@
       '.r3-brand h1{font:600 22px/1.1 ' + MONO + ';letter-spacing:.04em;text-transform:uppercase}',
       '.r3-brand p{font-size:12px}',
       '.r3-btn,.r3-seg button{font-size:11px;letter-spacing:.06em;text-transform:uppercase;padding:7px 11px}',
-      '.r3-label{font:500 10px/1.3 ' + MONO + ';letter-spacing:.06em;text-transform:uppercase;padding:2px 6px 2px 5px;gap:5px}',
-      '.r3-label .r3-glyph{width:11px;height:11px}','.r3-label:not([style*="translate3d"]){visibility:hidden}',
-      '.r3-label.has-entry::after{border-radius:0;width:6px;height:7px;clip-path:polygon(0 0,100% 50%,0 100%)}',
+      '.r3-label{font:500 10px/1.3 ' + MONO + ';font-size:calc(10px * var(--r3-ls,1));letter-spacing:.06em;text-transform:uppercase;padding:.2em .6em .2em .5em;gap:.5em}',
+      '.r3-label .r3-glyph{width:1.1em;height:1.1em}','.r3-label:not([style*="translate3d"]){visibility:hidden}',
+      '.r3-label.has-entry::after{border-radius:0;width:.6em;height:.7em;clip-path:polygon(0 0,100% 50%,0 100%)}',
       '.r3-label.is-selected.has-entry::after{background:currentColor}',
       '.r3-overlay{counter-reset:bp}.r3-layer{counter-increment:bp;gap:2px}',
-      '.r3-layer b{font-size:10.5px}.r3-layer b::before{content:counter(bp,decimal-leading-zero) "  ";opacity:.55}',
-      '.r3-layer i{font-size:10px;opacity:.8}',
+      '.r3-layer b{--r3-layer-size:10.5px}.r3-layer b::before{content:counter(bp,decimal-leading-zero) "  ";opacity:.55}',
+      '.r3-layer i{--r3-hint-size:10px;opacity:.8}',
       '.r3-legend{font-size:10.5px;letter-spacing:.05em;text-transform:uppercase}.r3-legend em{text-transform:none;letter-spacing:0}',
       '.r3-inspector{gap:16px}.r3-inspector h2{font:600 16px/1.3 ' + MONO + ';letter-spacing:.03em;text-transform:uppercase}',
       '.r3-inspector p{font-size:12.5px;line-height:1.6}',

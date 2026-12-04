@@ -208,6 +208,8 @@
     var lastMove = 0, settlePending = true, needs = true;
     controls.addEventListener('start', function () { st.userMoved = true; });
     controls.addEventListener('change', function () { lastMove = performance.now(); settlePending = true; needs = true; });
+    /* a label sits above the canvas: scrolling over one should still zoom the scene */
+    overlay.addEventListener('wheel', function (e) { e.preventDefault(); canvas.dispatchEvent(new WheelEvent('wheel', e)); }, { passive: false });
 
     var scene, ctx, model, nodes = {}, edgeRegs = [], badges = [], beads = [], proxies = [], tickers = [], marker = null;
     var PROXY = new T.MeshBasicMaterial();
@@ -289,16 +291,33 @@
         if (style.layerInk) b.el.style.setProperty('--r3-layer-ink', style.layerInk(b.layer, ctx));
         overlay.append(b.el);
       });
+      var own = Object.keys(nodes).filter(function (id) { return !nodes[id].node.isExternal; });
+      partSize = 2 * own.reduce(function (sum, id) { return sum + nodes[id].radius; }, 0) / Math.max(1, own.length);
+      labelScale = 0; sizeLabels();
+    }
+    /* Labels belong to the scene, so they follow its size: full size when an average part is drawn about
+       `label.full` pixels wide, smaller as the view pulls back, a little larger close up. Below the smallest
+       readable size they stop shrinking and the less important ones give way instead (see settle). */
+    var gap = (style.label && style.label.gap) || 7, fullAt = (style.label && style.label.full) || 56, partSize = 1, labelScale = 0, viewScale = 1;
+    function sizeLabels() {
+      var H = stage.clientHeight;
+      var ppu = camera.isPerspectiveCamera ? H / (2 * Math.tan(rad(camera.fov) / 2) * Math.max(.001, camera.position.distanceTo(controls.target))) : H * camera.zoom / 2;
+      viewScale = ppu * partSize / fullAt;
+      var q = clamp(Math.round(viewScale * 20) / 20, .7, 1.2);
+      if (q === labelScale) return;
+      labelScale = q;
+      overlay.style.setProperty('--r3-ls', q); overlay.style.setProperty('--r3-cs', Math.max(q, .8)); overlay.classList.toggle('is-far', viewScale < .72);
       Object.keys(nodes).forEach(function (id) { var r = nodes[id]; r.lw = r.label.offsetWidth; r.lh = r.label.offsetHeight; });
       badges.forEach(function (b) { b.w = b.el.offsetWidth; b.h = b.el.offsetHeight; });
+      settlePending = true;
     }
-    var gap = (style.label && style.label.gap) || 7;
     function placeLabels() {
-      var W = stage.clientWidth, H = stage.clientHeight;
+      sizeLabels();
+      var W = stage.clientWidth, H = stage.clientHeight, lift = gap * labelScale;
       Object.keys(nodes).forEach(function (id) {
         var r = nodes[id]; v3.copy(r.anchor).project(camera);
         r.sx = (v3.x * .5 + .5) * W; r.sy = (-v3.y * .5 + .5) * H; r.off = v3.z > 1;
-        r.label.style.transform = 'translate3d(' + (r.sx - r.lw / 2 + (r.dx || 0)).toFixed(1) + 'px,' + (r.sy - r.lh - gap + (r.dy || 0)).toFixed(1) + 'px,0)';
+        r.label.style.transform = 'translate3d(' + (r.sx - r.lw / 2 + (r.dx || 0)).toFixed(1) + 'px,' + (r.sy - r.lh - lift + (r.dy || 0)).toFixed(1) + 'px,0)';
       });
       badges.forEach(function (b) {
         var a = typeof b.anchor === 'function' ? b.anchor(camera) : b.anchor; v3.copy(a).project(camera);
@@ -313,14 +332,16 @@
       var placed = [];
       badges.forEach(function (b) { var m = b.el.style.transform.match(/translate3d\(([-\d.]+)px,\s*([-\d.]+)px/); if (m) placed.push([+m[1], +m[2], +m[1] + b.w, +m[2] + b.h]); });
       var W = stage.clientWidth, H = stage.clientHeight;
-      /* slots in label widths / heights: above, one row up, left, right, two rows up */
-      var SLOTS = [[0, 0], [0, -1.1], [-.5, .95], [.5, .95], [0, -2.2]];
+      /* slots in label widths / heights: above, one row up, left, right, two rows up. Seen from far away a label
+         that cannot sit on or just above its part is dropped rather than scattered. */
+      var SLOTS = [[0, 0], [0, -1.1], [-.5, .95], [.5, .95], [0, -2.2]], far = viewScale < .72, lift = gap * labelScale;
       Object.keys(nodes).map(function (id) { return nodes[id]; }).sort(function (a, b) { return prio(b) - prio(a); }).forEach(function (r) {
         var pinned = r.node.id === st.selected || r.node.id === st.hovered, found = null;
         var order = [r.slot || 0].concat([0, 1, 2, 3, 4].filter(function (i) { return i !== (r.slot || 0); }));
+        if (far) order = order.filter(function (i) { return i < 2; });
         for (var i = 0; i < order.length && !found; i++) {
           var sl = SLOTS[order[i]], dx = sl[0] * (r.lw + 22), dy = sl[1] * (r.lh + 5);
-          var x0 = r.sx - r.lw / 2 + dx - 3, y0 = r.sy - r.lh - gap + dy - 2, box = [x0, y0, x0 + r.lw + 6, y0 + r.lh + 4];
+          var x0 = r.sx - r.lw / 2 + dx - 3, y0 = r.sy - r.lh - lift + dy - 2, box = [x0, y0, x0 + r.lw + 6, y0 + r.lh + 4];
           var clash = box[0] < 4 || box[2] > W - 4 || box[1] < 4 || box[3] > H - 4 || placed.some(function (q) { return box[0] < q[2] && box[2] > q[0] && box[1] < q[3] && box[3] > q[1]; });
           if (!clash || (pinned && i === order.length - 1)) found = { slot: order[i], dx: dx, dy: dy, box: box };
         }
@@ -545,6 +566,6 @@
     if (P.select && model.all[P.select]) select(P.select);
     if (P.tour) setTour(+P.tour - 1);
     requestAnimationFrame(frame);
-    window.__r3d = Object.freeze({ state: function () { return { style: style.id, theme: st.theme, sample: R3.samples[st.sample].key, selected: st.selected, tour: st.tour, nodes: Object.keys(nodes).length, edges: edgeRegs.length }; } });
+    window.__r3d = Object.freeze({ state: function () { return { style: style.id, theme: st.theme, sample: R3.samples[st.sample].key, selected: st.selected, tour: st.tour, nodes: Object.keys(nodes).length, edges: edgeRegs.length, view: Math.round(viewScale * 100) / 100, labelScale: labelScale, labelsShown: Object.keys(nodes).filter(function (id) { return !nodes[id].hidden; }).length }; } });
   };
 })();
