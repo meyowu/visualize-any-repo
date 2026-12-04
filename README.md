@@ -19,7 +19,7 @@ interactive 3D architecture explorer with guided tours.
 
 ## Looking at the styles
 
-![Neumorph: the web SaaS sample as one soft console](previews/shots/neumorph.jpg)
+![Neumorph: the web SaaS sample as a stack of soft trays, cables hanging between them](previews/shots/neumorph.jpg)
 
 The first four candidates on the same sample repository:
 
@@ -32,7 +32,7 @@ works from `file://` with no network.
 
 | Style | Arrangement | Character | File |
 |---|---|---|---|
-| Neumorph | one console, layers as trays pressed into it | soft UI, one material, one accent | `previews/dist/neumorph.html` |
+| Neumorph | a stack of trays, one per layer; links between layers are cables hanging in front | soft UI, one material, one accent | `previews/dist/neumorph.html` |
 | Atelier | tower of glass floor discs | architect's maquette | `previews/dist/atelier.html` |
 | Blueprint | one drafting sheet, layers as bands | technical drawing | `previews/dist/blueprint.html` |
 | Diorama | stepped terraces | clay miniature | `previews/dist/diorama.html` |

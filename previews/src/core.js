@@ -187,8 +187,8 @@
     var tourCard = h('div', { 'class': 'r3-tour', hidden: true, role: 'region', 'aria-label': 'Guided tour' });
     var styleTag = h('div', { 'class': 'r3-styletag', text: 'repo3d · ' + style.name });
     var deco = h('div', { 'class': 'r3-deco' });
-    var stage = h('div', { 'class': 'r3-stage' }, canvas, deco, overlay,
-      h('header', { 'class': 'r3-top' }, brand, h('div', { 'class': 'r3-controls' }, segs, tourBtn, themeBtn, resetBtn)), legend, styleTag);
+    var topBar = h('header', { 'class': 'r3-top' }, brand, h('div', { 'class': 'r3-controls' }, segs, tourBtn, themeBtn, resetBtn));
+    var stage = h('div', { 'class': 'r3-stage' }, canvas, deco, overlay, topBar, legend, styleTag);
     var inspector = h('aside', { 'class': 'r3-inspector', 'aria-label': 'Inspector' });
     document.body.append(h('div', { 'class': 'r3-app' }, stage, inspector));
     if (style.css) document.head.append(h('style', { text: style.css }));
@@ -266,7 +266,8 @@
         /* a layer caption pinned to a world point, or to a point that follows the camera */
         layer: function (layer, anchor, align) { badges.push({ layer: layer, anchor: anchor, align: align || 'left' }); },
         tick: function (fn) { tickers.push(fn); },
-        frame: function (box) { ctx.bounds.union(box); }
+        /* a box to keep in view, or, for a scene that is far from box-shaped, the points of its silhouette */
+        frame: function (box) { if (box.isBox3) ctx.bounds.union(box); else { ctx.outline = (ctx.outline || []).concat(box); box.forEach(function (q) { ctx.bounds.expandByPoint(q); }); } }
       };
       style.build(ctx);
       deco.replaceChildren(); if (style.decorate) style.decorate(deco, ctx);
@@ -473,8 +474,16 @@
           v3.set(i & 1 ? b.max.x : b.min.x, i & 2 ? b.max.y : b.min.y, i & 4 ? b.max.z : b.min.z).sub(c);
           hw = Math.max(hw, Math.abs(v3.dot(right))); hh = Math.max(hh, Math.abs(v3.dot(up))); hd = Math.max(hd, Math.abs(v3.dot(dir)));
         }
-        /* keep the scene clear of the top bar and the legend */
-        var padTop = 84 / H, padBot = 44 / H, usable = 1 - padTop - padBot;
+        if (ctx.outline) { /* fit what is actually seen from this side, and centre on it */
+          var u0 = Infinity, u1 = -Infinity, w0 = Infinity, w1 = -Infinity;
+          ctx.outline.forEach(function (q) {
+            var u = v3.copy(q).sub(c).dot(right), w = v3.dot(up);
+            u0 = Math.min(u0, u); u1 = Math.max(u1, u); w0 = Math.min(w0, w); w1 = Math.max(w1, w);
+          });
+          hw = (u1 - u0) / 2; hh = (w1 - w0) / 2; c.addScaledVector(right, (u0 + u1) / 2).addScaledVector(up, (w0 + w1) / 2);
+        }
+        /* keep the scene clear of the top bar and the legend; on a narrow screen the bar stacks and is much taller */
+        var narrow = W <= 880, padTop = Math.min(.45, (narrow ? topBar.offsetHeight + 4 : 84) / H), padBot = Math.min(.2, (narrow ? legend.offsetHeight + 22 : 44) / H), usable = 1 - padTop - padBot;
         hh = hh / usable; c.addScaledVector(up, hh * (padTop - padBot));
         if (camera.isPerspectiveCamera) {
           var tv = Math.tan(rad(cd.fov) / 2), dist = Math.max(hh / tv, hw / (tv * aspect)) * cd.margin + hd * (cd.depth == null ? .3 : cd.depth);

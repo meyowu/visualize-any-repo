@@ -122,6 +122,7 @@ button.r3-row:hover { color: var(--r3-accent); }
   .r3-top { padding: 14px 16px; flex-direction: column; }
   .r3-controls { justify-content: flex-start; }
   .r3-brand h1 { font-size: 21px; }
+  .r3-brand p { display: none; }
   .r3-legend { left: 16px; bottom: 12px; }
   .r3-legend em, .r3-styletag { display: none; }
 }
