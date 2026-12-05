@@ -1,0 +1,2894 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "Typst",
+    "root": ".",
+    "archetype": "Language toolchain",
+    "tagline": "A markup-based typesetting system: a compiler from Typst source to PDF, PNG, SVG and HTML.",
+    "purpose": "Typst compiles a document in four phases. The parser turns text into a syntax tree, the interpreter evaluates it into content, realization and layout turn content into frames, and exporters write the frames out. Layout repeats until counters and references settle. Everything outside the compiler, such as files, fonts and packages, comes through a World.",
+    "lang": "en",
+    "unmapped": [
+      {
+        "path": "crates/typst-utils/",
+        "why": "Small data structures every crate uses (LazyHash, PicoStr, bit sets, scalars); no part of the pipeline of its own."
+      },
+      {
+        "path": "crates/typst-timing/",
+        "why": "Timing scopes behind `--timings`; every crate records into it."
+      },
+      {
+        "path": "tools/",
+        "why": "A VS Code extension for browsing test output, and editor grammar files; not part of the compiler."
+      }
+    ],
+    "revision": "695ff9b",
+    "stats": {
+      "files": 403,
+      "lines": 162351,
+      "test_files": 29,
+      "languages": [
+        {
+          "name": "Rust",
+          "share": 0.974
+        },
+        {
+          "name": "CSS",
+          "share": 0.014
+        },
+        {
+          "name": "JavaScript",
+          "share": 0.008
+        },
+        {
+          "name": "TypeScript",
+          "share": 0.004
+        }
+      ]
+    }
+  },
+  "layers": [
+    {
+      "id": "tools",
+      "label": "Tools",
+      "hint": "the typst command, editor support and the docs generator"
+    },
+    {
+      "id": "compiler",
+      "label": "Compiler",
+      "hint": "the compile loop and the building blocks of a World"
+    },
+    {
+      "id": "export",
+      "label": "Export",
+      "hint": "frames and HTML trees written as PDF, SVG, PNG, HTML and bundles"
+    },
+    {
+      "id": "layout",
+      "label": "Realize and layout",
+      "hint": "show rules applied, then content laid out into frames"
+    },
+    {
+      "id": "eval",
+      "label": "Evaluate",
+      "hint": "the interpreter: a syntax tree becomes a module of content"
+    },
+    {
+      "id": "foundations",
+      "label": "Foundations",
+      "hint": "the standard library and the syntax tree every phase shares"
+    }
+  ],
+  "externals": [
+    {
+      "id": "universe",
+      "label": "Typst Universe",
+      "role": "service",
+      "summary": "The package registry. `#import \"@preview/name:version\"` downloads a package archive from it into a local cache.",
+      "location": "packages.typst.org"
+    },
+    {
+      "id": "local-fs",
+      "label": "Files and fonts",
+      "role": "storage",
+      "summary": "The project directory, local package directories and the fonts installed on the system, which Kit scans with fontdb.",
+      "location": "the project root, the package cache and system font folders"
+    },
+    {
+      "id": "typst-assets",
+      "label": "typst-assets",
+      "role": "library",
+      "summary": "Fonts and data bundled into the binary, so a document compiles the same on any machine.",
+      "location": "git dependency typst/typst-assets"
+    },
+    {
+      "id": "comemo",
+      "label": "comemo",
+      "role": "library",
+      "summary": "Typst's incremental compilation framework: memoized functions and tracked inputs, so a recompile reuses earlier work.",
+      "location": "crate comemo"
+    },
+    {
+      "id": "krilla",
+      "label": "krilla",
+      "role": "library",
+      "summary": "The PDF writing library the PDF exporter drives: pages, fonts, images, tagging and PDF/A validation.",
+      "location": "crate krilla"
+    },
+    {
+      "id": "browser",
+      "label": "Web browser",
+      "role": "platform",
+      "summary": "Shows HTML output during `typst watch`; a small server sends it pages and reload events.",
+      "location": "http://127.0.0.1 on a local port"
+    },
+    {
+      "id": "wasm",
+      "label": "Wasm plugins",
+      "role": "platform",
+      "summary": "WebAssembly modules a document loads with `plugin()`; Typst runs them in the wasmi interpreter.",
+      "location": ".wasm files in the project or a package"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "cli",
+      "label": "Command line",
+      "role": "interface",
+      "layer": "tools",
+      "summary": "The `typst` binary: compile, watch, query, eval, fonts, init, update. It builds a SystemWorld, compiles, and writes the output.",
+      "responsibilities": [
+        "Parse arguments and dispatch the subcommand",
+        "Build the SystemWorld that serves files, packages and fonts",
+        "Compile once, or watch dependencies and recompile",
+        "Export the result as PDF, PNG, SVG, HTML or a bundle"
+      ],
+      "paths": [
+        "crates/typst-cli/"
+      ],
+      "entry_points": [
+        {
+          "path": "crates/typst-cli/src/main.rs",
+          "line": 50,
+          "match": "fn main() -> ExitCode {",
+          "label": "main()"
+        },
+        {
+          "path": "crates/typst-cli/src/compile.rs",
+          "line": 288,
+          "match": "pub fn compile_once(",
+          "label": "compile_once()"
+        },
+        {
+          "path": "crates/typst-cli/src/watch.rs",
+          "line": 19,
+          "match": "pub fn watch(command: &'static WatchCommand)",
+          "label": "watch()"
+        }
+      ],
+      "key_files": [
+        {
+          "path": "crates/typst-cli/src/world.rs",
+          "why": "SystemWorld: the World of the command line, built from Typst Kit pieces."
+        },
+        {
+          "path": "crates/typst-cli/src/compile.rs",
+          "why": "Picks the output type, calls typst::compile and the exporters."
+        }
+      ],
+      "stats": {
+        "files": 18,
+        "lines": 4423,
+        "test_files": 1,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "ide",
+      "label": "IDE support",
+      "role": "library",
+      "layer": "tools",
+      "summary": "Autocompletion, tooltips, jump to definition and click-to-source for editors, built on LinkedNode and on traced compilations.",
+      "paths": [
+        "crates/typst-ide/"
+      ],
+      "entry_points": [
+        {
+          "path": "crates/typst-ide/src/complete.rs",
+          "line": 38,
+          "match": "pub fn autocomplete(",
+          "label": "autocomplete()"
+        },
+        {
+          "path": "crates/typst-ide/src/tooltip.rs",
+          "line": 24,
+          "match": "pub fn tooltip(",
+          "label": "tooltip()"
+        }
+      ],
+      "stats": {
+        "files": 10,
+        "lines": 5030,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "docs",
+      "label": "Docs generator",
+      "role": "tooling",
+      "layer": "tools",
+      "summary": "Builds typst.app/docs: the docs are a Typst document compiled as a website bundle or a PDF, with reference pages reflected from the library.",
+      "paths": [
+        "docs/"
+      ],
+      "entry_points": [
+        {
+          "path": "docs/src/main.rs",
+          "line": 42,
+          "match": "fn main() -> ExitCode {",
+          "label": "main()"
+        }
+      ],
+      "key_files": [
+        {
+          "path": "docs/src/reflect.rs",
+          "why": "Describes functions, types and parameters of the standard library to the Typst sources of the docs."
+        }
+      ],
+      "stats": {
+        "files": 10,
+        "lines": 5434,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "CSS",
+            "share": 0.414
+          },
+          {
+            "name": "Rust",
+            "share": 0.352
+          },
+          {
+            "name": "JavaScript",
+            "share": 0.234
+          }
+        ]
+      }
+    },
+    {
+      "id": "compiler",
+      "label": "Compile loop",
+      "role": "pipeline",
+      "layer": "compiler",
+      "summary": "The `typst` crate: compile() evaluates the main file once, then lays out until introspection settles, at most five times. It also wires the phases together.",
+      "responsibilities": [
+        "Evaluate the main source into content",
+        "Lay out repeatedly until counters, state and queries stabilize",
+        "Fill the Routines table that lets library code call later phases"
+      ],
+      "paths": [
+        "crates/typst/"
+      ],
+      "entry_points": [
+        {
+          "path": "crates/typst/src/lib.rs",
+          "line": 75,
+          "match": "pub fn compile<T>(world: &dyn World)",
+          "label": "compile()"
+        }
+      ],
+      "key_files": [
+        {
+          "path": "crates/typst/src/lib.rs",
+          "why": "compile_impl and the ROUTINES table, the whole driver in one file."
+        }
+      ],
+      "stats": {
+        "files": 1,
+        "lines": 357,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "kit",
+      "label": "Typst Kit",
+      "role": "library",
+      "layer": "compiler",
+      "summary": "Building blocks for a World: file loading, package storage and download, font discovery, a file watcher and the live HTML server.",
+      "responsibilities": [
+        "Load and cache files, parsing .typ files into sources",
+        "Find packages locally or download them from Typst Universe",
+        "Discover system fonts and the embedded ones",
+        "Serve HTML with live reload"
+      ],
+      "paths": [
+        "crates/typst-kit/"
+      ],
+      "key_files": [
+        {
+          "path": "crates/typst-kit/src/files.rs",
+          "why": "FileStore: reads and caches files, turns .typ files into parsed Sources."
+        },
+        {
+          "path": "crates/typst-kit/src/packages.rs",
+          "why": "SystemPackages: data dir, cache, then Universe."
+        }
+      ],
+      "stats": {
+        "files": 10,
+        "lines": 2848,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "exporters",
+      "label": "Exporters",
+      "role": "pipeline",
+      "layer": "export",
+      "summary": "Turn laid-out frames into files: PDF through krilla, SVG, PNG through tiny-skia, and bundles that combine several documents.",
+      "paths": [
+        "crates/typst-pdf/",
+        "crates/typst-svg/",
+        "crates/typst-render/",
+        "crates/typst-bundle/"
+      ],
+      "children": [
+        {
+          "id": "pdf",
+          "label": "PDF export",
+          "role": "pipeline",
+          "summary": "Converts each page's frame into krilla calls; handles fonts, images, links, outlines, tagging and PDF standards.",
+          "paths": [
+            "crates/typst-pdf/src/"
+          ],
+          "entry_points": [
+            {
+              "path": "crates/typst-pdf/src/lib.rs",
+              "line": 41,
+              "match": "pub fn pdf(",
+              "label": "pdf()"
+            }
+          ],
+          "stats": {
+            "files": 29,
+            "lines": 9777,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "svg",
+          "label": "SVG export",
+          "role": "pipeline",
+          "summary": "Writes a frame as an SVG document; also used for frames embedded in HTML.",
+          "paths": [
+            "crates/typst-svg/src/"
+          ],
+          "entry_points": [
+            {
+              "path": "crates/typst-svg/src/lib.rs",
+              "line": 35,
+              "match": "pub fn svg(page: &Page",
+              "label": "svg()"
+            }
+          ],
+          "stats": {
+            "files": 8,
+            "lines": 2321,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "render",
+          "label": "PNG renderer",
+          "role": "pipeline",
+          "summary": "Rasterizes a frame into a pixel buffer with tiny-skia, for PNG output and previews.",
+          "paths": [
+            "crates/typst-render/src/"
+          ],
+          "entry_points": [
+            {
+              "path": "crates/typst-render/src/lib.rs",
+              "line": 25,
+              "match": "pub fn render(page: &Page",
+              "label": "render()"
+            }
+          ],
+          "stats": {
+            "files": 6,
+            "lines": 1295,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "bundle",
+          "label": "Bundles",
+          "role": "pipeline",
+          "summary": "Multi-file output: one compilation yields several paged and HTML documents and assets, linked to each other.",
+          "paths": [
+            "crates/typst-bundle/src/"
+          ],
+          "entry_points": [
+            {
+              "path": "crates/typst-bundle/src/lib.rs",
+              "line": 59,
+              "match": "impl Output for Bundle {",
+              "label": "Output for Bundle"
+            }
+          ],
+          "stats": {
+            "files": 5,
+            "lines": 1089,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 48,
+        "lines": 14482,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "html",
+      "label": "HTML export",
+      "role": "pipeline",
+      "layer": "export",
+      "summary": "The HTML target: realizes content into an HTML element tree instead of frames, with its own show rules, then encodes it as text.",
+      "paths": [
+        "crates/typst-html/"
+      ],
+      "entry_points": [
+        {
+          "path": "crates/typst-html/src/document.rs",
+          "line": 26,
+          "match": "pub fn html_document(",
+          "label": "html_document()"
+        },
+        {
+          "path": "crates/typst-html/src/encode.rs",
+          "line": 31,
+          "match": "pub fn html(document: &HtmlDocument",
+          "label": "html()"
+        }
+      ],
+      "key_files": [
+        {
+          "path": "crates/typst-html/src/rules.rs",
+          "why": "The HTML show rules: how each element becomes HTML."
+        }
+      ],
+      "stats": {
+        "files": 19,
+        "lines": 8091,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "realize",
+      "label": "Realization",
+      "role": "pipeline",
+      "layer": "layout",
+      "summary": "Applies styles and show rules, built-in and user-defined, until content consists of elements that layout or HTML can handle.",
+      "paths": [
+        "crates/typst-realize/"
+      ],
+      "entry_points": [
+        {
+          "path": "crates/typst-realize/src/lib.rs",
+          "line": 43,
+          "match": "pub fn realize<'a>(",
+          "label": "realize()"
+        }
+      ],
+      "stats": {
+        "files": 2,
+        "lines": 1749,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "layout",
+      "label": "Layout engine",
+      "role": "pipeline",
+      "layer": "layout",
+      "summary": "Lays out realized content into regions and returns frames: pages, flows, paragraphs, grids, math. The most expensive phase, memoized per element.",
+      "paths": [
+        "crates/typst-layout/"
+      ],
+      "entry_points": [
+        {
+          "path": "crates/typst-layout/src/pages/mod.rs",
+          "line": 35,
+          "match": "pub fn layout_document(",
+          "label": "layout_document()"
+        }
+      ],
+      "key_files": [
+        {
+          "path": "crates/typst-layout/src/rules.rs",
+          "why": "The paged show rules: how each element is laid out."
+        }
+      ],
+      "children": [
+        {
+          "id": "layout-pages",
+          "label": "Pages and flow",
+          "role": "pipeline",
+          "summary": "Splits the document into pages and flows blocks, floats and footnotes through columns and regions.",
+          "paths": [
+            "crates/typst-layout/src/pages/",
+            "crates/typst-layout/src/flow/"
+          ],
+          "stats": {
+            "files": 8,
+            "lines": 3070,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "layout-inline",
+          "label": "Paragraphs",
+          "role": "pipeline",
+          "summary": "Shapes text, breaks lines and justifies paragraphs.",
+          "paths": [
+            "crates/typst-layout/src/inline/"
+          ],
+          "stats": {
+            "files": 9,
+            "lines": 5057,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "layout-grid",
+          "label": "Grids and tables",
+          "role": "pipeline",
+          "summary": "Grid and table layout, with cells spanning rows and breaking across pages.",
+          "paths": [
+            "crates/typst-layout/src/grid/"
+          ],
+          "stats": {
+            "files": 5,
+            "lines": 5376,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "layout-math",
+          "label": "Math layout",
+          "role": "pipeline",
+          "summary": "Lays out equations: fractions, attachments, matrices, stretchy delimiters.",
+          "paths": [
+            "crates/typst-layout/src/math/"
+          ],
+          "stats": {
+            "files": 14,
+            "lines": 3864,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 49,
+        "lines": 22584,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "eval",
+      "label": "Interpreter",
+      "role": "pipeline",
+      "layer": "eval",
+      "summary": "A tree-walking interpreter: evaluates a parsed source into a Module of content and bindings. Results of files and closure calls are memoized.",
+      "paths": [
+        "crates/typst-eval/"
+      ],
+      "entry_points": [
+        {
+          "path": "crates/typst-eval/src/lib.rs",
+          "line": 40,
+          "match": "pub fn eval(",
+          "label": "eval()"
+        }
+      ],
+      "key_files": [
+        {
+          "path": "crates/typst-eval/src/import.rs",
+          "why": "Imports of files and packages, which go back to the World."
+        }
+      ],
+      "stats": {
+        "files": 13,
+        "lines": 3553,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "library",
+      "label": "Standard library",
+      "role": "library",
+      "layer": "foundations",
+      "summary": "Everything a document can name: values, types, elements, show rules' data, plus the World trait, the Engine and diagnostics. Defined in Rust with Typst's macros.",
+      "paths": [
+        "crates/typst-library/",
+        "crates/typst-macros/"
+      ],
+      "entry_points": [
+        {
+          "path": "crates/typst-library/src/lib.rs",
+          "line": 63,
+          "match": "pub trait World: Send + Sync {",
+          "label": "trait World"
+        }
+      ],
+      "children": [
+        {
+          "id": "lib-world",
+          "label": "World and engine",
+          "role": "contract",
+          "summary": "The World trait, the Library, the Engine passed through every phase, diagnostics, and the Routines table of later phases.",
+          "paths": [
+            "crates/typst-library/src/lib.rs",
+            "crates/typst-library/src/engine.rs",
+            "crates/typst-library/src/routines.rs",
+            "crates/typst-library/src/diag.rs"
+          ],
+          "entry_points": [
+            {
+              "path": "crates/typst-library/src/routines.rs",
+              "line": 32,
+              "match": "pub struct Routines {",
+              "label": "Routines"
+            }
+          ],
+          "stats": {
+            "files": 4,
+            "lines": 2373,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "lib-foundations",
+          "label": "Foundations",
+          "role": "library",
+          "summary": "Values and types (str, array, dict, func), content, styles and show rules, modules and scopes, plugins.",
+          "paths": [
+            "crates/typst-library/src/foundations/"
+          ],
+          "stats": {
+            "files": 40,
+            "lines": 19481,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "lib-model",
+          "label": "Model",
+          "role": "library",
+          "summary": "Document structure: headings, lists, figures, tables, links, references, citations and bibliography, outlines.",
+          "paths": [
+            "crates/typst-library/src/model/"
+          ],
+          "entry_points": [
+            {
+              "path": "crates/typst-library/src/model/heading.rs",
+              "line": 88,
+              "match": "pub struct HeadingElem {",
+              "label": "HeadingElem"
+            }
+          ],
+          "stats": {
+            "files": 23,
+            "lines": 11333,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "lib-text",
+          "label": "Text",
+          "role": "library",
+          "summary": "Text, fonts and the font book, raw code with highlighting, smart quotes, languages.",
+          "paths": [
+            "crates/typst-library/src/text/"
+          ],
+          "stats": {
+            "files": 21,
+            "lines": 8302,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "lib-math",
+          "label": "Math",
+          "role": "library",
+          "summary": "Math elements: equations, fractions, roots, attachments, matrices.",
+          "paths": [
+            "crates/typst-library/src/math/"
+          ],
+          "stats": {
+            "files": 17,
+            "lines": 6094,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "lib-layout",
+          "label": "Layout elements",
+          "role": "library",
+          "summary": "Pages, blocks, boxes, grids, alignment and spacing, lengths, and the Frame type layout produces.",
+          "paths": [
+            "crates/typst-library/src/layout/"
+          ],
+          "stats": {
+            "files": 33,
+            "lines": 11736,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "lib-visualize",
+          "label": "Visualize",
+          "role": "library",
+          "summary": "Shapes, paths, colors, gradients, tilings and images.",
+          "paths": [
+            "crates/typst-library/src/visualize/"
+          ],
+          "stats": {
+            "files": 14,
+            "lines": 8911,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "lib-introspection",
+          "label": "Introspection",
+          "role": "library",
+          "summary": "Counters, state, locations, queries and the Introspector that answers them from the previous layout.",
+          "paths": [
+            "crates/typst-library/src/introspection/"
+          ],
+          "stats": {
+            "files": 13,
+            "lines": 4067,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "lib-loading",
+          "label": "Data loading",
+          "role": "library",
+          "summary": "read(), json, yaml, toml, csv, xml and cbor.",
+          "paths": [
+            "crates/typst-library/src/loading/"
+          ],
+          "stats": {
+            "files": 8,
+            "lines": 1022,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "lib-macros",
+          "label": "Definition macros",
+          "role": "tooling",
+          "summary": "#[elem], #[func], #[ty], #[scope] and #[time]: turn Rust items into Typst elements and functions, with doc comments as documentation.",
+          "paths": [
+            "crates/typst-macros/src/"
+          ],
+          "entry_points": [
+            {
+              "path": "crates/typst-macros/src/lib.rs",
+              "line": 213,
+              "match": "pub fn elem(stream: BoundaryStream",
+              "label": "#[elem]"
+            }
+          ],
+          "stats": {
+            "files": 8,
+            "lines": 2860,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 183,
+        "lines": 76663,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "syntax",
+      "label": "Syntax and parser",
+      "role": "library",
+      "layer": "foundations",
+      "summary": "Lexer, parser and the untyped syntax tree with a typed AST view; spans, sources and incremental reparsing. Parsing never fails: errors are nodes.",
+      "paths": [
+        "crates/typst-syntax/"
+      ],
+      "entry_points": [
+        {
+          "path": "crates/typst-syntax/src/parser.rs",
+          "line": 15,
+          "match": "pub fn parse(text: &str) -> SyntaxNode {",
+          "label": "parse()"
+        }
+      ],
+      "stats": {
+        "files": 14,
+        "lines": 13519,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1.0
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "cli",
+      "to": "kit",
+      "kind": "call",
+      "label": "builds its World from Kit pieces",
+      "evidence": {
+        "path": "crates/typst-cli/src/world.rs",
+        "line": 92,
+        "match": "files: FileStore::new(SystemFiles::new(input, world_args)?),"
+      }
+    },
+    {
+      "from": "cli",
+      "to": "compiler",
+      "kind": "call",
+      "label": "compiles to a paged document",
+      "evidence": {
+        "path": "crates/typst-cli/src/compile.rs",
+        "line": 350,
+        "match": "typst::compile::<PagedDocument>(world)"
+      }
+    },
+    {
+      "from": "cli",
+      "to": "pdf",
+      "kind": "call",
+      "label": "writes PDF",
+      "evidence": {
+        "path": "crates/typst-cli/src/compile.rs",
+        "line": 407,
+        "match": "typst_pdf::pdf(document, &options)"
+      }
+    },
+    {
+      "from": "cli",
+      "to": "render",
+      "kind": "call",
+      "label": "writes PNG",
+      "evidence": {
+        "path": "crates/typst-cli/src/compile.rs",
+        "line": 503,
+        "match": "typst_render::render(page, &options)"
+      }
+    },
+    {
+      "from": "cli",
+      "to": "svg",
+      "kind": "call",
+      "label": "writes SVG",
+      "evidence": {
+        "path": "crates/typst-cli/src/compile.rs",
+        "line": 517,
+        "match": "typst_svg::svg(page, &options)"
+      }
+    },
+    {
+      "from": "cli",
+      "to": "html",
+      "kind": "call",
+      "label": "encodes HTML",
+      "evidence": {
+        "path": "crates/typst-cli/src/compile.rs",
+        "line": 369,
+        "match": "typst_html::html(document, &options)?"
+      }
+    },
+    {
+      "from": "cli",
+      "to": "bundle",
+      "kind": "call",
+      "label": "exports a bundle",
+      "evidence": {
+        "path": "crates/typst-cli/src/compile.rs",
+        "line": 429,
+        "match": "typst_bundle::export(&bundle, &options)"
+      }
+    },
+    {
+      "from": "ide",
+      "to": "compiler",
+      "kind": "call",
+      "label": "traces values at the cursor",
+      "evidence": {
+        "path": "crates/typst-ide/src/analyze.rs",
+        "line": 45,
+        "match": "typst::trace::<PagedDocument>(world.upcast(), node.span())"
+      }
+    },
+    {
+      "from": "ide",
+      "to": "eval",
+      "kind": "call",
+      "label": "evaluates imports for completions",
+      "evidence": {
+        "path": "crates/typst-ide/src/analyze.rs",
+        "line": 97,
+        "match": "typst_eval::import(engine, &path, source_span)"
+      }
+    },
+    {
+      "from": "docs",
+      "to": "compiler",
+      "kind": "call",
+      "label": "compiles the docs as a website bundle",
+      "evidence": {
+        "path": "docs/src/main.rs",
+        "line": 160,
+        "match": "OutputFormat::Website => typst::compile::<Bundle>(world)"
+      }
+    },
+    {
+      "from": "docs",
+      "to": "lib-foundations",
+      "kind": "call",
+      "label": "reflects functions and types",
+      "evidence": {
+        "path": "docs/src/reflect.rs",
+        "line": 80,
+        "match": "fn describe_func(func: &Func) -> Dict {"
+      }
+    },
+    {
+      "from": "compiler",
+      "to": "eval",
+      "kind": "call",
+      "label": "evaluates the main file once",
+      "evidence": {
+        "path": "crates/typst/src/lib.rs",
+        "line": 122,
+        "match": "let content = typst_eval::eval("
+      }
+    },
+    {
+      "from": "compiler",
+      "to": "layout",
+      "kind": "call",
+      "label": "lays out a paged document",
+      "evidence": {
+        "path": "crates/typst/src/lib.rs",
+        "line": 155,
+        "match": "document = T::create(&mut engine, &content, styles)?;",
+        "note": "For PagedDocument, Output::create is typst_layout::layout_document (typst-layout/src/document.rs:92)."
+      }
+    },
+    {
+      "from": "compiler",
+      "to": "html",
+      "kind": "call",
+      "label": "or builds an HTML document",
+      "evidence": {
+        "path": "crates/typst-html/src/dom.rs",
+        "line": 110,
+        "match": "crate::html_document(engine, content, styles)",
+        "note": "compile_impl calls T::create; for HtmlDocument that is this function."
+      }
+    },
+    {
+      "from": "compiler",
+      "to": "lib-world",
+      "kind": "data",
+      "label": "hands later phases to the library",
+      "evidence": {
+        "path": "crates/typst/src/lib.rs",
+        "line": 329,
+        "match": "static ROUTINES: LazyLock<Routines> = LazyLock::new(|| Routines {",
+        "note": "Function pointers to eval, realize and layout, so library code can call them without depending on those crates."
+      }
+    },
+    {
+      "from": "compiler",
+      "to": "lib-introspection",
+      "kind": "call",
+      "label": "relayouts until introspection settles",
+      "evidence": {
+        "path": "crates/typst/src/lib.rs",
+        "line": 143,
+        "match": ".map(|doc| doc.introspector())"
+      }
+    },
+    {
+      "from": "compiler",
+      "to": "comemo",
+      "kind": "call",
+      "label": "checks whether layout has stabilized",
+      "evidence": {
+        "path": "crates/typst/src/lib.rs",
+        "line": 145,
+        "match": "let constraint = comemo::Constraint::new();"
+      }
+    },
+    {
+      "from": "kit",
+      "to": "syntax",
+      "kind": "call",
+      "label": "parses each .typ file it loads",
+      "evidence": {
+        "path": "crates/typst-kit/src/files.rs",
+        "line": 221,
+        "match": "Source::new(id, text)"
+      }
+    },
+    {
+      "from": "kit",
+      "to": "local-fs",
+      "kind": "call",
+      "label": "reads project files and packages",
+      "evidence": {
+        "path": "crates/typst-kit/src/files.rs",
+        "line": 355,
+        "match": "fs::read(&path).map(Bytes::new).map_err(f)"
+      }
+    },
+    {
+      "from": "kit",
+      "to": "universe",
+      "kind": "call",
+      "label": "downloads package archives",
+      "evidence": {
+        "path": "crates/typst-kit/src/packages.rs",
+        "line": 371,
+        "match": "match self.downloader.download(spec, &url) {"
+      }
+    },
+    {
+      "from": "kit",
+      "to": "typst-assets",
+      "kind": "call",
+      "label": "loads the embedded fonts",
+      "evidence": {
+        "path": "crates/typst-kit/src/fonts.rs",
+        "line": 136,
+        "match": "typst_assets::fonts().flat_map(|data| {"
+      }
+    },
+    {
+      "from": "kit",
+      "to": "browser",
+      "kind": "data",
+      "label": "serves live HTML and reload events",
+      "evidence": {
+        "path": "crates/typst-kit/src/server.rs",
+        "line": 220,
+        "match": "fn handle_events(req: Request, bucket: Arc<RouterBucket>)"
+      }
+    },
+    {
+      "from": "pdf",
+      "to": "krilla",
+      "kind": "call",
+      "label": "builds the PDF document",
+      "evidence": {
+        "path": "crates/typst-pdf/src/convert.rs",
+        "line": 71,
+        "match": "let mut document = Document::new_with(settings);"
+      }
+    },
+    {
+      "from": "bundle",
+      "to": "pdf",
+      "kind": "call",
+      "label": "exports paged documents as PDF",
+      "evidence": {
+        "path": "crates/typst-bundle/src/export.rs",
+        "line": 93,
+        "match": "typst_pdf::pdf_in_bundle(doc, options, anchors, link_resolver)"
+      }
+    },
+    {
+      "from": "bundle",
+      "to": "html",
+      "kind": "call",
+      "label": "builds HTML documents",
+      "evidence": {
+        "path": "crates/typst-bundle/src/lib.rs",
+        "line": 341,
+        "match": "let doc = typst_html::html_document_for_bundle("
+      }
+    },
+    {
+      "from": "html",
+      "to": "realize",
+      "kind": "call",
+      "label": "realizes content into HTML elements",
+      "evidence": {
+        "path": "crates/typst-html/src/document.rs",
+        "line": 166,
+        "match": "let children = (engine.library.routines.realize)("
+      }
+    },
+    {
+      "from": "html",
+      "to": "layout",
+      "kind": "call",
+      "label": "lays out frames embedded in HTML",
+      "evidence": {
+        "path": "crates/typst-html/src/convert.rs",
+        "line": 143,
+        "match": "let frame = (converter.engine.library.routines.layout_frame)("
+      }
+    },
+    {
+      "from": "html",
+      "to": "svg",
+      "kind": "call",
+      "label": "writes those frames as inline SVG",
+      "evidence": {
+        "path": "crates/typst-html/src/encode.rs",
+        "line": 402,
+        "match": "let svg = typst_svg::svg_in_html("
+      }
+    },
+    {
+      "from": "layout-pages",
+      "to": "realize",
+      "kind": "call",
+      "label": "realizes the document before paging",
+      "evidence": {
+        "path": "crates/typst-layout/src/pages/mod.rs",
+        "line": 164,
+        "match": "let mut children = (engine.library.routines.realize)("
+      }
+    },
+    {
+      "from": "layout-pages",
+      "to": "comemo",
+      "kind": "call",
+      "label": "memoizes layout",
+      "evidence": {
+        "path": "crates/typst-layout/src/pages/mod.rs",
+        "line": 53,
+        "match": "#[comemo::memoize]"
+      }
+    },
+    {
+      "from": "realize",
+      "to": "eval",
+      "kind": "call",
+      "label": "runs user show rules",
+      "evidence": {
+        "path": "crates/typst-realize/src/lib.rs",
+        "line": 381,
+        "match": "recipe.apply(",
+        "note": "A show rule's function is a closure; Func::call runs it through routines.eval_closure (typst-library/src/foundations/func.rs:410)."
+      }
+    },
+    {
+      "from": "kit",
+      "to": "eval",
+      "kind": "data",
+      "label": "serves imported sources via the World",
+      "evidence": {
+        "path": "crates/typst-eval/src/import.rs",
+        "line": 240,
+        "match": "let source = engine.world.source(id).at(span)?;",
+        "note": "World is a trait; in the CLI, SystemWorld answers from Typst Kit's FileStore."
+      }
+    },
+    {
+      "from": "eval",
+      "to": "comemo",
+      "kind": "call",
+      "label": "memoizes module evaluation",
+      "evidence": {
+        "path": "crates/typst-eval/src/lib.rs",
+        "line": 38,
+        "match": "#[comemo::memoize]"
+      }
+    },
+    {
+      "from": "lib-foundations",
+      "to": "wasm",
+      "kind": "call",
+      "label": "runs plugin functions",
+      "evidence": {
+        "path": "crates/typst-library/src/foundations/plugin.rs",
+        "line": 275,
+        "match": "let module = wasmi::Module::new(&engine, bytes.as_slice())"
+      }
+    },
+    {
+      "from": "bundle",
+      "to": "html",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "bundle",
+      "to": "layout",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "bundle",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "bundle",
+      "to": "lib-introspection",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "bundle",
+      "to": "lib-model",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "bundle",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "bundle",
+      "to": "library",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "bundle",
+      "to": "pdf",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "bundle",
+      "to": "render",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "bundle",
+      "to": "svg",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "bundle",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "cli",
+      "to": "bundle",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "cli",
+      "to": "compiler",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "cli",
+      "to": "eval",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "cli",
+      "to": "exporters",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "cli",
+      "to": "html",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "cli",
+      "to": "kit",
+      "kind": "static",
+      "weight": 17
+    },
+    {
+      "from": "cli",
+      "to": "layout",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "cli",
+      "to": "library",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "cli",
+      "to": "pdf",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "cli",
+      "to": "render",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "cli",
+      "to": "svg",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "compiler",
+      "to": "eval",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "compiler",
+      "to": "html",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "compiler",
+      "to": "layout",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "compiler",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "compiler",
+      "to": "lib-introspection",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "compiler",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "compiler",
+      "to": "library",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "compiler",
+      "to": "realize",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "compiler",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "docs",
+      "to": "bundle",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "docs",
+      "to": "compiler",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "docs",
+      "to": "eval",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "docs",
+      "to": "exporters",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "docs",
+      "to": "html",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "docs",
+      "to": "kit",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "docs",
+      "to": "layout",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "docs",
+      "to": "library",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "docs",
+      "to": "pdf",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "docs",
+      "to": "render",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "eval",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "eval",
+      "to": "lib-introspection",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "eval",
+      "to": "lib-layout",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "eval",
+      "to": "lib-math",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "eval",
+      "to": "lib-model",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "eval",
+      "to": "lib-text",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "eval",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 23
+    },
+    {
+      "from": "eval",
+      "to": "library",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "eval",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 22
+    },
+    {
+      "from": "exporters",
+      "to": "html",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "exporters",
+      "to": "layout",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "exporters",
+      "to": "library",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "exporters",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "html",
+      "to": "exporters",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "html",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "html",
+      "to": "lib-introspection",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "html",
+      "to": "lib-layout",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "html",
+      "to": "lib-macros",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "html",
+      "to": "lib-math",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "html",
+      "to": "lib-model",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "html",
+      "to": "lib-text",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "html",
+      "to": "lib-visualize",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "html",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 25
+    },
+    {
+      "from": "html",
+      "to": "library",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "html",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "ide",
+      "to": "compiler",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "ide",
+      "to": "eval",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "ide",
+      "to": "html",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "ide",
+      "to": "layout",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "kit",
+      "to": "exporters",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "kit",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "kit",
+      "to": "lib-text",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "kit",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "kit",
+      "to": "library",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "kit",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "layout",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 12
+    },
+    {
+      "from": "layout",
+      "to": "lib-introspection",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "layout",
+      "to": "lib-layout",
+      "kind": "static",
+      "weight": 12
+    },
+    {
+      "from": "layout",
+      "to": "lib-math",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "layout",
+      "to": "lib-model",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "layout",
+      "to": "lib-text",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "layout",
+      "to": "lib-visualize",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "layout",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 21
+    },
+    {
+      "from": "layout",
+      "to": "library",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "layout",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "layout-grid",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "layout-grid",
+      "to": "lib-introspection",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "layout-grid",
+      "to": "lib-layout",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "layout-grid",
+      "to": "lib-model",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "layout-grid",
+      "to": "lib-text",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "layout-grid",
+      "to": "lib-visualize",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "layout-grid",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "layout-grid",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "layout-inline",
+      "to": "layout-pages",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "layout-inline",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "layout-inline",
+      "to": "lib-introspection",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "layout-inline",
+      "to": "lib-layout",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "layout-inline",
+      "to": "lib-model",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "layout-inline",
+      "to": "lib-text",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "layout-inline",
+      "to": "lib-visualize",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "layout-inline",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 12
+    },
+    {
+      "from": "layout-inline",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "layout-math",
+      "to": "layout-inline",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "layout-math",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 14
+    },
+    {
+      "from": "layout-math",
+      "to": "lib-introspection",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "layout-math",
+      "to": "lib-layout",
+      "kind": "static",
+      "weight": 14
+    },
+    {
+      "from": "layout-math",
+      "to": "lib-math",
+      "kind": "static",
+      "weight": 24
+    },
+    {
+      "from": "layout-math",
+      "to": "lib-model",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "layout-math",
+      "to": "lib-text",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "layout-math",
+      "to": "lib-visualize",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "layout-math",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 19
+    },
+    {
+      "from": "layout-math",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "layout-pages",
+      "to": "layout-inline",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "layout-pages",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "layout-pages",
+      "to": "lib-introspection",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "layout-pages",
+      "to": "lib-layout",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "layout-pages",
+      "to": "lib-model",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "layout-pages",
+      "to": "lib-text",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "layout-pages",
+      "to": "lib-visualize",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "layout-pages",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 22
+    },
+    {
+      "from": "layout-pages",
+      "to": "library",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "layout-pages",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "lib-foundations",
+      "to": "lib-introspection",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "lib-foundations",
+      "to": "lib-layout",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "lib-foundations",
+      "to": "lib-loading",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "lib-foundations",
+      "to": "lib-macros",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "lib-foundations",
+      "to": "lib-model",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "lib-foundations",
+      "to": "lib-text",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "lib-foundations",
+      "to": "lib-visualize",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "lib-foundations",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 58
+    },
+    {
+      "from": "lib-foundations",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 23
+    },
+    {
+      "from": "lib-introspection",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "lib-introspection",
+      "to": "lib-layout",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "lib-introspection",
+      "to": "lib-math",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "lib-introspection",
+      "to": "lib-model",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "lib-introspection",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 21
+    },
+    {
+      "from": "lib-introspection",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "lib-layout",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 28
+    },
+    {
+      "from": "lib-layout",
+      "to": "lib-introspection",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "lib-layout",
+      "to": "lib-model",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "lib-layout",
+      "to": "lib-text",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "lib-layout",
+      "to": "lib-visualize",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "lib-layout",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 16
+    },
+    {
+      "from": "lib-layout",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "lib-loading",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "lib-loading",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 16
+    },
+    {
+      "from": "lib-loading",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "lib-math",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 17
+    },
+    {
+      "from": "lib-math",
+      "to": "lib-introspection",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "lib-math",
+      "to": "lib-layout",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "lib-math",
+      "to": "lib-model",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "lib-math",
+      "to": "lib-text",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "lib-math",
+      "to": "lib-visualize",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "lib-math",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "lib-math",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "lib-model",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 23
+    },
+    {
+      "from": "lib-model",
+      "to": "lib-introspection",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "lib-model",
+      "to": "lib-layout",
+      "kind": "static",
+      "weight": 15
+    },
+    {
+      "from": "lib-model",
+      "to": "lib-loading",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "lib-model",
+      "to": "lib-macros",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "lib-model",
+      "to": "lib-math",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "lib-model",
+      "to": "lib-text",
+      "kind": "static",
+      "weight": 14
+    },
+    {
+      "from": "lib-model",
+      "to": "lib-visualize",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "lib-model",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 32
+    },
+    {
+      "from": "lib-model",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 15
+    },
+    {
+      "from": "lib-text",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 17
+    },
+    {
+      "from": "lib-text",
+      "to": "lib-layout",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "lib-text",
+      "to": "lib-loading",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "lib-text",
+      "to": "lib-math",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "lib-text",
+      "to": "lib-model",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "lib-text",
+      "to": "lib-visualize",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "lib-text",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "lib-text",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "lib-visualize",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 14
+    },
+    {
+      "from": "lib-visualize",
+      "to": "lib-introspection",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "lib-visualize",
+      "to": "lib-layout",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "lib-visualize",
+      "to": "lib-loading",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "lib-visualize",
+      "to": "lib-macros",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "lib-visualize",
+      "to": "lib-model",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "lib-visualize",
+      "to": "lib-text",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "lib-visualize",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "lib-visualize",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "lib-world",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "lib-world",
+      "to": "lib-introspection",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "lib-world",
+      "to": "lib-layout",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "lib-world",
+      "to": "lib-loading",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "lib-world",
+      "to": "lib-math",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "lib-world",
+      "to": "lib-model",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "lib-world",
+      "to": "lib-text",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "lib-world",
+      "to": "lib-visualize",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "lib-world",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "library",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "pdf",
+      "to": "layout",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "pdf",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 20
+    },
+    {
+      "from": "pdf",
+      "to": "lib-introspection",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "pdf",
+      "to": "lib-layout",
+      "kind": "static",
+      "weight": 16
+    },
+    {
+      "from": "pdf",
+      "to": "lib-macros",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "pdf",
+      "to": "lib-math",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "pdf",
+      "to": "lib-model",
+      "kind": "static",
+      "weight": 14
+    },
+    {
+      "from": "pdf",
+      "to": "lib-text",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "pdf",
+      "to": "lib-visualize",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "pdf",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 17
+    },
+    {
+      "from": "pdf",
+      "to": "library",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "pdf",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "realize",
+      "to": "html",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "realize",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "realize",
+      "to": "lib-introspection",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "realize",
+      "to": "lib-layout",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "realize",
+      "to": "lib-math",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "realize",
+      "to": "lib-model",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "realize",
+      "to": "lib-text",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "realize",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "realize",
+      "to": "library",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "realize",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "render",
+      "to": "layout",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "render",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "render",
+      "to": "lib-layout",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "render",
+      "to": "lib-macros",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "render",
+      "to": "lib-model",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "render",
+      "to": "lib-text",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "render",
+      "to": "lib-visualize",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "render",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "render",
+      "to": "library",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "render",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "svg",
+      "to": "layout",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "svg",
+      "to": "lib-foundations",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "svg",
+      "to": "lib-layout",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "svg",
+      "to": "lib-macros",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "svg",
+      "to": "lib-model",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "svg",
+      "to": "lib-text",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "svg",
+      "to": "lib-visualize",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "svg",
+      "to": "lib-world",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "svg",
+      "to": "library",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "svg",
+      "to": "syntax",
+      "kind": "static",
+      "weight": 1
+    }
+  ],
+  "tours": [
+    {
+      "title": "How `typst compile` turns a file into a PDF",
+      "steps": [
+        {
+          "title": "The command line",
+          "body": "`typst compile main.typ` reaches compile::compile. It builds a SystemWorld, the CLI's answer to the World trait, from Typst Kit pieces: a file store rooted at the project, package storage and a font store.",
+          "focus": [
+            "cli",
+            "kit",
+            "lib-world"
+          ]
+        },
+        {
+          "title": "Files, packages and fonts",
+          "body": "Kit reads files from disk and parses each .typ file into a Source when it is first asked for. Packages come from the local data directory or the cache; missing `@preview` ones are downloaded from Typst Universe. Fonts come from the system and typst-assets.",
+          "focus": [
+            "kit",
+            "syntax",
+            "universe",
+            "typst-assets"
+          ]
+        },
+        {
+          "title": "The compile loop",
+          "body": "compile_and_export calls typst::compile::<PagedDocument>. compile_impl evaluates the main file once, then lays the content out in a loop. The loop ends when a layout no longer changes what counters, state and queries return, or after five attempts.",
+          "focus": [
+            "compiler",
+            "lib-introspection",
+            "comemo"
+          ]
+        },
+        {
+          "title": "Evaluation",
+          "body": "typst_eval::eval walks the AST in a Vm and returns a Module: content plus bindings. Imports go back to the World for their sources. Results are memoized per file, and closure calls per arguments, so unchanged code is not re-run.",
+          "focus": [
+            "eval",
+            "lib-foundations",
+            "syntax"
+          ]
+        },
+        {
+          "title": "Realization",
+          "body": "Layout starts by realizing content: applying set and show rules until only elements that layout knows remain. Built-in rules come from typst-layout; when a user's show rule is a function, realization calls it and the closure runs in the interpreter.",
+          "focus": [
+            "realize",
+            "layout-pages",
+            "eval"
+          ]
+        },
+        {
+          "title": "Layout",
+          "body": "layout_document splits the content into pages, flows blocks through regions, breaks paragraphs, lays out grids and equations, and returns one Frame per page. Layout, the most expensive phase, is memoized per element.",
+          "focus": [
+            "layout",
+            "lib-layout"
+          ]
+        },
+        {
+          "title": "Export",
+          "body": "export_pdf hands the PagedDocument to typst_pdf::pdf, which converts each frame into krilla calls and returns the bytes. PNG goes through typst-render, SVG through typst-svg; HTML skips layout and has its own target.",
+          "focus": [
+            "pdf",
+            "krilla",
+            "render",
+            "svg"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Where to make your first change",
+      "steps": [
+        {
+          "title": "An element is a Rust struct",
+          "body": "Everything a document can call is in the standard library. A heading is HeadingElem in typst-library/src/model/heading.rs. #[elem] turns its fields into parameters and its doc comment into the reference page.",
+          "focus": [
+            "lib-model",
+            "lib-macros"
+          ]
+        },
+        {
+          "title": "How it looks is a show rule",
+          "body": "Its paged appearance is HEADING_RULE in typst-layout/src/rules.rs; its HTML form is the rule of the same name in typst-html/src/rules.rs. Both are registered in the compile loop's Routines table.",
+          "focus": [
+            "layout",
+            "html",
+            "compiler"
+          ]
+        },
+        {
+          "title": "Test it",
+          "body": "Add a `--- name paged ---` section to tests/suite/model/heading.typ and run `cargo testit heading`; references live in tests/ref. CONTRIBUTING.md asks for small, discussed changes and human-written code.",
+          "focus": [
+            "lib-model"
+          ]
+        },
+        {
+          "title": "Check the docs",
+          "body": "The doc comment is Typst markup. `cargo docit watch` builds the documentation website with hot reload, reading descriptions from the library by reflection.",
+          "focus": [
+            "docs",
+            "lib-foundations"
+          ]
+        }
+      ]
+    }
+  ]
+}

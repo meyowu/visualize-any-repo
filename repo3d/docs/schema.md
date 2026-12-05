@@ -280,15 +280,24 @@ directory). Progress for people goes to stderr.
 |---|---|
 | `scan --root R [--out scan.json] [--scope D] [--files-from F] [--max-files N]` | `scan`, `revision`, `discovery`, `files`, `units`, `not_understood_share` |
 | `derive --root R MAP` | `map`, `changed` (the derived fields that changed; the file is rewritten only if any did), `static_edges`, `revision` |
-| `derive --root R --suggest-layers [MAP]` | `suggested_layers` (`[{id, label, members, cycles}]`, surface first), `basis`. Nothing is written |
+| `derive --root R --suggest-layers [MAP]` | `suggested_layers` (`[{id, label, members, cycles}]`, surface first), `basis`, `set_aside` (`[{from, to, weight}]`, the edges left out to break cycles). Nothing is written |
 | `validate [--root R] MAP` | `map`, `grounded`, `bytes`, counts; with `--root`, `coverage` and `source_files` |
 | `check --root R MAP` | as `validate`, plus `drift` (derived fields that no longer match the code; any drift is the error `drift.derived`) |
 | `build MAP [--out DIR] [--no-three] [--card]` | `html`, `html_bytes`; with `--card`, `card`, `card_bytes` |
 
-`derive --suggest-layers` condenses cycles of the static graph between top-level parts (or between scan
-units when there is no map or it has no parts) and layers the condensed graph by longest dependency
-path: the foundation depends on nothing, each part sits one layer above the deepest thing it depends
-on, parts with no links at all go on the surface, and more than six levels are folded evenly into six.
+`derive --suggest-layers` works on the static graph between top-level parts (or between scan units
+when there is no map or it has no parts). An edge's weight is the number of file-level references
+behind it; with a map, each authored `call` link between two parts adds 1000, so an authored claim
+outweighs any number of type imports (`data` links follow the flow, not the dependency, and do not
+count). Real code is full of light back-edges (a type or an
+exception class imported up the stack), and condensing them can fold a whole repository into one
+layer, so cycles are broken first: of every two-way pair the lighter direction is set aside, then,
+inside each remaining cycle, its lightest edge, for as long as the cycle's edges differ in weight. A
+cycle whose edges all weigh the same is left whole and condensed (listed in `cycles`). The result is
+layered by longest dependency path: the foundation depends on nothing, each part sits one layer above
+the deepest thing it depends on, parts with no links at all go on the surface, and more than six
+levels are folded evenly into six. `set_aside` lists every edge that was left out; each is a coupling
+against the suggested order and becomes a `lint.inversion` if the map keeps that order.
 
 ## Error codes
 
@@ -336,14 +345,33 @@ absolute, timestamped or random.
 | `scan_version`, `tool`, `root`, `scope` | `1`, `"repo3d"`, `"."`, the `--scope` directory or `null` |
 | `revision`, `discovery` | short commit or `null`; `git`, `walk` or `files-from` |
 | `files` | `listed`, `scanned`, `by_class` (the eight classes `source`, `test`, `generated`, `vendored`, `config`, `docs`, `asset`, `data`), `lines` (source only), `unassigned` (files in no unit) |
-| `excluded` | `vendored` and `generated` counts, `lfs_pointers`, `submodules` (`{path, checked_out}`): all kept out of line counts |
+| `excluded` | `vendored` and `generated` counts, `lfs_pointers`, `submodules` (`{path, checked_out}`): all kept out of line counts. `fixture_manifests`: manifests inside test directories (`tests/fixtures/app/pyproject.toml`) that no workspace outside the tests lists as a member; they define no unit, import root or dependency |
 | `units[]` | `{id, path, name, ecosystems, manifests, tier, files (counts by class), lines, languages [{name, files}], entry_candidates [{path, line, kind, text}], depends_on, test_depends_on}`. `tier` is the best tier available: `manifest`, `imports`, `cochange` (no extractor, git history available) or `none` |
 | `links[]` | unit-level static links `{from, to, tiers, references, test_only}`; `references` counts distinct file-to-file references and declared dependencies |
 | `workspaces[]` | `{manifest, ecosystem, members}` for every manifest that declares workspace members |
 | `isolated_units[]` | units with source files and no production link to any other unit: look for a runtime link |
 | `cochange[]` | `{units: [a, b], commits}`: pairs that changed together in the last 400 commits where a file no extractor reads was involved. Hints only, never links |
-| `runtime_leads[]` | `{path, line, kind, text}`; `kind` is `http client`, `http route`, `grpc`, `queue`, `sql table`, `env url`, `exec` or `ffi`. At most 400 |
+| `runtime_leads[]` | `{path, line, kind, text}`; `kind` is `http client`, `http route`, `grpc`, `queue`, `sql table`, `env url`, `exec` or `ffi`. At most 400. Comment lines are skipped. `http client` includes WebSocket, socket.io and EventSource clients. `queue` needs a broker name, or a generic `publish`/`subscribe`/`send`/`emit` call on a receiver named like one (`queue`, `topic`, `producer`, `bus`, ...). `sql table` needs a statement shape (`SELECT … FROM`, `INSERT INTO`, `UPDATE … SET`, ...) in upper case, or in lower case inside a string. `exec` skips thread spawns and `clap::Command` |
 | `external_deps[]` | the 30 heaviest third-party dependencies `{name, ecosystem, units, files, test_only}` |
 | `other_entry_candidates[]` | entry candidates outside any unit |
 | `coverage` | `source_files`, `understood_files`, `not_understood_share`, `languages [{language, files, lines, understood, references, tier}]`, `units_by_tier`, `manifests` (count per ecosystem), `references {production, test_only}` |
 | `warnings[]`, `truncated[]` | see above; `truncated` is `[{field, kept, dropped}]` |
+
+### Classification and resolution rules worth knowing
+
+These came from running the scanner on real repositories (see `examples/README.md`).
+
+- Code under a `docs/`, `doc/` or `documentation/` directory is `docs`, unless the directory is a
+  package that a workspace outside it lists as a member (a Cargo `docs` crate that generates the
+  documentation site): then its code is `source`, for `scan`, `derive` and `validate --root` alike.
+- Test harness files are `test`: `setupTests.*`, `setup-tests.*`, `jest.setup.*`, `vitest.setup.*`,
+  and `vitest`, `jest`, `playwright`, `cypress` or `karma` `.config` and `.workspace` files.
+- A production file never resolves an import into a test file; a test file may. A fixture that
+  happens to be called `build.py` does not capture `import build`.
+- A Python import whose top-level name is in the standard library is never resolved into the tree,
+  and a namespace package under a declared root (`src/pkg/` without `__init__.py`) is not an import
+  root of its own: inside it, `import json` and `import toml` are the standard library and PyPI, and
+  `pkg.json` is the repository's.
+- External dependencies are merged across spellings: `rustc-hash` (declared) and `rustc_hash`
+  (imported) are one Cargo dependency; Python names are compared after PEP 503 normalisation, and an
+  unresolved import of a namespace package (`ns.core`) is reported as `ns-core`.

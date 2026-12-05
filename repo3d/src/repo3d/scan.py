@@ -95,6 +95,8 @@ class Analysis:
     loose: list = field(default_factory=list)          # files no unit owns
     manifest_links: list = field(default_factory=list)  # (from unit, to unit, test)
     declared_externals: list = field(default_factory=list)  # (name, ecosystem, unit, test)
+    fixture_manifests: int = 0                          # manifests of test fixtures, set aside
+    python_roots: list = field(default_factory=list)
 
     def warn(self, code: str, message: str, path: str | None = None):
         w = {"code": code, "message": message}
@@ -324,7 +326,8 @@ def analyse(root: str, scope: str | None = None, files_from: str | None = None,
                 head = fh.read(HEAD_BYTES)
                 cls, lang, lfs = X.classify(rel, head)
                 data = head
-                need_text = not light and not lfs and size <= MAX_READ and cls in ("source", "test", "config")
+                manifest = cls == "config" and X.manifest_parser(rel) is not None
+                need_text = not lfs and size <= MAX_READ and (manifest or (not light and cls in ("source", "test", "config")))
                 if (need_text or cls in ("source", "test")) and size > len(head) and size <= MAX_READ and not lfs:
                     data = head + fh.read()
         except OSError:
@@ -336,45 +339,28 @@ def analyse(root: str, scope: str | None = None, files_from: str | None = None,
             info.lines = _count_lines(data) if size <= MAX_READ else 0
         if rel.endswith(".sql"):
             sql_models.setdefault(posixpath.basename(rel)[:-4], []).append(rel)
-        if light or lfs or size > MAX_READ or cls not in ("source", "test", "config"):
+        if lfs or size > MAX_READ or cls not in ("source", "test", "config") or (light and not manifest):
             continue
-        text = data.decode("utf-8", errors="replace")
-        parse = X.manifest_parser(rel)
-        if parse is not None:
-            try:
-                an.manifests.append(parse(rel, text))
-                if cls in ("source", "test"):
-                    an.understood.add(rel)      # e.g. Terraform: read by its manifest tier
-            except Exception as exc:   # degrade, never refuse
-                an.warn("scan.manifest_unparseable", f"could not read {rel}: {type(exc).__name__}: {str(exc)[:160]}", rel)
-        if cls in ("source", "test"):
-            row = X.row_for(rel, lang)
-            if row is not None:
-                an.understood.add(rel)
-                for sp in row.extract(text):
-                    specs.append((rel, lang or row.name, "import", sp, row.name))
-                if row.declares:
-                    for name in row.declares(rel, text):
-                        declared.setdefault(name, []).append(rel)
-        for reader in X.FORMAT_READERS:
-            if reader.applies(rel):
-                found = reader.extract(text)
-                if found or (cls == "source" and lang in ("Protocol Buffers", "SQL")):
-                    if cls in ("source", "test"):
-                        an.understood.add(rel)
-                for sp in found:
-                    specs.append((rel, lang or "", reader.name, sp, "reader:" + reader.name))
-        if rel.startswith(".github/") or posixpath.basename(rel) in ("action.yml", "action.yaml"):
-            for m in X.ACTIONS_EXTERNAL.finditer(text):
-                an.action_externals.append(m.group(1))
-        if cls == "source":
-            an.entries += X.find_entries(rel, lang, text)
-            an.leads += X.find_leads(rel, text)
+        _read_text(an, rel, cls, lang, data.decode("utf-8", errors="replace"), specs, declared, light)
     if unreadable:
         an.warn("scan.unreadable", f"{unreadable} files could not be read and were skipped")
+    for rel in _member_code_in_docs_dirs(an):
+        info = an.files[rel]
+        info.cls = "source"
+        if info.size > MAX_READ:
+            continue
+        try:
+            with open(os.path.join(root, rel), "rb") as fh:
+                data = fh.read()
+        except OSError:
+            continue
+        info.lines = _count_lines(data)
+        if not light:
+            _read_text(an, rel, "source", info.lang, data.decode("utf-8", errors="replace"), specs, declared, light)
     if light:
         return an
 
+    _drop_fixture_manifests(an)
     index = _build_index(an, declared, sql_models)
     readers = {"reader:" + r.name: r for r in X.FORMAT_READERS}
     seen = set()
@@ -392,6 +378,9 @@ def analyse(root: str, scope: str | None = None, files_from: str | None = None,
         for dst in targets:
             if dst == src or dst not in an.files:
                 continue
+            if not test and an.files[dst].cls == "test":
+                continue    # production code does not import test fixtures: a name collision
+
             key2 = (src, dst, kind, sp.line)
             if key2 in seen:
                 continue
@@ -401,8 +390,106 @@ def analyse(root: str, scope: str | None = None, files_from: str | None = None,
     return an
 
 
+def _read_text(an: Analysis, rel: str, cls: str, lang: str | None, text: str, specs: list, declared: dict,
+               light: bool):
+    """Read one source, test or config file: its manifest, imports, references, entries and leads.
+    With `light`, manifests only."""
+    parse = X.manifest_parser(rel)
+    if parse is not None:
+        try:
+            an.manifests.append(parse(rel, text))
+            if cls in ("source", "test"):
+                an.understood.add(rel)      # e.g. Terraform: read by its manifest tier
+        except Exception as exc:   # degrade, never refuse
+            an.warn("scan.manifest_unparseable", f"could not read {rel}: {type(exc).__name__}: {str(exc)[:160]}", rel)
+    if light:
+        return
+    if cls in ("source", "test"):
+        row = X.row_for(rel, lang)
+        if row is not None:
+            an.understood.add(rel)
+            for sp in row.extract(text):
+                specs.append((rel, lang or row.name, "import", sp, row.name))
+            if row.declares:
+                for name in row.declares(rel, text):
+                    declared.setdefault(name, []).append(rel)
+    for reader in X.FORMAT_READERS:
+        if reader.applies(rel):
+            found = reader.extract(text)
+            if found or (cls == "source" and lang in ("Protocol Buffers", "SQL")):
+                if cls in ("source", "test"):
+                    an.understood.add(rel)
+            for sp in found:
+                specs.append((rel, lang or "", reader.name, sp, "reader:" + reader.name))
+    if rel.startswith(".github/") or posixpath.basename(rel) in ("action.yml", "action.yaml"):
+        for m in X.ACTIONS_EXTERNAL.finditer(text):
+            an.action_externals.append(m.group(1))
+    if cls == "source":
+        an.entries += X.find_entries(rel, lang, text)
+        an.leads += X.find_leads(rel, text)
+
+
+def _rel_to_scope(path_dir: str, scope: str | None) -> str:
+    if scope and (path_dir == scope or path_dir.startswith(scope + "/")):
+        return path_dir[len(scope):].lstrip("/")
+    return path_dir
+
+
+def _workspace_lists(an: Analysis, d: str, outside) -> bool:
+    """Whether a workspace manifest for which `outside(manifest dir)` holds lists `d` as a member."""
+    for m in an.manifests:
+        if not m.members or not outside(m.dir):
+            continue
+        for pat in m.members:
+            full = posixpath.normpath(posixpath.join(m.dir, pat)) if m.dir else posixpath.normpath(pat)
+            if X.glob_match(d, full):
+                return True
+    return False
+
+
+def _in_docs_dir(path_dir: str, scope: str | None) -> bool:
+    rel = _rel_to_scope(path_dir, scope)
+    return any(c in X.DOCS_DIRS for c in rel.split("/")) if rel else False
+
+
+def _member_code_in_docs_dirs(an: Analysis) -> list[str]:
+    """Code under a `docs/` directory is documentation (snippets, a site's theme), unless the
+    directory is a package that a workspace outside it lists as a member (typst's `docs` crate, the
+    program that generates the documentation). Those files are source."""
+    dirs = sorted({m.dir for m in an.manifests if m.dir and _in_docs_dir(m.dir, an.scope)
+                   and _workspace_lists(an, m.dir, lambda d: not _in_docs_dir(d, an.scope))})
+    if not dirs:
+        return []
+    out = []
+    for rel, f in an.files.items():
+        if f.cls == "docs" and f.lang and not f.lfs and any(rel.startswith(d + "/") for d in dirs):
+            out.append(rel)
+    return sorted(out)
+
+
+def _in_test_dir(path_dir: str, scope: str | None) -> bool:
+    rel = path_dir
+    if scope and (rel == scope or rel.startswith(scope + "/")):
+        rel = rel[len(scope):].lstrip("/")
+    return any(c in X.TEST_DIRS for c in rel.split("/")) if rel else False
+
+
+def _drop_fixture_manifests(an: Analysis):
+    """Manifests inside test directories (`tests/fixtures/app/pyproject.toml`) describe test data,
+    not parts of this repository. Unless a workspace outside the tests lists them as members, they
+    define no unit, no import root and no dependency; their files stay with the enclosing unit."""
+    kept = []
+    for m in an.manifests:
+        if _in_test_dir(m.dir, an.scope) and not _workspace_lists(an, m.dir, lambda d: not _in_test_dir(d, an.scope)):
+            an.fixture_manifests += 1
+            continue
+        kept.append(m)
+    an.manifests = kept
+
+
 def _build_index(an: Analysis, declared: dict, sql_models: dict) -> X.Index:
     index = X.Index(set(an.files))
+    index.test_files = {p for p, f in an.files.items() if f.cls == "test"}
     index.declared = declared
     index.sql_models = {k: sorted(v, key=lambda p: (not p.startswith("models/") and "/models/" not in p, p))
                         for k, v in sql_models.items()}
@@ -417,18 +504,32 @@ def _build_index(an: Analysis, declared: dict, sql_models: dict) -> X.Index:
     for d in dirs:
         if posixpath.basename(d) in ("src", "lib", "python"):
             py_roots.add(d)
-    for f in files:
-        if f.endswith("/__init__.py"):
-            pkg = posixpath.dirname(f)
-            parent = posixpath.dirname(pkg)
-            if posixpath.join(parent, "__init__.py") not in index.files if parent else "__init__.py" not in index.files:
-                py_roots.add(parent)
     for m in an.manifests:
         if m.ecosystem == "python":
             py_roots.add(m.dir)
             if posixpath.join(m.dir, "src") in dirs or (not m.dir and "src" in dirs):
                 py_roots.add(posixpath.join(m.dir, "src") if m.dir else "src")
+    declared_roots = {r for r in py_roots if r}
+
+    def under_declared_root(d: str) -> bool:
+        a = posixpath.dirname(d)
+        while a:
+            if a in declared_roots:
+                return True
+            a = posixpath.dirname(a)
+        return False
+    for f in files:
+        if f.endswith("/__init__.py"):
+            pkg = posixpath.dirname(f)
+            parent = posixpath.dirname(pkg)
+            if posixpath.join(parent, "__init__.py") not in index.files if parent else "__init__.py" not in index.files:
+                # The directory above a top-level package is an import root, unless it sits inside a
+                # root already: then it is a namespace package (PEP 420), as `src/poetry/` is in a
+                # project whose packages are `poetry.console`, `poetry.json`, ...
+                if not under_declared_root(parent):
+                    py_roots.add(parent)
     index.python_roots = sorted(py_roots)
+    an.python_roots = index.python_roots
     index.ruby_roots = sorted({""} | {d for d in dirs if posixpath.basename(d) == "lib"})
     tsconfigs = {}
     for m in an.manifests:
@@ -902,17 +1003,37 @@ def build_scan(an: Analysis, max_bytes: int = SCAN_MAX_BYTES) -> dict:
         })
 
     ext: dict[tuple[str, str], dict] = {}
+
+    def ext_rec(name: str, eco: str) -> dict:
+        # One package, however it is spelled: Cargo declares `rustc-hash` and code says `rustc_hash`;
+        # Python declares `requests-toolbelt` and imports `requests_toolbelt`. The declared spelling wins.
+        key = (_norm_name(name) if eco in ("cargo", "python") else name, eco)
+        return ext.setdefault(key, {"name": name, "units": set(), "files": set(), "test_only": True})
     for name, eco, unit_id, test in an.declared_externals:
-        rec = ext.setdefault((name, eco), {"units": set(), "files": set(), "test_only": True})
+        rec = ext_rec(name, eco)
         if unit_id is not None:
             rec["units"].add(unit_id)
         rec["test_only"] &= test
+    # Top-level Python packages of this repository (regular or namespace): an unresolved
+    # `poetry.core.x` in a repository whose own package is `poetry` names the namespace package
+    # `poetry.core` (poetry-core), not the repository itself.
+    local_py = set()
+    for p, f in files.items():
+        if f.cls != "source" or f.lang != "Python":
+            continue
+        for r in an.python_roots:
+            if r == "" or p.startswith(r + "/"):
+                rest = p[len(r):].lstrip("/")
+                if "/" in rest:
+                    local_py.add(rest.split("/", 1)[0])
     for src, lang, spec in an.unresolved:
         name = X.external_name(lang, spec)
         if not name:
             continue
+        if lang == "Python" and name in local_py and spec.count(".") >= 1:
+            name = ".".join(spec.split(".")[:2])
         eco = {"Python": "python", "JavaScript": "npm", "TypeScript": "npm", "Go": "go", "Rust": "cargo"}.get(lang, lang)
-        rec = ext.setdefault((name, eco), {"units": set(), "files": set(), "test_only": True})
+        rec = ext_rec(name, eco)
         rec["files"].add(src)
         if files[src].cls != "test":
             rec["test_only"] = False
@@ -920,9 +1041,9 @@ def build_scan(an: Analysis, max_bytes: int = SCAN_MAX_BYTES) -> dict:
         if u:
             rec["units"].add(u)
     for name in an.action_externals:
-        rec = ext.setdefault((name, "github-actions"), {"units": set(), "files": set(), "test_only": False})
+        rec = ext.setdefault((name, "github-actions"), {"name": name, "units": set(), "files": set(), "test_only": False})
         rec["files"].add(name)
-    ext_list = [{"name": n, "ecosystem": e, "units": len(r["units"]), "files": len(r["files"]), "test_only": r["test_only"]}
+    ext_list = [{"name": r["name"], "ecosystem": e, "units": len(r["units"]), "files": len(r["files"]), "test_only": r["test_only"]}
                 for (n, e), r in ext.items()]
     ext_list.sort(key=lambda d: (-(d["units"] * 3 + d["files"]), d["name"], d["ecosystem"]))
     ext_dropped = max(0, len(ext_list) - MAX_EXTERNAL_DEPS)
@@ -974,7 +1095,8 @@ def build_scan(an: Analysis, max_bytes: int = SCAN_MAX_BYTES) -> dict:
         "files": {"listed": an.listed, "scanned": len(files), "by_class": by_class,
                   "lines": sum(f.lines for f in src_files), "unassigned": len(an.loose)},
         "excluded": {"vendored": by_class["vendored"], "generated": by_class["generated"],
-                     "lfs_pointers": lfs, "submodules": sorted(an.submodules, key=lambda s: s["path"])},
+                     "lfs_pointers": lfs, "submodules": sorted(an.submodules, key=lambda s: s["path"]),
+                     "fixture_manifests": an.fixture_manifests},
         "units": units_out,
         "links": link_list,
         "workspaces": sorted(workspaces, key=lambda w: w["manifest"]),

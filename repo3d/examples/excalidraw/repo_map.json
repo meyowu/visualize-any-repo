@@ -1,0 +1,2063 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "Excalidraw",
+    "root": ".",
+    "archetype": "Application",
+    "tagline": "A hand-drawn style whiteboard: an embeddable React editor, and the collaborative, encrypted app at excalidraw.com.",
+    "purpose": "The editor is the npm package @excalidraw/excalidraw, a React component that keeps a scene of elements, renders it on canvas with a hand-drawn look, and records changes for undo. Smaller packages hold the element model, the history store, geometry and shape generation. excalidraw.com embeds the editor and adds saving, share links and end-to-end encrypted live collaboration.",
+    "lang": "en",
+    "unmapped": [
+      {
+        "path": "scripts/",
+        "why": "Build, release, changelog and font-catalog scripts run from package.json; no runtime role."
+      },
+      {
+        "path": ".github/",
+        "why": "CI workflows and the README banner renderer."
+      },
+      {
+        "path": ".lintstagedrc.js",
+        "why": "Pre-commit lint configuration."
+      },
+      {
+        "path": ".husky/",
+        "why": "The git pre-commit hook that runs it."
+      }
+    ],
+    "revision": "4372494",
+    "stats": {
+      "files": 720,
+      "lines": 180561,
+      "test_files": 180,
+      "languages": [
+        {
+          "name": "TypeScript",
+          "share": 0.905
+        },
+        {
+          "name": "SCSS",
+          "share": 0.062
+        },
+        {
+          "name": "JavaScript",
+          "share": 0.028
+        },
+        {
+          "name": "HTML",
+          "share": 0.004
+        },
+        {
+          "name": "CSS",
+          "share": 0.0
+        },
+        {
+          "name": "Shell",
+          "share": 0.0
+        }
+      ]
+    }
+  },
+  "layers": [
+    {
+      "id": "apps",
+      "label": "Apps",
+      "hint": "excalidraw.com, embedding examples and the developer docs"
+    },
+    {
+      "id": "editor",
+      "label": "Editor package",
+      "hint": "@excalidraw/excalidraw: the component, actions, rendering, files and fonts"
+    },
+    {
+      "id": "model",
+      "label": "Scene model",
+      "hint": "elements, the scene, the store and undo history"
+    },
+    {
+      "id": "foundations",
+      "label": "Foundations",
+      "hint": "hand-drawn shape generation, geometry and constants"
+    }
+  ],
+  "externals": [
+    {
+      "id": "collab-server",
+      "label": "Collaboration server",
+      "role": "service",
+      "summary": "Relays scene updates between the clients of a room over socket.io. Updates are encrypted with the room key, which the server never sees.",
+      "location": "VITE_APP_WS_SERVER_URL (oss-collab.excalidraw.com)"
+    },
+    {
+      "id": "firebase",
+      "label": "Firebase",
+      "role": "storage",
+      "summary": "Firestore keeps each room's encrypted scene so a room survives its last client; Firebase Storage keeps encrypted images.",
+      "location": "VITE_APP_FIREBASE_CONFIG"
+    },
+    {
+      "id": "json-backend",
+      "label": "Share-link storage",
+      "role": "storage",
+      "summary": "Stores the encrypted scene behind a read-only share link; the decryption key stays in the link's #hash.",
+      "location": "VITE_APP_BACKEND_V2_GET_URL and _POST_URL (json.excalidraw.com)"
+    },
+    {
+      "id": "ai-backend",
+      "label": "AI backend",
+      "role": "service",
+      "summary": "Text-to-diagram chat and wireframe-to-code generation, streamed back as server-sent events.",
+      "location": "VITE_APP_AI_BACKEND (oss-ai.excalidraw.com)"
+    },
+    {
+      "id": "libraries",
+      "label": "Library site",
+      "role": "service",
+      "summary": "Public shape libraries that a user can add to the editor by URL.",
+      "location": "VITE_APP_LIBRARY_URL (libraries.excalidraw.com)"
+    },
+    {
+      "id": "browser-storage",
+      "label": "Browser storage",
+      "role": "storage",
+      "summary": "localStorage keeps the scene and settings between visits; IndexedDB keeps images and the user's library.",
+      "location": "the user's browser"
+    },
+    {
+      "id": "font-hosts",
+      "label": "Font hosts",
+      "role": "service",
+      "summary": "Where font files come from when they are not served with the app: esm.sh for the bundled families, Google Fonts for others.",
+      "location": "esm.sh, fonts.googleapis.com"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "app",
+      "label": "excalidraw.com",
+      "role": "interface",
+      "layer": "apps",
+      "summary": "The web app: embeds the editor, saves to the browser, creates encrypted share links, and runs live collaboration rooms. Also a PWA.",
+      "paths": [
+        "excalidraw-app/",
+        "public/"
+      ],
+      "entry_points": [
+        {
+          "path": "excalidraw-app/index.tsx",
+          "line": 1,
+          "match": "import { StrictMode } from \"react\";",
+          "label": "index.tsx"
+        }
+      ],
+      "children": [
+        {
+          "id": "app-shell",
+          "label": "App shell",
+          "role": "interface",
+          "summary": "App.tsx renders <Excalidraw> with the app's menus, sidebar and AI plugins, loads the initial scene from a link or local storage, and handles onChange.",
+          "paths": [
+            "excalidraw-app/App.tsx",
+            "excalidraw-app/index.tsx",
+            "excalidraw-app/components/",
+            "excalidraw-app/app-language/"
+          ],
+          "entry_points": [
+            {
+              "path": "excalidraw-app/App.tsx",
+              "line": 723,
+              "match": "const onChange = (",
+              "label": "onChange"
+            }
+          ],
+          "stats": {
+            "files": 16,
+            "lines": 2941,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "TypeScript",
+                "share": 0.969
+              },
+              {
+                "name": "SCSS",
+                "share": 0.031
+              }
+            ]
+          }
+        },
+        {
+          "id": "collab",
+          "label": "Live collaboration",
+          "role": "service",
+          "summary": "Collab and Portal: create or join a room, send encrypted element updates over socket.io, reconcile what arrives, persist the room to Firebase.",
+          "paths": [
+            "excalidraw-app/collab/"
+          ],
+          "entry_points": [
+            {
+              "path": "excalidraw-app/collab/Collab.tsx",
+              "line": 488,
+              "match": "startCollaboration = async (",
+              "label": "startCollaboration"
+            }
+          ],
+          "stats": {
+            "files": 4,
+            "lines": 1447,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "TypeScript",
+                "share": 0.976
+              },
+              {
+                "name": "SCSS",
+                "share": 0.024
+              }
+            ]
+          }
+        },
+        {
+          "id": "app-storage",
+          "label": "Saving and sharing",
+          "role": "storage",
+          "summary": "Local saves to localStorage and IndexedDB, share links to the JSON backend, the Firebase adapters, and the share dialog.",
+          "paths": [
+            "excalidraw-app/data/",
+            "excalidraw-app/share/"
+          ],
+          "key_files": [
+            {
+              "path": "excalidraw-app/data/LocalData.ts",
+              "why": "Debounced saves of the scene to localStorage and of images to IndexedDB."
+            },
+            {
+              "path": "excalidraw-app/data/index.ts",
+              "why": "Room ids and keys, share links (exportToBackend, importFromBackend)."
+            }
+          ],
+          "stats": {
+            "files": 17,
+            "lines": 2097,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "TypeScript",
+                "share": 0.909
+              },
+              {
+                "name": "SCSS",
+                "share": 0.091
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 53,
+        "lines": 8433,
+        "test_files": 5,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 0.868
+          },
+          {
+            "name": "HTML",
+            "share": 0.072
+          },
+          {
+            "name": "SCSS",
+            "share": 0.056
+          },
+          {
+            "name": "JavaScript",
+            "share": 0.004
+          }
+        ]
+      }
+    },
+    {
+      "id": "examples",
+      "label": "Embedding examples",
+      "role": "tooling",
+      "layer": "apps",
+      "summary": "Minimal host apps that embed the package: a Next.js app and a plain browser-script app with the imperative API.",
+      "paths": [
+        "examples/"
+      ],
+      "entry_points": [
+        {
+          "path": "examples/with-script-in-browser/index.tsx",
+          "line": 26,
+          "match": "<Excalidraw />",
+          "label": "with-script-in-browser"
+        }
+      ],
+      "stats": {
+        "files": 17,
+        "lines": 2598,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 0.922
+          },
+          {
+            "name": "SCSS",
+            "share": 0.061
+          },
+          {
+            "name": "HTML",
+            "share": 0.012
+          },
+          {
+            "name": "JavaScript",
+            "share": 0.005
+          }
+        ]
+      }
+    },
+    {
+      "id": "devdocs",
+      "label": "Developer docs",
+      "role": "tooling",
+      "layer": "apps",
+      "summary": "The Docusaurus site for the npm package's API, with live, editable examples that render the real editor.",
+      "paths": [
+        "dev-docs/"
+      ],
+      "stats": {
+        "files": 13,
+        "lines": 1918,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "JavaScript",
+            "share": 0.872
+          },
+          {
+            "name": "TypeScript",
+            "share": 0.056
+          },
+          {
+            "name": "SCSS",
+            "share": 0.053
+          },
+          {
+            "name": "CSS",
+            "share": 0.02
+          }
+        ]
+      }
+    },
+    {
+      "id": "editor",
+      "label": "Editor component",
+      "role": "interface",
+      "layer": "editor",
+      "summary": "The <Excalidraw> React component: the App class that owns the scene and handles every pointer and key event, and the UI around the canvas.",
+      "paths": [
+        "packages/excalidraw/"
+      ],
+      "entry_points": [
+        {
+          "path": "packages/excalidraw/index.tsx",
+          "line": 426,
+          "match": "export const Excalidraw = React.memo(ExcalidrawBase, areEqual);",
+          "label": "<Excalidraw>"
+        }
+      ],
+      "children": [
+        {
+          "id": "ed-api",
+          "label": "Package entry",
+          "role": "contract",
+          "summary": "index.tsx (the exported component and helpers), the props and imperative API types, the AppState shape, and translations.",
+          "paths": [
+            "packages/excalidraw/index.tsx",
+            "packages/excalidraw/types.ts",
+            "packages/excalidraw/appState.ts",
+            "packages/excalidraw/i18n.ts",
+            "packages/excalidraw/locales/"
+          ],
+          "stats": {
+            "files": 4,
+            "lines": 2995,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "TypeScript",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "ed-app",
+          "label": "App component",
+          "role": "service",
+          "summary": "App.tsx and the App.*.ts files split from it: the editor's core, which owns Scene, Store, History and ActionManager and turns input into element changes.",
+          "paths": [
+            "packages/excalidraw/components/App.tsx",
+            "packages/excalidraw/components/App.selectionTool.ts",
+            "packages/excalidraw/components/App.text.ts",
+            "packages/excalidraw/components/App.viewport.ts",
+            "packages/excalidraw/components/App.clipboard.ts",
+            "packages/excalidraw/components/App.selection.ts",
+            "packages/excalidraw/components/App.fonts.ts",
+            "packages/excalidraw/components/App.duplicate.ts",
+            "packages/excalidraw/components/App.textTool.ts",
+            "packages/excalidraw/components/App.drawshape.ts",
+            "packages/excalidraw/components/App.pan.ts",
+            "packages/excalidraw/components/App.toolDrag.ts"
+          ],
+          "entry_points": [
+            {
+              "path": "packages/excalidraw/components/App.tsx",
+              "line": 7505,
+              "match": "private handleCanvasPointerDown = (",
+              "label": "pointer down"
+            }
+          ],
+          "stats": {
+            "files": 12,
+            "lines": 19270,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "TypeScript",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "ed-ui",
+          "label": "UI components",
+          "role": "interface",
+          "summary": "Toolbars, menus, dialogs, pickers, sidebar, command palette, stats and the hooks and contexts they share.",
+          "paths": [
+            "packages/excalidraw/components/",
+            "packages/excalidraw/hooks/",
+            "packages/excalidraw/context/"
+          ],
+          "stats": {
+            "files": 275,
+            "lines": 43529,
+            "test_files": 14,
+            "languages": [
+              {
+                "name": "TypeScript",
+                "share": 0.829
+              },
+              {
+                "name": "SCSS",
+                "share": 0.171
+              }
+            ]
+          }
+        },
+        {
+          "id": "ed-ttd",
+          "label": "Text to diagram",
+          "role": "interface",
+          "summary": "The text-to-diagram dialog (AI chat or Mermaid) and the wireframe-to-code plugin; the host supplies the AI endpoint.",
+          "paths": [
+            "packages/excalidraw/components/TTDDialog/",
+            "packages/excalidraw/components/DiagramToCodePlugin/",
+            "packages/excalidraw/mermaid.ts"
+          ],
+          "stats": {
+            "files": 40,
+            "lines": 6231,
+            "test_files": 6,
+            "languages": [
+              {
+                "name": "TypeScript",
+                "share": 0.815
+              },
+              {
+                "name": "SCSS",
+                "share": 0.185
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 366,
+        "lines": 81227,
+        "test_files": 136,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 0.87
+          },
+          {
+            "name": "SCSS",
+            "share": 0.13
+          },
+          {
+            "name": "JavaScript",
+            "share": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "actions",
+      "label": "Actions",
+      "role": "service",
+      "layer": "editor",
+      "summary": "Every command as an Action: perform() returns new elements and app state, keyTest() binds a shortcut, PanelComponent draws its control. ActionManager runs them.",
+      "paths": [
+        "packages/excalidraw/actions/"
+      ],
+      "entry_points": [
+        {
+          "path": "packages/excalidraw/actions/manager.tsx",
+          "line": 52,
+          "match": "export class ActionManager {",
+          "label": "ActionManager"
+        }
+      ],
+      "stats": {
+        "files": 45,
+        "lines": 9797,
+        "test_files": 5,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "renderer",
+      "label": "Canvas rendering",
+      "role": "pipeline",
+      "layer": "editor",
+      "summary": "Two stacked canvases: the static scene (elements, grid) and the interactive layer (selection, handles, cursors, laser trails), redrawn on scene updates.",
+      "paths": [
+        "packages/excalidraw/renderer/",
+        "packages/excalidraw/scene/",
+        "packages/excalidraw/components/canvases/",
+        "packages/excalidraw/laserTrails.ts",
+        "packages/excalidraw/animatedTrail.ts"
+      ],
+      "entry_points": [
+        {
+          "path": "packages/excalidraw/renderer/staticScene.ts",
+          "line": 487,
+          "match": "renderElement(",
+          "label": "renderStaticScene"
+        }
+      ],
+      "stats": {
+        "files": 19,
+        "lines": 6182,
+        "test_files": 1,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "exportdata",
+      "label": "Files and export",
+      "role": "storage",
+      "layer": "editor",
+      "summary": "The .excalidraw JSON format, restoring old scenes, blobs and the clipboard, PNG and SVG export, libraries, encryption and reconciling remote changes.",
+      "paths": [
+        "packages/excalidraw/data/",
+        "packages/excalidraw/scene/export.ts",
+        "packages/excalidraw/clipboard.ts",
+        "packages/utils/"
+      ],
+      "key_files": [
+        {
+          "path": "packages/excalidraw/data/restore.ts",
+          "why": "Upgrades and repairs any saved scene before it enters the editor."
+        },
+        {
+          "path": "packages/excalidraw/data/reconcile.ts",
+          "why": "Merges remote element versions with local ones during collaboration."
+        }
+      ],
+      "stats": {
+        "files": 21,
+        "lines": 6958,
+        "test_files": 3,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "fonts",
+      "label": "Fonts",
+      "role": "service",
+      "layer": "editor",
+      "summary": "Registers the hand-drawn and other font families, loads them on demand, and subsets them in a worker (HarfBuzz and woff2 in WebAssembly) to embed in SVG exports.",
+      "paths": [
+        "packages/excalidraw/fonts/",
+        "packages/excalidraw/subset/",
+        "packages/excalidraw/workers.ts"
+      ],
+      "stats": {
+        "files": 27,
+        "lines": 8997,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 0.996
+          },
+          {
+            "name": "CSS",
+            "share": 0.004
+          }
+        ]
+      }
+    },
+    {
+      "id": "element",
+      "label": "Elements",
+      "role": "library",
+      "layer": "model",
+      "summary": "@excalidraw/element: element types, creation and mutation, the Scene, arrow binding, bounds, hit-testing, and drawing one element with its cached hand-drawn shape.",
+      "paths": [
+        "packages/element/",
+        "packages/fractional-indexing/"
+      ],
+      "entry_points": [
+        {
+          "path": "packages/element/src/newElement.ts",
+          "line": 177,
+          "match": "export const newElement = (",
+          "label": "newElement()"
+        },
+        {
+          "path": "packages/element/src/Scene.ts",
+          "line": 110,
+          "match": "export class Scene {",
+          "label": "Scene"
+        }
+      ],
+      "stats": {
+        "files": 63,
+        "lines": 37316,
+        "test_files": 9,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "history",
+      "label": "Store and history",
+      "role": "storage",
+      "layer": "model",
+      "summary": "@excalidraw/history: the Store snapshots elements and app state and emits deltas when the editor commits; History keeps them as undo and redo stacks.",
+      "paths": [
+        "packages/history/"
+      ],
+      "entry_points": [
+        {
+          "path": "packages/history/src/store.ts",
+          "line": 36,
+          "match": "export class Store {",
+          "label": "Store"
+        }
+      ],
+      "stats": {
+        "files": 8,
+        "lines": 3394,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "sloppy",
+      "label": "Hand-drawn shapes",
+      "role": "library",
+      "layer": "foundations",
+      "summary": "@excalidraw/sloppy, a port of roughjs that turns geometry into sketchy strokes and fills, and @excalidraw/laser-pointer, which outlines strokes and trails.",
+      "paths": [
+        "packages/sloppy/",
+        "packages/laser-pointer/"
+      ],
+      "entry_points": [
+        {
+          "path": "packages/sloppy/src/generator.ts",
+          "line": 39,
+          "match": "export class RoughGenerator {",
+          "label": "RoughGenerator"
+        }
+      ],
+      "stats": {
+        "files": 28,
+        "lines": 3439,
+        "test_files": 2,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "geometry",
+      "label": "Geometry and constants",
+      "role": "library",
+      "layer": "foundations",
+      "summary": "@excalidraw/math (points, vectors, curves, ellipses, polygons) and @excalidraw/common (constants, colors, keys, emitters, small utilities).",
+      "paths": [
+        "packages/math/",
+        "packages/common/"
+      ],
+      "children": [
+        {
+          "id": "geo-math",
+          "label": "Math",
+          "role": "library",
+          "summary": "Branded point and vector types and the geometry the editor needs for hit-testing and arrows.",
+          "paths": [
+            "packages/math/src/"
+          ],
+          "stats": {
+            "files": 19,
+            "lines": 2617,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "TypeScript",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "geo-common",
+          "label": "Constants and events",
+          "role": "library",
+          "summary": "Shared constants, colors, key codes, emitters and the app event bus.",
+          "paths": [
+            "packages/common/src/"
+          ],
+          "stats": {
+            "files": 19,
+            "lines": 3847,
+            "test_files": 3,
+            "languages": [
+              {
+                "name": "TypeScript",
+                "share": 1.0
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 41,
+        "lines": 6693,
+        "test_files": 17,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1.0
+          }
+        ]
+      }
+    }
+  ],
+  "edges": [
+    {
+      "from": "app-shell",
+      "to": "ed-api",
+      "kind": "call",
+      "label": "embeds the editor",
+      "evidence": {
+        "path": "excalidraw-app/App.tsx",
+        "line": 964,
+        "match": "<Excalidraw"
+      }
+    },
+    {
+      "from": "app-shell",
+      "to": "collab",
+      "kind": "call",
+      "label": "syncs every change in a room",
+      "evidence": {
+        "path": "excalidraw-app/App.tsx",
+        "line": 729,
+        "match": "collabAPI.syncElements(elements);"
+      }
+    },
+    {
+      "from": "app-shell",
+      "to": "app-storage",
+      "kind": "call",
+      "label": "saves every change locally",
+      "evidence": {
+        "path": "excalidraw-app/App.tsx",
+        "line": 735,
+        "match": "LocalData.save(elements, appState, files, () => {"
+      }
+    },
+    {
+      "from": "app-shell",
+      "to": "ai-backend",
+      "kind": "call",
+      "label": "asks for code from a wireframe",
+      "evidence": {
+        "path": "excalidraw-app/components/AI.tsx",
+        "line": 65,
+        "match": "const response = await fetch("
+      }
+    },
+    {
+      "from": "app-shell",
+      "to": "ed-ttd",
+      "kind": "call",
+      "label": "plugs its AI endpoint into the dialog",
+      "evidence": {
+        "path": "excalidraw-app/components/AI.tsx",
+        "line": 169,
+        "match": "const result = await TTDStreamFetch({"
+      }
+    },
+    {
+      "from": "app-storage",
+      "to": "browser-storage",
+      "kind": "data",
+      "label": "scene and settings",
+      "evidence": {
+        "path": "excalidraw-app/data/LocalData.ts",
+        "line": 90,
+        "match": "localStorage.setItem("
+      }
+    },
+    {
+      "from": "app-storage",
+      "to": "json-backend",
+      "kind": "data",
+      "label": "encrypted share-link scenes",
+      "evidence": {
+        "path": "excalidraw-app/data/index.ts",
+        "line": 248,
+        "match": "const response = await fetch(BACKEND_V2_POST, {"
+      }
+    },
+    {
+      "from": "app-storage",
+      "to": "firebase",
+      "kind": "data",
+      "label": "room scenes, in a transaction",
+      "evidence": {
+        "path": "excalidraw-app/data/firebase.ts",
+        "line": 209,
+        "match": "const storedScene = await runTransaction(firestore, async (transaction) => {"
+      }
+    },
+    {
+      "from": "collab",
+      "to": "collab-server",
+      "kind": "call",
+      "label": "joins the room over socket.io",
+      "evidence": {
+        "path": "excalidraw-app/collab/Collab.tsx",
+        "line": 541,
+        "match": "socketIOClient(import.meta.env.VITE_APP_WS_SERVER_URL, {"
+      }
+    },
+    {
+      "from": "collab",
+      "to": "collab-server",
+      "kind": "data",
+      "label": "encrypted element updates",
+      "evidence": {
+        "path": "excalidraw-app/collab/Portal.tsx",
+        "line": 93,
+        "match": "this.socket?.emit("
+      }
+    },
+    {
+      "from": "collab",
+      "to": "app-storage",
+      "kind": "call",
+      "label": "persists the room to Firebase",
+      "evidence": {
+        "path": "excalidraw-app/collab/Collab.tsx",
+        "line": 335,
+        "match": "const storedElements = await saveToFirebase("
+      }
+    },
+    {
+      "from": "collab",
+      "to": "exportdata",
+      "kind": "call",
+      "label": "encrypts and reconciles elements",
+      "evidence": {
+        "path": "excalidraw-app/collab/Collab.tsx",
+        "line": 780,
+        "match": "let reconciledElements = reconcileElements("
+      }
+    },
+    {
+      "from": "collab",
+      "to": "ed-app",
+      "kind": "call",
+      "label": "applies remote changes without undo",
+      "evidence": {
+        "path": "excalidraw-app/collab/Collab.tsx",
+        "line": 820,
+        "match": "this.excalidrawAPI.updateScene({"
+      }
+    },
+    {
+      "from": "examples",
+      "to": "ed-api",
+      "kind": "call",
+      "label": "embeds the editor",
+      "evidence": {
+        "path": "examples/with-nextjs/src/excalidrawWrapper.tsx",
+        "line": 17,
+        "match": "<Excalidraw />"
+      }
+    },
+    {
+      "from": "devdocs",
+      "to": "ed-api",
+      "kind": "call",
+      "label": "renders live examples",
+      "evidence": {
+        "path": "dev-docs/src/theme/ReactLiveScope/index.js",
+        "line": 19,
+        "match": "<ExcalidrawComp.Excalidraw theme={colorMode} {...props} ref={ref} />"
+      }
+    },
+    {
+      "from": "ed-api",
+      "to": "ed-app",
+      "kind": "call",
+      "label": "renders the App component",
+      "evidence": {
+        "path": "packages/excalidraw/index.tsx",
+        "line": 217,
+        "match": "<App"
+      }
+    },
+    {
+      "from": "ed-app",
+      "to": "actions",
+      "kind": "call",
+      "label": "registers and runs actions",
+      "evidence": {
+        "path": "packages/excalidraw/components/App.tsx",
+        "line": 866,
+        "match": "this.actionManager.registerAll(actions);"
+      }
+    },
+    {
+      "from": "ed-app",
+      "to": "element",
+      "kind": "call",
+      "label": "creates elements on pointer down",
+      "evidence": {
+        "path": "packages/excalidraw/components/App.tsx",
+        "line": 8862,
+        "match": "element = newElement({"
+      }
+    },
+    {
+      "from": "ed-app",
+      "to": "history",
+      "kind": "call",
+      "label": "commits each update to the Store",
+      "evidence": {
+        "path": "packages/excalidraw/components/App.tsx",
+        "line": 4469,
+        "match": "this.store.commit(elementsMap, this.state);"
+      }
+    },
+    {
+      "from": "ed-app",
+      "to": "renderer",
+      "kind": "call",
+      "label": "draws the static canvas",
+      "evidence": {
+        "path": "packages/excalidraw/components/App.tsx",
+        "line": 2581,
+        "match": "<StaticCanvas"
+      }
+    },
+    {
+      "from": "ed-app",
+      "to": "fonts",
+      "kind": "call",
+      "label": "loads the fonts a scene uses",
+      "evidence": {
+        "path": "packages/excalidraw/components/App.fonts.ts",
+        "line": 193,
+        "match": "fonts.loadSceneFonts(additionalFamilies).then((fontFaces) => {"
+      }
+    },
+    {
+      "from": "ed-ui",
+      "to": "actions",
+      "kind": "call",
+      "label": "renders action controls",
+      "evidence": {
+        "path": "packages/excalidraw/components/Actions.tsx",
+        "line": 86,
+        "match": "{renderAction(\"sendToBack\")}"
+      }
+    },
+    {
+      "from": "actions",
+      "to": "ed-app",
+      "kind": "data",
+      "label": "results applied by syncActionResult",
+      "evidence": {
+        "path": "packages/excalidraw/actions/manager.tsx",
+        "line": 176,
+        "match": "this.updater(action.perform(elements, appState, value, this.app));"
+      }
+    },
+    {
+      "from": "actions",
+      "to": "history",
+      "kind": "call",
+      "label": "undo and redo",
+      "evidence": {
+        "path": "packages/excalidraw/actions/actionHistory.tsx",
+        "line": 79,
+        "match": "history.undo("
+      }
+    },
+    {
+      "from": "ed-ttd",
+      "to": "ai-backend",
+      "kind": "call",
+      "label": "streams text-to-diagram replies",
+      "evidence": {
+        "path": "packages/excalidraw/components/TTDDialog/utils/TTDStreamFetch.ts",
+        "line": 101,
+        "match": "const response = await fetch(url, {"
+      }
+    },
+    {
+      "from": "renderer",
+      "to": "element",
+      "kind": "call",
+      "label": "draws each visible element",
+      "evidence": {
+        "path": "packages/excalidraw/renderer/staticScene.ts",
+        "line": 487,
+        "match": "renderElement("
+      }
+    },
+    {
+      "from": "exportdata",
+      "to": "renderer",
+      "kind": "call",
+      "label": "renders PNG exports with the same code",
+      "evidence": {
+        "path": "packages/excalidraw/scene/export.ts",
+        "line": 941,
+        "match": "renderStaticScene({"
+      }
+    },
+    {
+      "from": "exportdata",
+      "to": "fonts",
+      "kind": "call",
+      "label": "embeds subset fonts in SVG",
+      "evidence": {
+        "path": "packages/excalidraw/scene/export.ts",
+        "line": 1164,
+        "match": "await Fonts.generateFontFaceDeclarations(elements, fonts, {"
+      }
+    },
+    {
+      "from": "exportdata",
+      "to": "libraries",
+      "kind": "call",
+      "label": "imports a library by URL",
+      "evidence": {
+        "path": "packages/excalidraw/data/library.ts",
+        "line": 733,
+        "match": "const request = await fetch(libraryUrl);"
+      }
+    },
+    {
+      "from": "fonts",
+      "to": "font-hosts",
+      "kind": "call",
+      "label": "fetches font files",
+      "evidence": {
+        "path": "packages/excalidraw/fonts/ExcalidrawFontFace.ts",
+        "line": 164,
+        "match": "const response = await fetch(url, {"
+      }
+    },
+    {
+      "from": "history",
+      "to": "ed-app",
+      "kind": "data",
+      "label": "durable deltas become undo entries",
+      "evidence": {
+        "path": "packages/excalidraw/components/App.tsx",
+        "line": 3828,
+        "match": "this.history.record(increment.delta);"
+      }
+    },
+    {
+      "from": "element",
+      "to": "sloppy",
+      "kind": "call",
+      "label": "generates hand-drawn shapes",
+      "evidence": {
+        "path": "packages/element/src/shape.ts",
+        "line": 88,
+        "match": "private static rg = new RoughGenerator();"
+      }
+    },
+    {
+      "from": "actions",
+      "to": "ed-api",
+      "kind": "static",
+      "weight": 45
+    },
+    {
+      "from": "actions",
+      "to": "ed-app",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "actions",
+      "to": "ed-ui",
+      "kind": "static",
+      "weight": 74
+    },
+    {
+      "from": "actions",
+      "to": "editor",
+      "kind": "static",
+      "weight": 14
+    },
+    {
+      "from": "actions",
+      "to": "element",
+      "kind": "static",
+      "weight": 48
+    },
+    {
+      "from": "actions",
+      "to": "exportdata",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "actions",
+      "to": "geo-common",
+      "kind": "static",
+      "weight": 37
+    },
+    {
+      "from": "actions",
+      "to": "geo-math",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "actions",
+      "to": "history",
+      "kind": "static",
+      "weight": 39
+    },
+    {
+      "from": "actions",
+      "to": "renderer",
+      "kind": "static",
+      "weight": 15
+    },
+    {
+      "from": "app",
+      "to": "ed-api",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "app",
+      "to": "editor",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "app",
+      "to": "element",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "app",
+      "to": "exportdata",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "app",
+      "to": "geo-common",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "app",
+      "to": "geometry",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "app",
+      "to": "history",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "app-shell",
+      "to": "app-storage",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "app-shell",
+      "to": "collab",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "app-shell",
+      "to": "ed-api",
+      "kind": "static",
+      "weight": 20
+    },
+    {
+      "from": "app-shell",
+      "to": "ed-ui",
+      "kind": "static",
+      "weight": 21
+    },
+    {
+      "from": "app-shell",
+      "to": "editor",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "app-shell",
+      "to": "element",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "app-shell",
+      "to": "exportdata",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "app-shell",
+      "to": "geo-common",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "app-shell",
+      "to": "geo-math",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "app-shell",
+      "to": "renderer",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "app-storage",
+      "to": "collab",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "app-storage",
+      "to": "ed-api",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "app-storage",
+      "to": "ed-ttd",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "app-storage",
+      "to": "ed-ui",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "app-storage",
+      "to": "editor",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "app-storage",
+      "to": "element",
+      "kind": "static",
+      "weight": 12
+    },
+    {
+      "from": "app-storage",
+      "to": "exportdata",
+      "kind": "static",
+      "weight": 12
+    },
+    {
+      "from": "app-storage",
+      "to": "fonts",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "app-storage",
+      "to": "geo-common",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "collab",
+      "to": "app-storage",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "collab",
+      "to": "ed-api",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "collab",
+      "to": "ed-ui",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "collab",
+      "to": "editor",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "collab",
+      "to": "element",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "collab",
+      "to": "exportdata",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "collab",
+      "to": "geo-common",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "devdocs",
+      "to": "ed-api",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "devdocs",
+      "to": "editor",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "ed-api",
+      "to": "actions",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "ed-api",
+      "to": "ed-app",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "ed-api",
+      "to": "ed-ttd",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "ed-api",
+      "to": "ed-ui",
+      "kind": "static",
+      "weight": 16
+    },
+    {
+      "from": "ed-api",
+      "to": "element",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "ed-api",
+      "to": "exportdata",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "ed-api",
+      "to": "fonts",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "ed-api",
+      "to": "geo-common",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "ed-api",
+      "to": "history",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "ed-api",
+      "to": "renderer",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "ed-app",
+      "to": "actions",
+      "kind": "static",
+      "weight": 18
+    },
+    {
+      "from": "ed-app",
+      "to": "ed-api",
+      "kind": "static",
+      "weight": 18
+    },
+    {
+      "from": "ed-app",
+      "to": "ed-ttd",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "ed-app",
+      "to": "ed-ui",
+      "kind": "static",
+      "weight": 31
+    },
+    {
+      "from": "ed-app",
+      "to": "element",
+      "kind": "static",
+      "weight": 22
+    },
+    {
+      "from": "ed-app",
+      "to": "exportdata",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "ed-app",
+      "to": "fonts",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "ed-app",
+      "to": "geo-common",
+      "kind": "static",
+      "weight": 14
+    },
+    {
+      "from": "ed-app",
+      "to": "geo-math",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "ed-app",
+      "to": "history",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "ed-app",
+      "to": "renderer",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "ed-app",
+      "to": "sloppy",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "ed-ttd",
+      "to": "ed-api",
+      "kind": "static",
+      "weight": 18
+    },
+    {
+      "from": "ed-ttd",
+      "to": "ed-ui",
+      "kind": "static",
+      "weight": 35
+    },
+    {
+      "from": "ed-ttd",
+      "to": "element",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "ed-ttd",
+      "to": "exportdata",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "ed-ttd",
+      "to": "geo-common",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "ed-ttd",
+      "to": "geo-math",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "ed-ui",
+      "to": "actions",
+      "kind": "static",
+      "weight": 42
+    },
+    {
+      "from": "ed-ui",
+      "to": "ed-api",
+      "kind": "static",
+      "weight": 133
+    },
+    {
+      "from": "ed-ui",
+      "to": "ed-app",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "ed-ui",
+      "to": "ed-ttd",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "ed-ui",
+      "to": "element",
+      "kind": "static",
+      "weight": 81
+    },
+    {
+      "from": "ed-ui",
+      "to": "exportdata",
+      "kind": "static",
+      "weight": 21
+    },
+    {
+      "from": "ed-ui",
+      "to": "fonts",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "ed-ui",
+      "to": "geo-common",
+      "kind": "static",
+      "weight": 96
+    },
+    {
+      "from": "ed-ui",
+      "to": "geo-math",
+      "kind": "static",
+      "weight": 16
+    },
+    {
+      "from": "ed-ui",
+      "to": "history",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "ed-ui",
+      "to": "renderer",
+      "kind": "static",
+      "weight": 14
+    },
+    {
+      "from": "editor",
+      "to": "actions",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "editor",
+      "to": "element",
+      "kind": "static",
+      "weight": 23
+    },
+    {
+      "from": "editor",
+      "to": "exportdata",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "editor",
+      "to": "geo-common",
+      "kind": "static",
+      "weight": 17
+    },
+    {
+      "from": "editor",
+      "to": "geo-math",
+      "kind": "static",
+      "weight": 15
+    },
+    {
+      "from": "editor",
+      "to": "geometry",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "editor",
+      "to": "history",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "editor",
+      "to": "renderer",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "editor",
+      "to": "sloppy",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "element",
+      "to": "geo-common",
+      "kind": "static",
+      "weight": 58
+    },
+    {
+      "from": "element",
+      "to": "geo-math",
+      "kind": "static",
+      "weight": 34
+    },
+    {
+      "from": "element",
+      "to": "geometry",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "element",
+      "to": "sloppy",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "examples",
+      "to": "ed-api",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "examples",
+      "to": "editor",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "examples",
+      "to": "exportdata",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "exportdata",
+      "to": "ed-api",
+      "kind": "static",
+      "weight": 18
+    },
+    {
+      "from": "exportdata",
+      "to": "ed-app",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "exportdata",
+      "to": "ed-ui",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "exportdata",
+      "to": "editor",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "exportdata",
+      "to": "element",
+      "kind": "static",
+      "weight": 19
+    },
+    {
+      "from": "exportdata",
+      "to": "fonts",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "exportdata",
+      "to": "geo-common",
+      "kind": "static",
+      "weight": 23
+    },
+    {
+      "from": "exportdata",
+      "to": "geo-math",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "exportdata",
+      "to": "renderer",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "exportdata",
+      "to": "sloppy",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "fonts",
+      "to": "ed-api",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "fonts",
+      "to": "editor",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "fonts",
+      "to": "element",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "fonts",
+      "to": "geo-common",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "geo-common",
+      "to": "geo-math",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "geometry",
+      "to": "editor",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "history",
+      "to": "element",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "history",
+      "to": "geo-common",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "history",
+      "to": "geometry",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "renderer",
+      "to": "ed-api",
+      "kind": "static",
+      "weight": 16
+    },
+    {
+      "from": "renderer",
+      "to": "ed-app",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "renderer",
+      "to": "ed-ui",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "renderer",
+      "to": "editor",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "renderer",
+      "to": "element",
+      "kind": "static",
+      "weight": 17
+    },
+    {
+      "from": "renderer",
+      "to": "geo-common",
+      "kind": "static",
+      "weight": 14
+    },
+    {
+      "from": "renderer",
+      "to": "geo-math",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "renderer",
+      "to": "sloppy",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "sloppy",
+      "to": "geo-math",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "sloppy",
+      "to": "geometry",
+      "kind": "static",
+      "weight": 1
+    }
+  ],
+  "tours": [
+    {
+      "title": "Drawing a rectangle",
+      "steps": [
+        {
+          "title": "The editor is a component",
+          "body": "excalidraw.com's App.tsx renders <Excalidraw> and passes an onChange callback. The package's index.tsx wraps the props and renders the App class component, the editor's core.",
+          "focus": [
+            "app-shell",
+            "ed-api",
+            "ed-app"
+          ]
+        },
+        {
+          "title": "What App owns",
+          "body": "App's constructor creates the Scene that holds the elements, the Store and History for undo, and an ActionManager loaded with every registered action.",
+          "focus": [
+            "ed-app",
+            "element",
+            "history",
+            "actions"
+          ]
+        },
+        {
+          "title": "Pointer down",
+          "body": "handleCanvasPointerDown sees the rectangle tool; createGenericElementOnPointerDown calls newElement() from @excalidraw/element and inserts the result into the Scene. Dragging resizes it in place.",
+          "focus": [
+            "ed-app",
+            "element"
+          ]
+        },
+        {
+          "title": "Rendering",
+          "body": "A Scene update triggers a render. StaticCanvas calls renderStaticScene, which draws each visible element with renderElement. The sketchy shape comes from sloppy's RoughGenerator and is cached per element.",
+          "focus": [
+            "renderer",
+            "element",
+            "sloppy"
+          ]
+        },
+        {
+          "title": "Store and history",
+          "body": "After each update, componentDidUpdate commits to the Store, which computes what changed. Durable changes become undo entries in History, and the host's onChange receives the elements.",
+          "focus": [
+            "ed-app",
+            "history"
+          ]
+        },
+        {
+          "title": "Saving on excalidraw.com",
+          "body": "The app's onChange saves the scene to localStorage and images to IndexedDB, debounced. In a collaboration room it also sends the changed elements to the other clients.",
+          "focus": [
+            "app-shell",
+            "app-storage",
+            "browser-storage",
+            "collab"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Live collaboration on excalidraw.com",
+      "steps": [
+        {
+          "title": "A room and a key",
+          "body": "Starting a session creates a random room id and an AES key. The link carries both after #room=, and a URL hash is never sent to a server, so only people with the link can read the room.",
+          "focus": [
+            "collab",
+            "app-storage"
+          ]
+        },
+        {
+          "title": "Joining",
+          "body": "Collab loads socket.io-client on demand and connects to the server in VITE_APP_WS_SERVER_URL. Portal joins the room and tracks who else is in it.",
+          "focus": [
+            "collab",
+            "collab-server"
+          ]
+        },
+        {
+          "title": "Sending changes",
+          "body": "onChange calls syncElements. Portal encrypts the changed elements with the room key and emits them; the server only relays bytes it cannot read.",
+          "focus": [
+            "collab",
+            "exportdata",
+            "collab-server"
+          ]
+        },
+        {
+          "title": "Receiving changes",
+          "body": "An incoming update is decrypted, then reconcileElements merges each element by version with the local copy. updateScene applies the result without an undo entry.",
+          "focus": [
+            "collab",
+            "exportdata",
+            "ed-app"
+          ]
+        },
+        {
+          "title": "Keeping the room",
+          "body": "The scene is also saved, encrypted, to Firestore in a transaction, so a room survives its last client. Images go to Firebase Storage, encrypted with the same key.",
+          "focus": [
+            "app-storage",
+            "firebase"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Where to make your first change",
+      "steps": [
+        {
+          "title": "Most features are actions",
+          "body": "A command is register({name, perform, keyTest, PanelComponent}) in packages/excalidraw/actions/. actionFlip.ts is a short example: perform() returns new elements and asks to capture the change for undo.",
+          "focus": [
+            "actions"
+          ]
+        },
+        {
+          "title": "How an action runs",
+          "body": "ActionManager runs actions from shortcuts, menus and the command palette. App.syncActionResult applies the result and tells the Store whether to record it.",
+          "focus": [
+            "actions",
+            "ed-app",
+            "ed-ui"
+          ]
+        },
+        {
+          "title": "Element behaviour",
+          "body": "What an element is and how it moves, binds and is hit-tested lives in @excalidraw/element, shared by the editor and by any code that edits scenes.",
+          "focus": [
+            "element"
+          ]
+        },
+        {
+          "title": "Test it",
+          "body": "`pnpm test` runs vitest. Editor tests in packages/excalidraw/tests drive the real component through UI and API helpers and compare snapshots.",
+          "focus": [
+            "editor"
+          ]
+        }
+      ]
+    }
+  ]
+}

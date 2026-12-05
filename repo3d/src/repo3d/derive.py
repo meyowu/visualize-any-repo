@@ -9,7 +9,7 @@ from __future__ import annotations
 import copy
 
 from . import scan as scanmod
-from .schema import AUTHORED_KINDS, norm_dir
+from .schema import norm_dir
 
 MAX_LANGUAGES = 6
 
@@ -217,6 +217,9 @@ def changed_fields(before: dict, after: dict) -> list[str]:
 # =============================================================================================
 # --suggest-layers
 
+AUTHORED_WEIGHT = 1000     # an authored call says which way the dependency runs: it outweighs imports
+
+
 def _graph_from_map(doc, an):
     tops = [n["id"] for n in doc.get("nodes") or [] if isinstance(n, dict) and isinstance(n.get("id"), str)]
     rows, parents = owner_table(doc)
@@ -224,24 +227,52 @@ def _graph_from_map(doc, an):
     def top_of(nid):
         chain = [nid] + ancestors(parents, nid)
         return chain[-1]
-    edges = set()
+    weights: dict[tuple[str, str], int] = {}
     for e in static_edges(doc, an):
         a, b = top_of(e["from"]), top_of(e["to"])
         if a != b:
-            edges.add((a, b))
+            weights[(a, b)] = weights.get((a, b), 0) + e["weight"]
     for e in doc.get("edges") or []:
-        if isinstance(e, dict) and e.get("kind") in AUTHORED_KINDS and e.get("from") in parents and e.get("to") in parents:
+        # a `call` is a dependency of `from` on `to`; a `data` link follows the flow and says nothing
+        # about which side depends on the other, so it does not weigh in (as for lint.inversion)
+        if isinstance(e, dict) and e.get("kind") == "call" and e.get("from") in parents and e.get("to") in parents:
             a, b = top_of(e["from"]), top_of(e["to"])
             if a != b:
-                edges.add((a, b))
-    return tops, edges
+                weights[(a, b)] = weights.get((a, b), 0) + AUTHORED_WEIGHT
+    return tops, set(weights), weights
 
 
 def _graph_from_scan(an):
     doc = scanmod.build_scan(an)
     nodes = [u["id"] for u in doc["units"]]
-    edges = {(l["from"], l["to"]) for l in doc["links"] if not l["test_only"]}
-    return nodes, edges
+    weights = {(l["from"], l["to"]): l["references"] for l in doc["links"] if not l["test_only"]}
+    return nodes, set(weights), weights
+
+
+def break_cycles(nodes: list[str], edges: set, weights: dict) -> tuple[set, list]:
+    """Real code is full of small cycles (a type imported back up the stack, an exception class
+    raised from below), and condensing them can fold a whole repository into one layer. Before
+    condensing, set aside the lighter direction of every two-way pair, then, inside each remaining
+    cycle, its lightest edge, for as long as a cycle's edges differ in weight. A cycle whose edges
+    all weigh the same is left whole and condensed. Deterministic."""
+    w = lambda e: weights.get(e, 1)   # noqa: E731
+    kept = set(edges)
+    aside = sorted(e for e in kept if (e[1], e[0]) in kept and w(e) < w((e[1], e[0])))
+    kept -= set(aside)
+    while True:
+        progressed = False
+        for comp in _sccs(sorted(nodes), kept):
+            if len(comp) < 2:
+                continue
+            members = set(comp)
+            inner = sorted((w(e), e) for e in kept if e[0] in members and e[1] in members)
+            if inner and inner[0][0] < inner[-1][0]:
+                kept.discard(inner[0][1])
+                aside.append(inner[0][1])
+                progressed = True
+        if not progressed:
+            break
+    return kept, aside
 
 
 def _sccs(nodes, edges):
@@ -287,7 +318,7 @@ def _sccs(nodes, edges):
     return comps
 
 
-def suggest_layers(nodes: list[str], edges: set, max_layers: int = 6) -> list[dict]:
+def suggest_layers(nodes: list[str], edges: set, max_layers: int = 6, linked_by: set | None = None) -> list[dict]:
     """Condense cycles, then layer by longest dependency path: the foundation is what depends on
     nothing, and each component sits one above the deepest thing it depends on. Parts with no
     links at all are placed on the surface layer."""
@@ -298,7 +329,7 @@ def suggest_layers(nodes: list[str], edges: set, max_layers: int = 6) -> list[di
     for a, b in edges:
         if a in comp_of and b in comp_of and comp_of[a] != comp_of[b]:
             csucc[comp_of[a]].add(comp_of[b])
-    linked = {a for a, _ in edges} | {b for _, b in edges}
+    linked = {a for a, _ in (linked_by or edges)} | {b for _, b in (linked_by or edges)}
     level: dict[int, int] = {}
 
     def depth(c):
@@ -342,9 +373,11 @@ def suggest_layers(nodes: list[str], edges: set, max_layers: int = 6) -> list[di
 def suggest(doc: dict | None, root: str, analysis=None) -> dict:
     an = analysis or scanmod.analyse(root)
     if doc and doc.get("nodes"):
-        nodes, edges = _graph_from_map(doc, an)
+        nodes, edges, weights = _graph_from_map(doc, an)
         basis = "top-level parts of the map"
     else:
-        nodes, edges = _graph_from_scan(an)
+        nodes, edges, weights = _graph_from_scan(an)
         basis = "units of the scan"
-    return {"basis": basis, "layers": suggest_layers(nodes, edges)}
+    kept, aside = break_cycles(nodes, edges, weights)
+    return {"basis": basis, "layers": suggest_layers(nodes, kept, linked_by=edges),
+            "set_aside": [{"from": a, "to": b, "weight": weights.get((a, b), 1)} for a, b in aside]}

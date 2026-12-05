@@ -79,7 +79,8 @@ def cmd_derive(a) -> tuple[dict, int]:
     if a.suggest_layers:
         _progress("suggesting layers from the static graph (nothing is written)")
         sug = derivemod.suggest(doc, root)
-        return _result("derive", True, {"suggested_layers": sug["layers"], "basis": sug["basis"]}), EXIT_OK
+        return _result("derive", True, {"suggested_layers": sug["layers"], "basis": sug["basis"],
+                                        "set_aside": sug["set_aside"]}), EXIT_OK
     if not isinstance(doc, dict):
         return _result("derive", False, errors=[{"code": "schema.type", "path": "$", "message": "the map is not a JSON object",
                                                  "hint": "A map is one JSON object; see docs/schema.md."}]), EXIT_INVALID

@@ -77,7 +77,10 @@ TEST_NAME = re.compile(
     r"|.*(Test|Tests|IT)\.java$|.*(Test|Tests)\.kt$|.*(Spec|Test|Suite)\.scala$|.*(Test|Tests)\.cs$"
     r"|.*(Test|Tests)\.swift$|.*_(spec|test)\.rb$|.*Test\.php$|.*_test\.dart$|.*_test\.exs$"
     r"|.*_(test|spec)\.lua$|^test_.*\.(c|cc|cpp)$|.*_(test|unittest)\.(c|cc|cpp)$|.*\.bats$"
-    r"|.*_test\.sh$|.*_test\.zig$)")
+    r"|.*_test\.sh$|.*_test\.zig$"
+    # test harness files: set-up modules and test-runner configuration
+    r"|^setup-?[Tt]ests?\.[cm]?[jt]sx?$|^(jest|vitest|test)[.-]setup\.[cm]?[jt]sx?$"
+    r"|^(vitest|jest|playwright|cypress|karma)\.(config|workspace)(\.\w+)?\.[cm]?[jt]s$)")
 
 DOCS_EXT = {".md", ".markdown", ".rst", ".adoc", ".asciidoc", ".txt", ".org", ".tex", ".mdx"}
 DOCS_NAMES = re.compile(r"^(README|LICEN[CS]E|COPYING|CHANGELOG|CHANGES|CONTRIBUTING|AUTHORS|NOTICE"
@@ -283,7 +286,12 @@ def resolve_python(index: "Index", src: str, spec: str) -> list[str]:
     else:
         if not parts:
             return []
+        if parts[0] in sys.stdlib_module_names:
+            return []     # an absolute `import json` is the standard library, never a local json/ package
         bases = index.python_roots_for(src)
+    # Production code never imports a test fixture: `import build` in src/ is the PyPI package,
+    # not tests/fixtures/project/build.py, even though the fixture's directory is an import root.
+    skip = index.test_files if src not in index.test_files else ()
     for base in bases:
         for k in (len(parts), len(parts) - 1):
             if k < (0 if dots else 1):
@@ -291,7 +299,7 @@ def resolve_python(index: "Index", src: str, spec: str) -> list[str]:
             stem = posixpath.join(base, *parts[:k]) if parts[:k] else base
             for cand in (stem + ".py", stem + ".pyi", posixpath.join(stem, "__init__.py")):
                 cand = cand.lstrip("/")
-                if cand in index.files and cand != src:
+                if cand in index.files and cand != src and cand not in skip:
                     return [cand]
     return []
 
@@ -839,6 +847,7 @@ class Index:
             self._dirs.setdefault(posixpath.dirname(f), []).append(f)
             self._by_base.setdefault(posixpath.basename(f), []).append(f)
         self.sorted_files = sorted(files)
+        self.test_files: set[str] = set()
         self.declared: dict[str, list[str]] = {}
         self.python_roots: list[str] = []
         self.ruby_roots: list[str] = []
@@ -1693,21 +1702,34 @@ LEAD_PATTERNS: tuple[tuple[str, re.Pattern], ...] = tuple((kind, re.compile(rx))
     ("http client", r"\bfetch\s*\(|\baxios[.(]|\brequests\.(?:get|post|put|delete|patch|request)\s*\(|\bhttpx\.|"
                     r"\bhttp\.(?:Get|Post|NewRequest)\s*\(|\bHttpClient\b|\burllib\.request\b|\breqwest::|"
                     r"\bURLSession\b|\bOkHttpClient\b|\bWebClient\b|\bFaraday\.|\bNet::HTTP\b|\bGuzzle|\bHTTPoison\.|"
-                    r"\bTesla\.|\bcurl_exec\s*\(|\bhttp\.request\s*\(|\bDio\s*\("),
+                    r"\bTesla\.|\bcurl_exec\s*\(|\bhttp\.request\s*\(|\bDio\s*\(|\bnew\s+WebSocket\s*\(|"
+                    r"""['"]socket\.io-client['"]|\bEventSource\s*\("""),
     ("http route", r"""\b(?:app|router|api|server|r|mux|e|g)\.(?:get|post|put|delete|patch|route|handle|HandleFunc|Handle|GET|POST|PUT|DELETE)\s*\(\s*['"`/]|"""
                    r"@(?:app|router|bp|api)\.(?:get|post|put|delete|patch|route)\s*\(|@(?:Get|Post|Put|Delete|Request)Mapping\b|"
                    r"\[Http(?:Get|Post|Put|Delete)\b|\bMap(?:Get|Post|Put|Delete)\s*\(|\bRoute::(?:get|post|put|delete)\s*\(|"
                    r"""^\s*(?:get|post|put|delete|scope)\s+['"]/|\bhttp\.HandleFunc\s*\("""),
     ("grpc", r"\bgrpc\.(?:Dial|NewClient|insecure_channel|secure_channel|aio)\b|\bNew\w+Client\s*\(|\badd_\w+Servicer_to_server\b|"
              r"\bRegister\w+Server\s*\(|\btonic::|\bGrpcChannel\b|\bManagedChannelBuilder\b|\bGRPC\.Stub\b"),
-    ("queue", r"\b(?:publish|subscribe|basic_publish|basic_consume|send_message|receive_message|produce|consume)\s*\(|"
-              r"\bKafka(?:Producer|Consumer)\b|\bnats\.|\bamqp\b|\bSQS\b|\bPubSub\b|\bRedis.*\.(?:publish|subscribe)\b|"
+    # Generic verbs (`publish(`, `subscribe(`, `consume(`) are leads only on something named like a
+    # broker: every event emitter and argument parser has a `subscribe` or a `consume`.
+    ("queue", r"\b(?:basic_publish|basic_consume|send_message|receive_message)\s*\(|"
+              r"(?i:\b\w*(?:queue|topic|channel|producer|consumer|broker|pubsub|kafka|nats|rabbit|amqp|sqs|sns|redis|mq|bus)\w*)"
+              r"\.(?:publish|subscribe|produce|consume|send|emit)\s*\(|"
+              r"\bKafka(?:Producer|Consumer)\b|\bnats\.|\bamqp\b|\bSQS\b|\bPubSub\b|"
               r"\bPhoenix\.PubSub\b|\bBroadway\b|\bsidekiq\b|\bRabbit"),
-    ("sql table", r"(?i)\b(?:select\s.+?\sfrom|insert\s+into|update|delete\s+from|create\s+table(?:\s+if\s+not\s+exists)?|alter\s+table|join)\s+[`\"\[]?[A-Za-z_][\w.]*"),
+    # SQL is a lead when it reads as SQL: upper-case keywords in their statement shape, or lower-case
+    # ones inside a string literal. English ("update the counter", "join the paths") is not.
+    ("sql table", r"""\bSELECT\b.*?\bFROM\s+[`"\[]?[A-Za-z_]|\bINSERT\s+INTO\s+[`"\[]?[A-Za-z_]|"""
+                  r"""\bUPDATE\s+[`"\[]?[A-Za-z_][\w.]*[`"\]]?\s+SET\b|\bDELETE\s+FROM\s+[`"\[]?[A-Za-z_]|"""
+                  r"""\b(?:CREATE|ALTER|DROP)\s+TABLE\b|\bJOIN\s+[`"\[]?[A-Za-z_][\w.]*[`"\]]?\s+(?:(?:AS\s+)?\w+\s+)?ON\b|"""
+                  r"""(?i:['"`]\s*(?:select\s[^'"`]*?\sfrom|insert\s+into|delete\s+from|update\s+\w+\s+set|"""
+                  r"""create\s+table|alter\s+table)\s+[`"\[]?[A-Za-z_])"""),
     ("env url", r"""(?:os\.environ(?:\.get)?\s*[\[(]\s*|process\.env\.|os\.Getenv\s*\(\s*|getenv\s*\(\s*|ENV\s*\[\s*|System\.getenv\s*\(\s*|env::var\s*\(\s*)['"]?\w*(?:URL|URI|HOST|ADDR|ENDPOINT|DSN)\w*"""),
-    ("exec", r"\bsubprocess\.\w+\s*\(|\bos\.system\s*\(|\bexec\.Command\s*\(|\bchild_process\b|\bspawn\s*\(|\bexecve?p?\s*\(|"
+    # `thread::spawn`, `rayon::spawn` and `tokio::spawn` start threads and tasks, and
+    # `clap::Command::new` declares a CLI: none of them runs another program.
+    ("exec", r"\bsubprocess\.\w+\s*\(|\bos\.system\s*\(|\bexec\.Command\s*\(|\bchild_process\b|(?<!::)\bspawn\s*\(|\bexecve?p?\s*\(|"
              r"\bPopen\s*\(|\bRuntime\.getRuntime\(\)\.exec\b|\bProcessBuilder\b|\bSystem\.cmd\s*\(|\bProcess\.Start\s*\(|"
-             r"\bstd::process::Command\b|\bCommand::new\s*\("),
+             r"\bstd::process::Command\b|(?<!clap::)\bCommand::new\s*\("),
     ("ffi", r"\bdlopen\s*\(|\bLoadLibrary\w*\s*\(|\bSystem\.loadLibrary\s*\(|\bJNIEXPORT\b|\bJNIEnv\b|\bctypes\.(?:CDLL|cdll)\b|"
             r"\bffi\.(?:Library|load|open)\b|\bDllImport\b|^import\s+\"C\"|\bextern\s+\"C\"|\b@cImport\b|\bdart:ffi\b"),
 ))
@@ -1737,10 +1759,14 @@ def find_entries(path: str, lang: str | None, text: str) -> list[tuple[str, int,
     return out[:MAX_ENTRIES_PER_FILE]
 
 
+_COMMENT_LINE = re.compile(r"^\s*(?://|/\*|\*|--|<!--|;;|#(?!\s*(?:include|import|define|if|pragma)\b|\[|!))")
+
+
 def find_leads(path: str, text: str) -> list[tuple[str, int, str, str]]:
+    """Runtime leads, one per line at most. Comment lines are prose, not calls, and are skipped."""
     out = []
     for no, line in enumerate(text.split("\n"), 1):
-        if len(line) > 400:
+        if len(line) > 400 or _COMMENT_LINE.match(line):
             continue
         for kind, rx in LEAD_PATTERNS:
             if rx.search(line):
