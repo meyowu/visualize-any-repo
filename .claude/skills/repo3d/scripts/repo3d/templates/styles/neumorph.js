@@ -656,6 +656,17 @@
     out.box = { x0: bb.min.x, x1: bb.max.x, z0: bb.min.z, z1: bb.max.z, top: bb.max.y };
     return (solidCache[role] = out);
   }
+  /* vertices in a geometry, as merge() will count them */
+  function vcount(g) { return g.index ? g.index.count : g.attributes.position.count; }
+  /* v on [a0, a1] carried onto [b0, b1]: the first and last r of the span move rigidly (so round corners stay
+     round), what lies between is stretched. Used to grow a tray or a well from one size to another. */
+  function stretch(v, a0, a1, b0, b1, R) {
+    var r = Math.max(0, Math.min(R, (a1 - a0) / 2, (b1 - b0) / 2)), m0 = a0 + r, m1 = a1 - r;
+    if (v <= m0) return v + (b0 - a0);
+    if (v >= m1) return v + (b1 - a1);
+    return b0 + r + (v - m0) / (m1 - m0) * (b1 - b0 - 2 * r);
+  }
+  var smooth = function (t) { return t * t * (3 - 2 * t); };
   function merge(geos) {
     var list = geos.map(function (g) { return g.index ? g.toNonIndexed() : g; }), n = 0, o = 0;
     list.forEach(function (g) { n += g.attributes.position.count; });
@@ -672,11 +683,12 @@
   /* ================================================================ drawing a plan */
 
   function draw(ctx, pl) {
-    var scene = ctx.scene, S = TUNING.stack, PT = TUNING.parts, W = TUNING.wiring, C = TUNING.camera, F = TUNING.focus;
+    var scene = ctx.scene, S = TUNING.stack, PT = TUNING.parts, W = TUNING.wiring, C = TUNING.camera, F = TUNING.focus, D = TUNING.drill;
     var theme = ctx.theme, tok = TOKENS[theme], lit = LIGHT[theme];
     var col = function (hex) { return new T.Color(hex); };
     var matBase = new T.MeshLambertMaterial({ color: tok.base });
     var disposables = [matBase];
+    var morphing = false; /* true while a change of scope is being animated: flows rest and the ring waits */
 
     /* light from the upper left of the default view: both directional lights share one compass direction,
        45 degrees to the left of the default line of sight on the far side of the scene */
@@ -706,122 +718,108 @@
       g.restore();
       h.tex.needsUpdate = true;
     }
-    function halo(w, d, r, inset) {
+    /* `bag`, when given, collects what a passing object needs disposed; it is not repainted on a theme change */
+    function halo(w, d, r, inset, bag) {
       var m = inset ? 0 : PT.haloMargin, sc = PT.haloRes, c = document.createElement('canvas');
       c.width = Math.ceil((w + 2 * m) * sc); c.height = Math.ceil((d + 2 * m) * sc);
       var tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
-      var h = { canvas: c, tex: tex, w: w, d: d, r: r, inset: !!inset }; halos.push(h); paintHalo(h);
-      var mat = new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }); disposables.push(mat, tex);
+      var h = { canvas: c, tex: tex, w: w, d: d, r: r, inset: !!inset }; if (!bag) halos.push(h); paintHalo(h);
+      var mat = new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }); (bag || disposables).push(mat, tex);
       var pl2 = new T.Mesh(new T.PlaneGeometry(w + 2 * m, d + 2 * m), mat); pl2.rotation.x = -Math.PI / 2; return pl2;
     }
 
-    /* trays: a slab with soft edges, and a rim around the floor the parts stand on. All trays are one mesh. */
-    var trayGeos = [];
+    /* trays: a slab with soft edges, and a rim around the floor the parts stand on. All trays are one mesh;
+       the vertices of each tray are kept as a range, so a change of scope can stretch each tray on its own. */
     function plate(outer, holes, y0, y1, bevel) {
       var shape = rrect(new T.Shape(), outer[0], -outer[3], outer[2], -outer[1], outer[4]);
       holes.forEach(function (q) { shape.holes.push(rrect(new T.Path(), q[0], -q[3], q[2], -q[1], q[4])); });
       var geo = new T.ExtrudeGeometry(shape, { depth: y1 - y0 - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelOffset: -bevel, bevelSegments: 6, curveSegments: 16 });
-      geo.rotateX(-Math.PI / 2); geo.translate(0, y0 + bevel, 0); trayGeos.push(geo);
+      geo.rotateX(-Math.PI / 2); geo.translate(0, y0 + bevel, 0); return geo;
     }
+    var trayGeos = [], trayRanges = [], nTray = 0;
     pl.trays.forEach(function (tr) {
-      var e = tr.extent, w = tr.well, y = tr.floor;
+      var e = tr.extent, w = tr.well, y = tr.floor, at = nTray;
       var outline = [e.x0, e.z0, e.x1, e.z1, S.corner], well = [w.x0, w.z0, w.x1, w.z1, S.wellCorner];
-      plate(outline, [], y - S.thick, y, .07); plate(outline, [well], y - .1, y + S.rimH, .06);
-    });
-    /* an opened part: its base stretched into a recess pressed into the tray, a low lip around a shaded floor */
-    Object.keys(pl.parts).forEach(function (id) {
-      var q = pl.parts[id], w = q.well, D = TUNING.drill; if (!w) return;
-      plate([w.x0, w.z0, w.x1, w.z1, S.wellCorner], [[w.x0 + D.lipW, w.z0 + D.lipW, w.x1 - D.lipW, w.z1 - D.lipW, S.wellCorner - D.lipW]], q.floor - .02, q.floor + D.lip, .015);
-      var paint = halo(w.x1 - w.x0 - 2 * D.lipW, w.z1 - w.z0 - 2 * D.lipW, S.wellCorner - D.lipW, true);
-      paint.position.set((w.x0 + w.x1) / 2, q.floor + .003, (w.z0 + w.z1) / 2); scene.add(paint);
+      [plate(outline, [], y - S.thick, y, .07), plate(outline, [well], y - .1, y + S.rimH, .06)].forEach(function (g) { trayGeos.push(g); nTray += vcount(g); });
+      trayRanges.push({ tr: tr, a: at, b: nTray });
     });
     var trayMesh = new T.Mesh(merge(trayGeos), matBase); scene.add(trayMesh);
     trayGeos.forEach(function (g) { g.dispose(); });
+    /* an opened part: its base stretched into a recess pressed into the tray, a low lip around a shaded floor */
+    function makeWell(q, into, bag) {
+      var w = q.well;
+      var mesh = new T.Mesh(plate([w.x0, w.z0, w.x1, w.z1, S.wellCorner], [[w.x0 + D.lipW, w.z0 + D.lipW, w.x1 - D.lipW, w.z1 - D.lipW, S.wellCorner - D.lipW]], q.floor - .02, q.floor + D.lip, .015), matBase);
+      into.add(mesh);
+      var paint = halo(w.x1 - w.x0 - 2 * D.lipW, w.z1 - w.z0 - 2 * D.lipW, S.wellCorner - D.lipW, true, bag);
+      paint.position.set((w.x0 + w.x1) / 2, q.floor + .003, (w.z0 + w.z1) / 2); into.add(paint);
+      return { mesh: mesh, paint: paint };
+    }
+    var wells = {};
+    Object.keys(pl.parts).forEach(function (id) { if (pl.parts[id].well) wells[id] = makeWell(pl.parts[id], scene); });
 
     /* parts: a control on its raised base; outside systems on round bases beside the tray they serve */
-    var regs = {}, pick = [], dots = [];
-    Object.keys(pl.parts).forEach(function (id) {
-      var q = pl.parts[id], sol = solid(q.role), grp = new T.Group(), s = q.scale, ghost = q.isExternal;
-      grp.position.set(q.x, q.floor, q.z); scene.add(grp);
-      var lc = q.local, base, ring;
+    function line(flat, bag) {
+      var g = new T.LineGeometry(); g.setPositions(flat);
+      var m = new T.LineMaterial({ color: tok.accent, linewidth: PT.ringWidth, transparent: true, depthWrite: false }); (bag || disposables).push(m);
+      return new T.Line2(g, m);
+    }
+    function makePart(q, into, bag, accent) {
+      var sol = solid(q.role), grp = new T.Group(), s = q.scale, ghost = q.isExternal;
+      grp.position.set(q.x, q.floor, q.z); into.add(grp);
+      var lc = q.local, base, ring, glow = null;
       if (ghost) {
         var R = lc.x1, bg = rcyl(R, PT.pedestal + S.thick, .1, 56); bg.translate(0, -S.thick, 0); base = bg;
         var pts = []; for (var i = 0; i <= 64; i++) { var a = i / 64 * Math.PI * 2; pts.push((R + PT.pad) * Math.cos(a), PT.pedestal * .4, (R + PT.pad) * Math.sin(a)); }
-        ring = line(pts);
+        ring = line(pts, bag);
       } else {
         base = rbox(lc.x1 - lc.x0, PT.pedestal + PT.sink, lc.z1 - lc.z0, PT.baseRound);
         base.translate((lc.x0 + lc.x1) / 2, PT.pedestal - (PT.pedestal + PT.sink) / 2, (lc.z0 + lc.z1) / 2);
-        var glow = halo(lc.x1 - lc.x0, lc.z1 - lc.z0, PT.haloCorner); glow.position.set((lc.x0 + lc.x1) / 2, .004, (lc.z0 + lc.z1) / 2); grp.add(glow);
+        glow = halo(lc.x1 - lc.x0, lc.z1 - lc.z0, PT.haloCorner, false, bag); glow.position.set((lc.x0 + lc.x1) / 2, .004, (lc.z0 + lc.z1) / 2); grp.add(glow);
         var flat = []; rrect(new T.Path(), lc.x0 - PT.haloGrow, lc.z0 - PT.haloGrow, lc.x1 + PT.haloGrow, lc.z1 + PT.haloGrow, PT.haloRound).getPoints(10).forEach(function (p) { flat.push(p.x, .012, p.y); });
-        flat.push(flat[0], flat[1], flat[2]); ring = line(flat);
+        flat.push(flat[0], flat[1], flat[2]); ring = line(flat, bag);
       }
-      var bodyGeo = sol.body.clone().scale(s, s, s).translate(0, PT.pedestal, 0);
+      var bodyGeo = sol.body.clone().scale(s, s, s).translate(0, PT.pedestal, 0), nb = vcount(bodyGeo);
       var bodyMesh = new T.Mesh(merge([bodyGeo, base]), matBase); grp.add(bodyMesh); bodyGeo.dispose(); base.dispose();
-      var accMat = new T.MeshLambertMaterial({ color: ghost ? tok.mute : tok.accent }); disposables.push(accMat);
+      var accMat = new T.MeshLambertMaterial({ color: ghost ? tok.mute : accent || tok.accent }); (bag || disposables).push(accMat);
       var accMesh = new T.Mesh(sol.accent.clone().scale(s, s, s).translate(0, PT.pedestal, 0), accMat); grp.add(accMesh);
       ring.visible = false; grp.add(ring);
-      var led = null;
+      var led = null, dot = null;
       if (q.entry) {
-        led = new T.MeshLambertMaterial({ color: tok.signal, emissive: col(tok.signal), emissiveIntensity: lit.signalE }); disposables.push(led);
-        var dot = new T.Mesh(new T.SphereGeometry(PT.ledR, 20, 12), led); dot.scale.y = PT.ledFlat;
+        led = new T.MeshLambertMaterial({ color: tok.signal, emissive: col(tok.signal), emissiveIntensity: lit.signalE }); (bag || disposables).push(led);
+        dot = new T.Mesh(new T.SphereGeometry(PT.ledR, 20, 12), led); dot.scale.y = PT.ledFlat;
         dot.position.set(q.entry[0] - q.x, PT.pedestal, q.entry[2] - q.z); grp.add(dot);
       }
+      return { grp: grp, body: bodyMesh, nb: nb, acc: accMesh, accMat: accMat, glow: glow, ring: ring, led: led, ledDot: dot, ghost: ghost };
+    }
+    var regs = {}, pick = [], dots = [], dotRanges = {}, nDot = 0;
+    Object.keys(pl.parts).forEach(function (id) {
+      var q = pl.parts[id], P = makePart(q, scene);
       /* an invisible stand-in the pointer is tested against */
       var b = q.pick, proxy = new T.Mesh(new T.BoxGeometry(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0));
       proxy.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2); proxy.visible = false; proxy.userData.id = id;
       scene.add(proxy); pick.push(proxy);
-      q.markers.forEach(function (m) {
-        var g = rcyl(TUNING.drill.markerR, .02, .006, 16); g.translate(m[0], m[1] - .02 + TUNING.drill.markerDepth, m[2]); dots.push(g);
-      });
-      regs[id] = { id: id, ghost: ghost, acc: accMat, led: led, ring: ring, e: 1, eT: 1, seen: -1, scope: true };
+      if (q.markers.length) {
+        var at = nDot;
+        q.markers.forEach(function (m) {
+          var g = rcyl(TUNING.drill.markerR, .02, .006, 16); g.translate(m[0], m[1] - .02 + TUNING.drill.markerDepth, m[2]); dots.push(g); nDot += vcount(g);
+        });
+        dotRanges[id] = { a: at, b: nDot };
+      }
+      regs[id] = { id: id, ghost: P.ghost, acc: P.accMat, led: P.led, ring: P.ring, e: 1, eT: 1, seen: -1, scope: true, P: P };
     });
     /* "can be opened": a row of small pressed dots along the front of a base, one per child, all in one mesh */
-    var matDot = new T.MeshLambertMaterial({ color: tok.shadow }); disposables.push(matDot);
-    if (dots.length) { scene.add(new T.Mesh(merge(dots), matDot)); dots.forEach(function (g) { g.dispose(); }); }
+    var matDot = new T.MeshLambertMaterial({ color: tok.shadow }), dotMesh = null; disposables.push(matDot);
+    if (dots.length) { dotMesh = new T.Mesh(merge(dots), matDot); scene.add(dotMesh); dots.forEach(function (g) { g.dispose(); }); }
     /* while a part is open, everything outside its well loses its accent */
     var anyOpen = pl.open.length > 0;
     Object.keys(regs).forEach(function (id) { var q = pl.parts[id]; regs[id].scope = !anyOpen || q.open || !!(q.parent && pl.parts[q.parent] && pl.parts[q.parent].open); });
-    function line(flat) {
-      var g = new T.LineGeometry(); g.setPositions(flat);
-      var m = new T.LineMaterial({ color: tok.accent, linewidth: PT.ringWidth, transparent: true, depthWrite: false }); disposables.push(m);
-      return new T.Line2(g, m);
-    }
 
     /* wiring: instanced per kind (rods, balls, cones), with per-instance colour and opacity. A piece is a
        run, a joint or an arrowhead; it lights when any link it carries is in focus. */
     var UP = new T.Vector3(0, 1, 0), mtx = new T.Matrix4(), qt = new T.Quaternion(), va = new T.Vector3(), vb = new T.Vector3(), vs = new T.Vector3();
-    var KINDS = ['call', 'data', 'static'], bins = {}, pieces = [];
-    KINDS.forEach(function (k) { bins[k] = { rod: [], ball: [], cone: [] }; });
-    function piece(kind, members, runId) { var pc = { kind: kind, members: members, run: runId, inst: [], h: 0, hT: 0, o: 1, oT: 1, dirty: true }; pieces.push(pc); return pc; }
-    function rod(pc, a, b, r) {
-      va.fromArray(a); vb.fromArray(b); var len = va.distanceTo(vb); if (len < 1e-4) return;
-      qt.setFromUnitVectors(UP, vs.copy(vb).sub(va).normalize());
-      bins[pc.kind].rod.push({ pc: pc, m: new T.Matrix4().compose(va.clone().add(vb).multiplyScalar(.5), qt.clone(), new T.Vector3(r, len, r)) });
-    }
-    function ball(pc, at, r) { bins[pc.kind].ball.push({ pc: pc, m: new T.Matrix4().compose(new T.Vector3().fromArray(at), new T.Quaternion(), new T.Vector3(r, r, r)) }); }
-    function beadsAlong(pc, pts, r) { /* data: beads on one grid along each axis, so adjoining lengths read as one line */
-      var step = W.beadGrid, edge = W.beadEdge;
-      if (pts.length === 2) {
-        var a = pts[0], b = pts[1], ax = Math.abs(b[0] - a[0]) > 1e-3 ? 0 : Math.abs(b[1] - a[1]) > 1e-3 ? 1 : 2, lo = Math.min(a[ax], b[ax]), hi = Math.max(a[ax], b[ax]);
-        for (var g = Math.ceil((lo + edge) / step); g * step < hi - edge; g++) { var q = a.slice(); q[ax] = g * step; ball(pc, q, r); }
-        return;
-      }
-      var segs = [], total = 0;
-      for (var i = 1; i < pts.length; i++) { var l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]); segs.push(l); total += l; }
-      for (var d = total - step; d > edge; d -= step) ball(pc, pointAt(pts, segs, d), r);
-    }
-    pl.runs.forEach(function (r) {
-      var pc = piece(r.kind, r.members, r.id);
-      if (r.kind === 'data') beadsAlong(pc, r.pts, r.radius);
-      else for (var i = 1; i < r.pts.length; i++) rod(pc, r.pts[i - 1], r.pts[i], r.radius);
-    });
-    pl.joints.forEach(function (j) { ball(piece(j.kind, j.members, null), j.at, j.radius); });
-    pl.heads.forEach(function (hd) {
-      var pc = piece(hd.kind, hd.members, null), dir = new T.Vector3().fromArray(hd.dir), tip = new T.Vector3().fromArray(hd.tip);
-      bins[hd.kind].cone.push({ pc: pc, m: new T.Matrix4().compose(tip.addScaledVector(dir, -hd.length / 2), new T.Quaternion().setFromUnitVectors(UP, dir), new T.Vector3(hd.radius, hd.length, hd.radius)) });
-    });
+    var KINDS = ['call', 'data', 'static'];
     var protos = { rod: new T.CylinderGeometry(1, 1, 1, 10, 1, true), ball: new T.SphereGeometry(1, 14, 10), cone: new T.ConeGeometry(1, 1, 18) };
-    var wireMeshes = [];
+    disposables.push(protos.rod, protos.ball, protos.cone);
     function fadeable(mat) { /* per-instance opacity on top of three.js's per-instance colour */
       mat.onBeforeCompile = function (sh) {
         sh.vertexShader = 'attribute float aOp;\nvarying float vOp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nvOp = aOp;');
@@ -830,18 +828,53 @@
       mat.customProgramCacheKey = function () { return 'r3-fadeable'; };
       return mat;
     }
-    KINDS.forEach(function (k) {
-      ['rod', 'ball', 'cone'].forEach(function (shape) {
-        var list = bins[k][shape]; if (!list.length) return;
-        var geo = protos[shape].clone(), op = new T.InstancedBufferAttribute(new Float32Array(list.length).fill(1), 1);
-        geo.setAttribute('aOp', op);
-        var mat = fadeable(new T.MeshLambertMaterial({ color: 0xffffff, transparent: true })); disposables.push(mat, geo);
-        var im = new T.InstancedMesh(geo, mat, list.length);
-        list.forEach(function (it, i) { im.setMatrixAt(i, it.m); im.setColorAt(i, col(k === 'static' ? tok['static'] : tok.wire)); it.pc.inst.push({ im: im, i: i, op: op }); });
-        im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.computeBoundingSphere();
-        im.userData.kind = k; scene.add(im); wireMeshes.push(im);
+    /* the wiring of a plan: its pieces and its meshes */
+    function wire(p, bag) {
+      var bins = {}, pieces = [], meshes = [];
+      KINDS.forEach(function (k) { bins[k] = { rod: [], ball: [], cone: [] }; });
+      function piece(kind, members, runId) { var pc = { kind: kind, members: members, run: runId, inst: [], h: 0, hT: 0, o: 1, oT: 1, dirty: true }; pieces.push(pc); return pc; }
+      function rod(pc, a, b, r) {
+        va.fromArray(a); vb.fromArray(b); var len = va.distanceTo(vb); if (len < 1e-4) return;
+        qt.setFromUnitVectors(UP, vs.copy(vb).sub(va).normalize());
+        bins[pc.kind].rod.push({ pc: pc, m: new T.Matrix4().compose(va.clone().add(vb).multiplyScalar(.5), qt.clone(), new T.Vector3(r, len, r)) });
+      }
+      function ball(pc, at, r) { bins[pc.kind].ball.push({ pc: pc, m: new T.Matrix4().compose(new T.Vector3().fromArray(at), new T.Quaternion(), new T.Vector3(r, r, r)) }); }
+      function beadsAlong(pc, pts, r) { /* data: beads on one grid along each axis, so adjoining lengths read as one line */
+        var step = W.beadGrid, edge = W.beadEdge;
+        if (pts.length === 2) {
+          var a = pts[0], b = pts[1], ax = Math.abs(b[0] - a[0]) > 1e-3 ? 0 : Math.abs(b[1] - a[1]) > 1e-3 ? 1 : 2, lo = Math.min(a[ax], b[ax]), hi = Math.max(a[ax], b[ax]);
+          for (var g = Math.ceil((lo + edge) / step); g * step < hi - edge; g++) { var q = a.slice(); q[ax] = g * step; ball(pc, q, r); }
+          return;
+        }
+        var segs = [], total = 0;
+        for (var i = 1; i < pts.length; i++) { var l = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]); segs.push(l); total += l; }
+        for (var d = total - step; d > edge; d -= step) ball(pc, pointAt(pts, segs, d), r);
+      }
+      p.runs.forEach(function (r) {
+        var pc = piece(r.kind, r.members, r.id);
+        if (r.kind === 'data') beadsAlong(pc, r.pts, r.radius);
+        else for (var i = 1; i < r.pts.length; i++) rod(pc, r.pts[i - 1], r.pts[i], r.radius);
       });
-    });
+      p.joints.forEach(function (j) { ball(piece(j.kind, j.members, null), j.at, j.radius); });
+      p.heads.forEach(function (hd) {
+        var pc = piece(hd.kind, hd.members, null), dir = new T.Vector3().fromArray(hd.dir), tip = new T.Vector3().fromArray(hd.tip);
+        bins[hd.kind].cone.push({ pc: pc, m: new T.Matrix4().compose(tip.addScaledVector(dir, -hd.length / 2), new T.Quaternion().setFromUnitVectors(UP, dir), new T.Vector3(hd.radius, hd.length, hd.radius)) });
+      });
+      KINDS.forEach(function (k) {
+        ['rod', 'ball', 'cone'].forEach(function (shape) {
+          var list = bins[k][shape]; if (!list.length) return;
+          var geo = protos[shape].clone(), op = new T.InstancedBufferAttribute(new Float32Array(list.length).fill(1), 1);
+          geo.setAttribute('aOp', op);
+          var mat = fadeable(new T.MeshLambertMaterial({ color: 0xffffff, transparent: true })); (bag || disposables).push(mat, geo);
+          var im = new T.InstancedMesh(geo, mat, list.length);
+          list.forEach(function (it, i) { im.setMatrixAt(i, it.m); im.setColorAt(i, col(k === 'static' ? tok['static'] : tok.wire)); it.pc.inst.push({ im: im, i: i, op: op }); });
+          im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.computeBoundingSphere();
+          im.userData.kind = k; scene.add(im); meshes.push(im);
+        });
+      });
+      return { pieces: pieces, meshes: meshes };
+    }
+    var wiring = wire(pl), pieces = wiring.pieces, wireMeshes = wiring.meshes;
 
     /* flow beads travel each call and data link's route through the bus */
     var flows = [];
@@ -866,7 +899,7 @@
       focus = f && (f.parts || f.links) ? f : null; selected = f && f.selected || null;
       Object.keys(regs).forEach(function (id) {
         var r = regs[id]; r.eT = r.scope && (!focus || (focus.parts && focus.parts.has(id))) ? 1 : 0; if (instant) r.e = r.eT;
-        r.ring.visible = id === selected;
+        r.ring.visible = id === selected && !morphing;
       });
       pieces.forEach(function (pc) {
         var on = !!(focus && focus.links && pc.members.some(function (m) { return focus.links.has(m); }));
@@ -900,7 +933,7 @@
         if (moved || pc.dirty) { pc.dirty = false; applyPiece(pc); }
       });
       if (flowMesh) {
-        var flowing = opt.flow, FL = TUNING.flow;
+        var flowing = opt.flow && !morphing, FL = TUNING.flow;
         flows.forEach(function (b, i) {
           if (!flowing || !b.on || !kindsOn[b.kind]) { flowMesh.setMatrixAt(i, mtx.makeScale(0, 0, 0)); return; }
           b.t = (b.t + dt * FL.speed / b.len) % 1;
@@ -926,12 +959,200 @@
       pieces.forEach(applyPiece);
     }
     function resize(w, h) { Object.keys(regs).forEach(function (id) { regs[id].ring.material.resolution.set(w, h); }); }
+
+    /* ---------- a change of scope, animated (section 7.3). This scene is drawn from the new plan; `morph`
+       carries it from where the previous plan had everything, so nothing jumps:
+       - a part in both plans slides from its old seat to its new one, and changes size (a part that opens
+         shrinks into its tab, a part that closes grows back out of it);
+       - an opened part's well grows out of the base it had, and the parts inside ride on it: they start
+         small within that base and grow as it widens. Closing plays the same in reverse, with the old well
+         and its parts drawn for the length of the change only;
+       - each tray stretches from its old width to its new one, corners kept round;
+       - the old wiring fades out early and the new wiring fades in late; flow rests until the end.
+       step(k) poses everything at k (0 = the previous plan, 1 = this plan); at(id, which, out) says where
+       a part's label anchor or centre is now; end() poses k = 1 and drops what was only passing through. */
+    function morph(from, old) {
+      if (!from || !from.parts || !from.trays) return null;
+      var P0 = from.parts, P1 = pl.parts, k0acc = old && old.accents ? old.accents() : {};
+      var jobs = [], movers = [], objs = [], rides = [], rideOf = {}, passing = [], bag = [], unculled = [], kNow = 0;
+      var lerp = function (a, b, k) { return a + (b - a) * k; };
+      var boxOf = function (b) { return { x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 }; };
+      var lerpBox = function (A, B, k) { return { x0: lerp(A.x0, B.x0, k), x1: lerp(A.x1, B.x1, k), z0: lerp(A.z0, B.z0, k), z1: lerp(A.z1, B.z1, k) }; };
+      var sameBox = function (A, B) { return Math.abs(A.x0 - B.x0) + Math.abs(A.x1 - B.x1) + Math.abs(A.z0 - B.z0) + Math.abs(A.z1 - B.z1) < 1e-6; };
+      var stretchTo = function (v, a, b, R) { v[0] = stretch(v[0], a.x0, a.x1, b.x0, b.x1, R); v[2] = stretch(v[2], a.z0, a.z1, b.z0, b.z1, R); };
+      var noCull = function (o) { if (o.frustumCulled) { o.frustumCulled = false; unculled.push(o); } };
+      /* a geometry whose vertices move between map(vertex) at k = 0 and where they are at k = 1 (or, with
+         `back`, from where they are to map(vertex)) */
+      function vjob(mesh, map, back) {
+        var attr = mesh.geometry.attributes.position, b = attr.array.slice(), a = new Float32Array(b.length), v = [0, 0, 0];
+        for (var i = 0; i < b.length; i += 3) { v[0] = b[i]; v[1] = b[i + 1]; v[2] = b[i + 2]; map(v, i / 3); a[i] = v[0]; a[i + 1] = v[1]; a[i + 2] = v[2]; }
+        jobs.push(back ? { attr: attr, a: b, b: a } : { attr: attr, a: a, b: b }); noCull(mesh);
+      }
+      /* a flat object (a painted shadow) carried from one box to another */
+      function carry(o, A, B, y0, y1) {
+        var cx = function (q) { return (q.x0 + q.x1) / 2; }, cz = function (q) { return (q.z0 + q.z1) / 2; };
+        objs.push({ o: o, p0: [cx(A), y0, cz(A)], p1: [cx(B), y1, cz(B)], s0: [(A.x1 - A.x0) / (B.x1 - B.x0), (A.z1 - A.z0) / (B.z1 - B.z0)], s1: [1, 1], ref: [B.x1 - B.x0, B.z1 - B.z0] });
+      }
+      /* the box a part's base covers in a plan, and the box its well covers */
+      var baseBox = function (q) { return boxOf(q.base); };
+
+      /* trays */
+      var T0 = {}; from.trays.forEach(function (t) { T0[t.id] = t; });
+      vjob(trayMesh, function (v, i) {
+        for (var r = 0; r < trayRanges.length; r++) {
+          var R = trayRanges[r]; if (i < R.a || i >= R.b) continue;
+          var o = T0[R.tr.id]; if (o) { stretchTo(v, R.tr.extent, o.extent, S.corner + .02); v[1] += o.floor - R.tr.floor; }
+          return;
+        }
+      });
+
+      /* rides: what stands inside a well that opens or closes, posed as one group */
+      function ride(id, ref, A, B, y0, y1, yRef) {
+        var g = new T.Group(); scene.add(g);
+        var rd = { id: id, grp: g, ref: ref, A: A, B: B, y0: y0, y1: y1, yRef: yRef }; rides.push(rd); return rd;
+      }
+      function poseRide(rd, k) {
+        var Bk = lerpBox(rd.A, rd.B, k), ref = rd.ref;
+        var u = Math.max(1e-3, Math.min((Bk.x1 - Bk.x0) / (ref.x1 - ref.x0), (Bk.z1 - Bk.z0) / (ref.z1 - ref.z0)));
+        rd.grp.position.set((Bk.x0 + Bk.x1) / 2 - u * (ref.x0 + ref.x1) / 2, lerp(rd.y0, rd.y1, k) - u * rd.yRef, (Bk.z0 + Bk.z1) / 2 - u * (ref.z0 + ref.z1) / 2);
+        rd.grp.scale.set(u, u, u); rd.grp.updateMatrixWorld(true);
+      }
+      /* the nearest ancestor of a part that both plans show */
+      var shownIn = function (id, A, B) { for (var p = A[id] && A[id].parent; p; p = A[p] && A[p].parent) if (B[p]) return p; return null; };
+
+      Object.keys(P1).forEach(function (id) {
+        var q1 = P1[id], q0 = P0[id], Pr = regs[id].P;
+        if (!q0) return; /* a part coming in: it rides its well, below */
+        if (k0acc[id] != null) regs[id].e = k0acc[id];
+        var r = q0.scale / q1.scale, L0 = q0.local, L1 = q1.local;
+        movers.push({ grp: Pr.grp, p0: [q0.x, q0.floor, q0.z], p1: [q1.x, q1.floor, q1.z], led: Pr.ledDot,
+          l0: q0.entry ? [q0.entry[0] - q0.x, PT.pedestal, q0.entry[2] - q0.z] : null, l1: q1.entry ? [q1.entry[0] - q1.x, PT.pedestal, q1.entry[2] - q1.z] : null });
+        if (Math.abs(r - 1) > 1e-6 || !sameBox(L0, L1)) {
+          var body = function (v) { v[0] *= r; v[1] = PT.pedestal + (v[1] - PT.pedestal) * r; v[2] *= r; };
+          vjob(Pr.body, function (v, i) { if (i < Pr.nb) body(v); else stretchTo(v, L1, L0, PT.baseRound + .01); });
+          vjob(Pr.acc, body);
+          if (Pr.glow) carry(Pr.glow, boxOf(L0), boxOf(L1), Pr.glow.position.y, Pr.glow.position.y);
+        }
+        /* its well: grown out of its base when it opens, resized when it stays open, shrunk into its base when it closes */
+        if (q1.open && !q0.open) {
+          var Wl = wells[id], W1 = boxOf(q1.well), B0 = baseBox(q0);
+          vjob(Wl.mesh, function (v) { stretchTo(v, W1, B0, S.wellCorner + .01); v[1] += q0.floor - q1.floor; });
+          carry(Wl.paint, B0, W1, q0.floor + .003, q1.floor + .003);
+          rideOf[id] = ride(id, W1, B0, W1, q0.floor, q1.floor, q1.floor);
+        } else if (q1.open && q0.open && !sameBox(q0.well, q1.well)) {
+          vjob(wells[id].mesh, function (v) { stretchTo(v, q1.well, q0.well, S.wellCorner + .01); v[1] += q0.floor - q1.floor; });
+          carry(wells[id].paint, boxOf(q0.well), boxOf(q1.well), q0.floor + .003, q1.floor + .003);
+        } else if (q0.open && !q1.open) {
+          var W0 = boxOf(q0.well), B1 = baseBox(q1), gone = makeWell(q0, scene, bag);
+          passing.push(gone.mesh, gone.paint);
+          vjob(gone.mesh, function (v) { stretchTo(v, W0, B1, S.wellCorner + .01); v[1] += q1.floor - q0.floor; }, true);
+          carry(gone.paint, W0, B1, q0.floor + .003, q1.floor + .003);
+          rideOf[id] = ride(id, W0, W0, B1, q0.floor, q1.floor, q0.floor);
+        }
+      });
+      /* parts coming in ride the well of the part that opened; their own wells ride with them */
+      Object.keys(P1).forEach(function (id) {
+        if (P0[id]) return;
+        var rd = rideOf[shownIn(id, P1, P0)]; if (!rd) return;
+        rideOf[id] = rd; rd.grp.add(regs[id].P.grp);
+        if (wells[id]) { rd.grp.add(wells[id].mesh); rd.grp.add(wells[id].paint); }
+      });
+      /* parts going out ride the well of the part that closed, drawn from the previous plan */
+      var accentOf = function (id) { var e = k0acc[id] != null ? k0acc[id] : 1; return '#' + col(tok.mute).lerp(col(tok.accent), e).getHexString(); };
+      Object.keys(P0).forEach(function (id) {
+        if (P1[id]) return;
+        var rd = rideOf[shownIn(id, P0, P1)]; if (!rd) return;
+        var q0 = P0[id], P = makePart(q0, rd.grp, bag, accentOf(id));
+        if (q0.well) makeWell(q0, rd.grp, bag);
+        P.ring.visible = false;
+      });
+      rides.forEach(function (rd) { passing.push(rd.grp); });
+
+      /* the dots on closed parts that can be opened travel with their part */
+      var dotJob = null;
+      if (dotMesh) {
+        var dAttr = dotMesh.geometry.attributes.position, dB = dAttr.array.slice(), dA = dB.slice(), dRide = [], v3 = [0, 0, 0];
+        Object.keys(dotRanges).forEach(function (id) {
+          var R = dotRanges[id], q0 = P0[id], q1 = P1[id];
+          if (rideOf[id] && !q0) { dRide.push({ R: R, rd: rideOf[id] }); return; }
+          if (!q0) return;
+          for (var i = R.a * 3; i < R.b * 3; i += 3) {
+            v3[0] = dB[i] - q1.x; v3[1] = dB[i + 1] - q1.floor; v3[2] = dB[i + 2] - q1.z;
+            stretchTo(v3, q1.local, q0.local, PT.baseRound + .01);
+            dA[i] = v3[0] + q0.x; dA[i + 1] = v3[1] + q0.floor; dA[i + 2] = v3[2] + q0.z;
+          }
+        });
+        dotJob = { attr: dAttr, a: dA, b: dB, ride: dRide }; noCull(dotMesh);
+      }
+
+      /* the wiring: the old plan's fades out, this plan's fades in */
+      var oldWires = wire(from, bag).meshes;
+      oldWires.forEach(function (im) { passing.push(im); });
+      var wireIn = function (k) { return smooth(clamp((k - .5) / .5, 0, 1)); }, wireOut = function (k) { return 1 - smooth(clamp(k / .35, 0, 1)); };
+
+      morphing = true;
+      Object.keys(regs).forEach(function (id) { regs[id].ring.visible = false; });
+      var v = new T.Vector3();
+      function step(k) {
+        kNow = k;
+        jobs.forEach(function (j) { var o = j.attr.array; for (var i = 0; i < o.length; i++) o[i] = j.a[i] + (j.b[i] - j.a[i]) * k; j.attr.needsUpdate = true; });
+        movers.forEach(function (m) {
+          m.grp.position.set(lerp(m.p0[0], m.p1[0], k), lerp(m.p0[1], m.p1[1], k), lerp(m.p0[2], m.p1[2], k));
+          if (m.led && m.l0 && m.l1) m.led.position.set(lerp(m.l0[0], m.l1[0], k), m.l1[1], lerp(m.l0[2], m.l1[2], k));
+        });
+        objs.forEach(function (c) {
+          c.o.position.set(lerp(c.p0[0], c.p1[0], k), lerp(c.p0[1], c.p1[1], k), lerp(c.p0[2], c.p1[2], k));
+          c.o.scale.set(lerp(c.s0[0], c.s1[0], k), lerp(c.s0[1], c.s1[1], k), 1);
+        });
+        rides.forEach(function (rd) { poseRide(rd, k); });
+        if (dotJob) {
+          var o = dotJob.attr.array, a = dotJob.a, b = dotJob.b;
+          for (var i = 0; i < o.length; i++) o[i] = a[i] + (b[i] - a[i]) * k;
+          dotJob.ride.forEach(function (d) {
+            for (var j = d.R.a * 3; j < d.R.b * 3; j += 3) { v.set(b[j], b[j + 1], b[j + 2]).applyMatrix4(d.rd.grp.matrixWorld); o[j] = v.x; o[j + 1] = v.y; o[j + 2] = v.z; }
+          });
+          dotJob.attr.needsUpdate = true;
+        }
+        /* a wire at no opacity is hidden outright, or it would still hide what lies behind it */
+        var wi = wireIn(k), wo = wireOut(k);
+        wireMeshes.forEach(function (im) { im.material.opacity = wi; im.visible = wi > .001 && !!kindsOn[im.userData.kind]; });
+        oldWires.forEach(function (im) { im.material.opacity = wo; im.visible = wo > .001 && !!kindsOn[im.userData.kind]; });
+      }
+      function at(id, which, out) {
+        var q1 = P1[id], p = q1 && q1[which]; if (!p) return null;
+        var rd = rideOf[id];
+        if (rd && !P0[id]) { v.set(p[0], p[1], p[2]).applyMatrix4(rd.grp.matrixWorld); out[0] = v.x; out[1] = v.y; out[2] = v.z; return out; }
+        var q0 = P0[id], p0 = q0 && q0[which]; if (!p0) return null;
+        for (var i = 0; i < 3; i++) out[i] = p0[i] + (p[i] - p0[i]) * kNow;
+        return out;
+      }
+      function end() {
+        if (!morphing) return;
+        step(1); morphing = false;
+        /* what came in leaves its ride for the scene, as it stands; what was passing through goes */
+        rides.forEach(function (rd) { rd.grp.children.slice().forEach(function (o) { if (regs[o.userData.id] || o.userData.keep) scene.attach(o); }); });
+        passing.forEach(function (o) {
+          if (o.parent) o.parent.remove(o);
+          o.traverse(function (n) { if (n.geometry) n.geometry.dispose(); });
+        });
+        bag.forEach(function (d) { if (d.dispose) d.dispose(); });
+        unculled.forEach(function (o) { o.frustumCulled = true; });
+        wireMeshes.forEach(function (im) { im.material.opacity = 1; im.visible = !!kindsOn[im.userData.kind]; });
+        Object.keys(regs).forEach(function (id) { regs[id].ring.visible = id === selected; });
+      }
+      /* the ride carries the incoming parts' groups and wells; mark them so end() hands them back */
+      Object.keys(regs).forEach(function (id) { regs[id].P.grp.userData.id = id; });
+      Object.keys(wells).forEach(function (id) { wells[id].mesh.userData.keep = true; wells[id].paint.userData.keep = true; });
+      step(0);
+      return { step: step, at: at, end: end };
+    }
+
     function dispose() {
       scene.traverse(function (o) { if (o.geometry) o.geometry.dispose(); });
       disposables.forEach(function (d) { if (d.dispose) d.dispose(); });
     }
     return {
-      kind: 'webgl', pickables: pick, setFocus: setFocus, tick: tick, setTheme: setTheme, resize: resize, dispose: dispose, setKinds: setKinds,
+      kind: 'webgl', pickables: pick, setFocus: setFocus, tick: tick, setTheme: setTheme, resize: resize, dispose: dispose, setKinds: setKinds, morph: morph,
       lit: function () { return pieces.filter(function (pc) { return pc.run && pc.hT === 1 && kindsOn[pc.kind]; }).map(function (pc) { return pc.run; }); },
       accents: function () { var o = {}; Object.keys(regs).forEach(function (id) { if (!regs[id].ghost) o[id] = regs[id].eT; }); return o; },
       markers: function () { return dots.length; },

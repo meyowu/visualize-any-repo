@@ -1,4 +1,5 @@
-// Drill-down (PROMPT.md sections 7.3, 8.5 and 8.9): ways in, the well, the four ways out, in both views and themes.
+// Drill-down (PROMPT.md sections 7.3, 8.5 and 8.9): ways in, the well, the four ways out, the animated change of
+// scope and the camera that follows the user into a well, in both views and themes.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -31,7 +32,7 @@ for (const [rname, rhash] of H.RENDERERS) {
   for (const theme of H.THEMES) {
     const base = 'theme=' + theme + (rhash ? '&' + rhash : '');
 
-    test(`drill-down, four ways in, and the camera never moves: ${rname}, ${theme}`, async () => {
+    test(`drill-down, four ways in: the URL leaves the camera be, the user's ways glide into the well and back: ${rname}, ${theme}`, async () => {
       const t = await H.open(browser, 'saas', base);
       try {
         assert.equal((await H.hook(t.page, 'state')).renderer, rname);
@@ -39,6 +40,27 @@ for (const [rname, rhash] of H.RENDERERS) {
         const still = async (what) => {
           assert.equal(await H.hook(t.page, 'cameraWrites'), w0, what + ' wrote to the camera');
           assert.ok(same(await H.hook(t.page, 'cameraState'), cam0), what + ' moved the camera');
+        };
+        /* a way in the user takes: one glide, which comes closer and frames the opened well, all of it on screen */
+        let writes = w0;
+        const into = async (what) => {
+          writes++;
+          assert.equal(await H.hook(t.page, 'cameraWrites'), writes, what + ': one glide into the well');
+          const c = await H.hook(t.page, 'cameraState');
+          assert.ok(c.zoom > cam0.zoom * 1.05, `${what}: the camera came closer (${cam0.zoom} to ${c.zoom})`);
+          const box = await t.page.evaluate(() => { const r = document.querySelector('.r3-stage').getBoundingClientRect(); return [r.width, r.height]; });
+          const seat = (await H.hook(t.page, 'seating')).find((x) => x.id === 'tracking');
+          const w = (await H.hook(t.page, 'scope')).wells.find((x) => x.id === 'tracking');
+          for (const [x, z] of [[w.well.x0, w.well.z0], [w.well.x1, w.well.z0], [w.well.x0, w.well.z1], [w.well.x1, w.well.z1]]) {
+            const [sx, sy] = await H.hook(t.page, 'project', [x, seat.box.y0, z]);
+            assert.ok(sx >= 0 && sx <= box[0] && sy >= 0 && sy <= box[1], `${what}: the well's corner ${x},${z} is on screen (${sx}, ${sy})`);
+          }
+        };
+        /* and the way back out: one glide, to where the camera was */
+        const back = async (what) => {
+          writes++;
+          assert.equal(await H.hook(t.page, 'cameraWrites'), writes, what + ': one glide back');
+          assert.ok(same(await H.hook(t.page, 'cameraState'), cam0), what + ': the camera is back where it was');
         };
         /* the URL */
         await H.setHash(t.page, base + '&open=tracking');
@@ -51,20 +73,76 @@ for (const [rname, rhash] of H.RENDERERS) {
         let st = await agree(t, ['tracking'], 'the inspector button');
         assert.deepEqual(st.selection, { type: 'part', id: 'tracking' });
         assert.deepEqual(st.scope, ['tracking']);
-        await still('the inspector button');
+        await into('the inspector button');
         await t.page.click('.r3-inspector .r3-openbtn'); await H.settled(t.page);
-        await agree(t, [], 'the inspector button again');
+        await agree(t, [], 'the inspector button again'); await back('the inspector button again');
         /* Enter on the selected part */
         await t.page.focus('.r3-canvas:not([hidden]), .r3-flat');
         await t.page.keyboard.press('Enter'); await H.settled(t.page);
-        await agree(t, ['tracking'], 'Enter'); await still('Enter');
+        await agree(t, ['tracking'], 'Enter'); await into('Enter');
         await t.page.keyboard.press('Escape'); await H.settled(t.page);
-        st = await agree(t, [], 'Esc on the opened part');
+        st = await agree(t, [], 'Esc on the opened part'); await back('Esc');
         assert.deepEqual(st.selection, { type: 'part', id: 'tracking' }, 'back out, the part stays selected');
         /* double-click on the part */
         const [x, y] = await partPoint(t, 'tracking');
         await t.page.mouse.dblclick(x, y); await H.settled(t.page);
-        await agree(t, ['tracking'], 'double-click'); await still('double-click');
+        await agree(t, ['tracking'], 'double-click'); await into('double-click');
+        assert.deepEqual(t.errors, []);
+      } finally { await t.close(); }
+    });
+
+    test(`drill-down with reduced motion: no morph, and the camera never moves: ${rname}, ${theme}`, async () => {
+      const t = await H.open(browser, 'saas', base + '&select=tracking', { reducedMotion: 'reduce' });
+      try {
+        const w0 = await H.hook(t.page, 'cameraWrites'), cam0 = await H.hook(t.page, 'cameraState'), m0 = (await H.hook(t.page, 'counters')).morphs;
+        await t.page.click('.r3-inspector .r3-openbtn'); await H.settled(t.page);
+        await agree(t, ['tracking'], 'the inspector button');
+        await t.page.keyboard.press('Escape'); await H.settled(t.page);
+        await agree(t, [], 'Esc');
+        assert.equal(await H.hook(t.page, 'cameraWrites'), w0, 'the camera was written');
+        assert.ok(same(await H.hook(t.page, 'cameraState'), cam0), 'the camera moved');
+        assert.equal((await H.hook(t.page, 'counters')).morphs, m0, 'a change of scope was animated');
+        assert.deepEqual(t.errors, []);
+      } finally { await t.close(); }
+    });
+
+    test(`a change of scope is animated once, keeps the labels it can, then rests: ${rname}, ${theme}`, async () => {
+      const t = await H.open(browser, 'saas', base + '&select=tracking');
+      try {
+        await t.page.keyboard.press('p'); await t.page.mouse.move(2, 890); /* flow beads would keep frames coming */
+        const c0 = await H.hook(t.page, 'counters');
+        /* a part shown before and after: its label is the same element throughout, never taken down */
+        const keep = (await H.hook(t.page, 'seating')).find((x) => x.id !== 'tracking' && !x.parent && !x.isExternal).id;
+        await t.page.evaluate((id) => { document.querySelector(`.r3-label[data-id="${id}"]`).dataset.mark = 'kept'; }, keep);
+        await t.page.click('.r3-inspector .r3-openbtn');
+        await H.settled(t.page);
+        const c1 = await H.hook(t.page, 'counters');
+        assert.equal(c1.morphs - c0.morphs, 1, 'one change, one morph');
+        assert.equal(c1.sceneBuilds - c0.sceneBuilds, 1, 'one change, one scene');
+        assert.equal(await t.page.evaluate((id) => document.querySelector(`.r3-label[data-id="${id}"]`).dataset.mark || null, keep), 'kept', 'the label of a part in both scopes was rebuilt');
+        assert.equal((await H.hook(t.page, 'state')).morphing, false);
+        /* once there, it comes to rest (colours may still ease for a few frames on a slow renderer) and then
+           draws nothing: no frames while idle */
+        let ca = await H.hook(t.page, 'counters'), rested = false;
+        for (let i = 0; i < 20 && !rested; i++) {
+          await t.page.waitForTimeout(400);
+          const cb = await H.hook(t.page, 'counters');
+          rested = cb.frames === ca.frames; ca = cb;
+        }
+        assert.ok(rested, 'the page never came to rest after the morph');
+        await t.page.waitForTimeout(500);
+        assert.equal((await H.hook(t.page, 'counters')).frames, ca.frames, 'frames after the morph came to rest');
+        /* and the scene is the scene a fresh page draws for the same scope */
+        const fresh = await H.open(browser, 'saas', base + '&open=tracking&select=tracking');
+        try {
+          assert.deepEqual(await H.hook(t.page, 'scope'), await H.hook(fresh.page, 'scope'));
+          assert.deepEqual(await H.hook(t.page, 'seating'), await H.hook(fresh.page, 'seating'));
+        } finally { await fresh.close(); }
+        /* a URL change animates as well, without the camera */
+        const w = await H.hook(t.page, 'cameraWrites');
+        await H.setHash(t.page, base + '&select=tracking');
+        assert.equal((await H.hook(t.page, 'counters')).morphs - c1.morphs, 1, 'closing from the URL is animated');
+        assert.equal(await H.hook(t.page, 'cameraWrites'), w, 'closing from the URL wrote to the camera');
         assert.deepEqual(t.errors, []);
       } finally { await t.close(); }
     });
@@ -144,7 +222,6 @@ for (const [rname, rhash] of H.RENDERERS) {
       for (const [name, exit] of Object.entries(exits)) {
         const t = await H.open(browser, 'stress', base + '&open=orders-checkout');
         try {
-          const w0 = await H.hook(t.page, 'cameraWrites');
           await agree(t, ['orders', 'orders-checkout'], name + ', before');
           await exit(t, 'orders', 'orders-checkout'); await H.settled(t.page);
           let st = await agree(t, ['orders'], name + ', out of the nested part');
@@ -152,7 +229,9 @@ for (const [rname, rhash] of H.RENDERERS) {
           await exit(t, null, 'orders'); await H.settled(t.page);
           st = await agree(t, [], name + ', out to the whole map');
           assert.deepEqual(st.scope, []);
-          assert.equal(await H.hook(t.page, 'cameraWrites'), w0, name + ' moved the camera');
+          /* opened from the URL, there is no view to go back to: the camera, left alone, refits the whole map */
+          const c = await H.hook(t.page, 'cameraState');
+          assert.ok(!c.userMoved && c.zoom === c.fitZoom, `${name}: the camera rests on the fitted view (${c.zoom}, fitted ${c.fitZoom})`);
           assert.deepEqual(t.errors, []);
         } finally { await t.close(); }
       }

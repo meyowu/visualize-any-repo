@@ -67,7 +67,7 @@ async function open(browser, name, hash = '', opts = {}) {
 async function settled(page, extra = 60) {
   await page.waitForFunction(() => {
     const r = window.__r3d;
-    return r && !r.labelMetrics().settlePending && !r.cameraState().gliding;
+    return r && !r.labelMetrics().settlePending && !r.cameraState().gliding && !r.state().morphing;
   }, null, { timeout: 15000, polling: 50 });
   await page.waitForTimeout(extra);
 }

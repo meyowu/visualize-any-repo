@@ -348,6 +348,18 @@ template; this prompt states the guarantees, and the tests in §9 hold the numbe
   quiets what is in the way.
 - Four always-available ways out: a scope bar with breadcrumbs, a back button at the top of the
   inspector, a back control next to the opened container, and Esc or double-click on empty space.
+- Opening and closing are one continuous movement, never a cut. Over the camera's glide time the scene
+  morphs from the old scope to the new one: the opened part shrinks into its place in the container
+  while the container grows out of the base the part had, its children growing with it; parts outside
+  slide to their new seats and layers stretch; the old wiring fades out early and the new fades in
+  late. Closing plays the same in reverse. Labels of parts shown before and after stay up and follow
+  their parts; others fade. A style that cannot morph its own pieces cross-fades the two scenes.
+- A way in the user takes (double-click, Enter, the inspector or outline buttons, a search result)
+  also glides the camera, at the same time and pace, to frame the opened container and what stands in
+  it; the way back out glides to the view from before. A part opened another way has no view before:
+  closing it refits the whole map, unless the user has moved the camera, which then stays. A change
+  of scope from the URL or a tour morphs the scene and never moves the camera. With reduced motion or
+  `motion=0` the change is one step and the camera stays.
 
 ### 7.4 Labels that do not flicker
 
@@ -375,7 +387,9 @@ template; this prompt states the guarantees, and the tests in §9 hold the numbe
   programmatic camera change goes through one function that counts its calls.
 - Starting a tour, changing step and leaving a tour light up parts and links and open containers as
   needed. They never move the camera. Only an explicit "Frame this step" control does. Any user input
-  cancels a camera glide at once, without a snap.
+  cancels a camera glide at once, without a snap. The glide into and out of a part the user opens
+  (§7.3) goes through the same function. Only a drag or a scroll makes the view the user's own; a
+  click does not.
 - When nothing is animating, the page schedules no animation frames.
 - Light and dark themes follow `prefers-color-scheme`, a URL parameter and a toggle, and switch
   without rebuilding the scene.
@@ -640,8 +654,9 @@ Labels follow §7.4. Full size is reached when an average part is drawn 56 px wi
 - **An opened part** becomes a *well*: its base stretches along the row into a recess pressed into the
   tray, the pressed counterpart of a raised base. Its control shrinks to a tab at the back left of the
   well and keeps the label. Children stand in the well on bases of their own at 72 % size, 1.7 apart,
-  ordered by the rule of §8.4. Siblings slide apart along the row and the tray lengthens if it must;
-  the camera does not move. A child's links tap from its own base; a link authored to the opened part
+  ordered by the rule of §8.4. Siblings slide apart along the row and the tray lengthens if it must,
+  all in one morph (§7.3): each tray stretches with its round ends kept round, the well widens out of
+  the part's old base and the children ride on it. A child's links tap from its own base; a link authored to the opened part
   as a whole taps from the middle of the well's front edge. Everything outside the well loses its
   accent. One part per tray can be open; a child opens inside its parent's well in the same way.
 - **The flat view** (§7.7) is the front elevation drawn in SVG: each tray a shelf, parts as flat raised
@@ -857,7 +872,7 @@ Labels follow §7.4, full size when an average part is drawn 56 px wide.
   either side of the ring, raised 0.02 off the glass. Its control shrinks to a tab at the start of the arc and keeps the label; its
   children stand after it at 72 % size, 1.75 apart along the ring, ordered by the direction of what they
   link to. A child that is opened in turn makes a well inside the first, inset 0.12. Siblings move along
-  the ring and the floors grow if they must; the camera does not move. A child's links tap from its own
+  the ring and the floors grow if they must; the change cross-fades (§7.3). A child's links tap from its own
   pad; a link to the opened part as a whole taps from the middle of the well's outer edge. One part per
   floor can be open.
 - **The flat view** is an axonometric drawing at the default angle, in SVG: each floor an ellipse in its
@@ -926,6 +941,12 @@ per archetype, in both themes, with WebGL and with the SVG fallback:
   every label.
 - Hover: hovering each visible label moves no other label.
 - Drill-down: each of the four exits returns to the parent scope; state and URL agree afterwards.
+  Opening and closing from the URL change `cameraWrites()` by zero; a way in the user takes changes it
+  by one and leaves the whole container on screen, closer than before; the way back out changes it by
+  one more and returns the camera to where it was. A change of scope is one morph and one scene build,
+  keeps the label element of a part shown before and after, and ends with no frames while idle; the
+  resting scene matches a page loaded straight into that scope. With reduced motion there is no morph
+  and no camera write.
 - Tours: start, next, previous, jump and exit change `cameraWrites()` by zero; "Frame this step"
   changes it by one; user input during a glide cancels it.
 - Idle: with flow paused or `motion=0`, `framesWhileIdle` stays at zero for two seconds.

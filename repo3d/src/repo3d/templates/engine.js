@@ -236,7 +236,7 @@
     var style = R3.def, TUNING = style.TUNING, LB = TUNING.labels, CAM = TUNING.camera, FLAT = TUNING.flat;
     var THREE = window.THREE;
     var map = readMap(), model = normalize(map, style.roles, TUNING.parts.unknownWeight), P = readParams();
-    var counters = { sceneBuilds: 0, framesWhileIdle: 0, drawCalls: 0, frames: 0, renders: 0 };
+    var counters = { sceneBuilds: 0, framesWhileIdle: 0, drawCalls: 0, frames: 0, renders: 0, morphs: 0 };
     var mqDark = window.matchMedia('(prefers-color-scheme: dark)'), mqCalm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
     var st = {
@@ -370,14 +370,82 @@
        Without one, the front elevation: x across, y up. */
     var flatProject = style.camera.flat && style.camera.flat.project, fq = [0, 0, 0];
     function flatOf(p, out) { if (flatProject) return flatProject(p, out); out[0] = p[0]; out[1] = p[1]; out[2] = p[2]; return out; }
-    function buildView() {
-      if (handle) handle.dispose();
+    /* ---------- a change of scope, animated. `from` is the plan being left; while motion is on, the new scene
+       is carried from it to the new plan over the camera's glide time instead of replacing it at once:
+       - a style that offers handle.morph(from, old) moves its own pieces (Neumorph slides, grows and shrinks
+         every part and well, and stretches the trays);
+       - a WebGL style without one is cross-faded: both scenes are drawn, each into a target, and mixed;
+       - the flat view cross-fades the old drawing into the new one.
+       Labels of parts in both plans stay up and follow their part; the rest fade. */
+    var morph = null, dz = null;
+    function buildView(from) {
+      finishMorph();
+      var old = handle, oldScene = scene, animate = !!(from && old && st.ready && motionOn()), ghost = null;
+      var dissolve = animate && !!renderer && !old.morph, acc = animate && old.accents ? old.accents() : null;
+      if (animate && !renderer) { /* the old drawing moves aside (before its handle clears the root) and fades out over the new one */
+        ghost = s('g', { 'class': 'r3-flat-ghost', 'aria-hidden': 'true' });
+        while (flatRoot.firstChild) ghost.append(flatRoot.firstChild);
+        flatSvg.insertBefore(ghost, flatRoot); ghost.setAttribute('transform', flatRoot.getAttribute('transform') || '');
+      }
+      if (old && !dissolve) old.dispose();
       if (renderer) { scene = new THREE.Scene(); handle = style.draw({ scene: scene, theme: st.theme }, plan); }
       else handle = style.drawFlat({ root: flatRoot, theme: st.theme }, plan);
       handle.setKinds(st.kinds);
       counters.sceneBuilds++;
+      if (!animate) return;
+      counters.morphs++;
+      morph = { from: from, t0: performance.now(), dur: CAM.glide, k: 0, ghost: ghost, old: dissolve ? old : null, oldScene: dissolve ? oldScene : null,
+        m: renderer && handle.morph ? handle.morph(from, { accents: function () { return acc || {}; } }) : null };
+      overlay.classList.add('is-morphing');
+      if (ghost) flatRoot.style.opacity = '0';
     }
-    buildView();
+    /* advance the change of scope to now; true once it has arrived */
+    function stepMorph(now) {
+      var M = morph, t = clamp((now - M.t0) / M.dur, 0, 1);
+      M.k = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+      if (M.m) M.m.step(M.k);
+      if (M.ghost) { flatRoot.style.opacity = String(M.k); M.ghost.style.opacity = String(1 - M.k); }
+      return t >= 1;
+    }
+    function finishMorph() {
+      var M = morph; if (!M) return;
+      morph = null;
+      if (M.m) M.m.end();
+      if (M.old) M.old.dispose();
+      if (M.ghost) M.ghost.remove();
+      if (dz && dz.a) { dz.a.dispose(); dz.b.dispose(); dz.a = dz.b = null; dz.w = 0; }
+      flatRoot.style.opacity = '';
+      overlay.classList.remove('is-morphing');
+      settlePending = true; needsRender = true;
+    }
+    /* the cross-fade for a style without a morph: each scene into its own target, mixed onto the canvas */
+    function renderDissolve(k) {
+      var w = renderer.domElement.width, hh = renderer.domElement.height;
+      if (!dz) {
+        var mat = new THREE.ShaderMaterial({
+          uniforms: { tA: { value: null }, tB: { value: null }, k: { value: 0 } }, depthTest: false, depthWrite: false, blending: THREE.NoBlending,
+          vertexShader: 'varying vec2 vUv;\nvoid main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+          /* the targets hold linear, premultiplied colour; the canvas wants sRGB, premultiplied */
+          fragmentShader: 'uniform sampler2D tA;\nuniform sampler2D tB;\nuniform float k;\nvarying vec2 vUv;\n' +
+            'vec3 enc(vec3 c) { return mix(c * 12.92, 1.055 * pow(c, vec3(1.0 / 2.4)) - 0.055, step(vec3(0.0031308), c)); }\n' +
+            'void main() { vec4 m = mix(texture2D(tA, vUv), texture2D(tB, vUv), k); gl_FragColor = m.a > 0.0 ? vec4(enc(clamp(m.rgb / m.a, 0.0, 1.0)) * m.a, m.a) : vec4(0.0); }'
+        });
+        var quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2), mat); quad.frustumCulled = false;
+        dz = { scene: new THREE.Scene(), cam: new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1), mat: mat, a: null, b: null, w: 0, h: 0 };
+        dz.scene.add(quad);
+      }
+      if (!dz.a || dz.w !== w || dz.h !== hh) {
+        if (dz.a) { dz.a.dispose(); dz.b.dispose(); }
+        var target = function () { var t = new THREE.WebGLRenderTarget(w, hh, { samples: 4 }); t.texture.colorSpace = THREE.SRGBColorSpace; return t; };
+        dz.a = target(); dz.b = target(); dz.w = w; dz.h = hh;
+      }
+      renderer.setRenderTarget(dz.a); renderer.render(morph.oldScene, camera);
+      renderer.setRenderTarget(dz.b); renderer.render(scene, camera);
+      renderer.setRenderTarget(null);
+      dz.mat.uniforms.tA.value = dz.a.texture; dz.mat.uniforms.tB.value = dz.b.texture; dz.mat.uniforms.k.value = k;
+      renderer.render(dz.scene, dz.cam);
+    }
+    buildView(null);
 
     /* ================================================================ state machine */
     function stepOf(tour) { var t = model.tours[tour.t]; return t ? t.steps[tour.s] : null; }
@@ -434,7 +502,7 @@
       return need;
     }
     function dispatch(a) {
-      var prev = { sel: st.sel, tour: st.tour, hover: st.hover, trace: st.trace, open: st.open.join(',') }, rebuild = false;
+      var prev = { sel: st.sel, tour: st.tour, hover: st.hover, trace: st.trace, open: st.open.join(',') }, rebuild = false, fromPlan = plan, openBefore = st.open.slice();
       switch (a.type) {
         case 'select':
           st.sel = validSel(a.sel); if (st.sel) st.tour = null;
@@ -453,7 +521,7 @@
           if (a.sel !== undefined) { st.pendingSel = a.sel; }
           break;
         case 'trace': st.trace = a.trace && plan.parts[a.trace.id] ? a.trace : null; break;
-        case 'kinds': st.kinds[a.kind] = !st.kinds[a.kind]; handle.setKinds(st.kinds); break;
+        case 'kinds': finishMorph(); st.kinds[a.kind] = !st.kinds[a.kind]; handle.setKinds(st.kinds); break;
         case 'theme': st.theme = a.theme; st.themeExplicit = a.explicit !== false; applyTheme(); break;
         case 'flow': st.flowPaused = !st.flowPaused; break;
         case 'panel': st.panel = a.panel != null ? a.panel : !st.panel; break;
@@ -461,13 +529,15 @@
         case 'allStatic': st.allStatic = !st.allStatic; rebuild = true; break;
       }
       if (rebuild) {
-        replan(); buildView(); sizeView(); makeLabels();
+        replan(); buildView(fromPlan); sizeView(); makeLabels(); placeLabels(!!morph);
         if (st.pendingSel !== undefined) { st.sel = st.pendingSel; delete st.pendingSel; }
         st.sel = validSel(st.sel); st.hover = validSel(st.hover && st.hover.type === 'part' ? st.hover : null);
         if (st.trace && !plan.parts[st.trace.id]) st.trace = null;
+        if (a.zoom) zoomScope(openBefore);
       }
       var focusChanged = rebuild || a.type === 'kinds' || !sameSel(prev.sel, st.sel) || !sameTour(prev.tour, st.tour) || !sameSel(prev.hover, st.hover) || prev.trace !== st.trace;
-      if (handle && focusChanged) handle.setFocus(focusOf(), !motionOn() || rebuild);
+      /* a rebuilt scene starts at its final colours, unless it is being carried there: then they ease too */
+      if (handle && focusChanged) handle.setFocus(focusOf(), !motionOn() || (rebuild && !morph));
       if (a.type !== 'hover') {
         renderChrome();
         if (rebuild || !sameSel(prev.sel, st.sel) || !sameTour(prev.tour, st.tour) || a.type !== 'select') renderInspector();
@@ -482,21 +552,23 @@
     var sameSel = function (a, b) { return a === b || !!(a && b && a.type === b.type && a.id === b.id); };
     var sameTour = function (a, b) { return a === b || !!(a && b && a.t === b.t && a.s === b.s); };
 
-    /* ---------- opening and closing parts. The camera never moves for either. */
+    /* ---------- opening and closing parts. When the user opens a part (double-click, Enter, a button), the
+       layout morphs and the camera glides into the part's well at the same time; closing glides back out.
+       A change of scope from the URL or a tour morphs the layout and leaves the camera where it is. */
     function openPart(id) {
       var n = model.all[id]; if (!n || !n.children.length || n.isExternal || !plan.parts[id] || plan.parts[id].open) return;
-      dispatch({ type: 'open', open: st.open.concat([id]), sel: { type: 'part', id: id } });
+      dispatch({ type: 'open', open: st.open.concat([id]), sel: { type: 'part', id: id }, zoom: true });
     }
     function closePart(id) {
       if (st.open.indexOf(id) < 0) return;
-      dispatch({ type: 'open', open: st.open.filter(function (o) { return o !== id && !isUnder(model, o, id); }), sel: { type: 'part', id: id } });
+      dispatch({ type: 'open', open: st.open.filter(function (o) { return o !== id && !isUnder(model, o, id); }), sel: { type: 'part', id: id }, zoom: true });
     }
     function closeInnermost() { if (st.open.length) closePart(st.open[st.open.length - 1]); }
     /* show a part wherever it is: open what it stands in, then select it */
     function revealPart(id) {
       var n = model.all[id]; if (!n) return;
       var chain = chainOf(model, id);
-      if (chain.some(function (c) { return st.open.indexOf(c) < 0; })) dispatch({ type: 'open', open: st.open.concat(chain), sel: { type: 'part', id: id } });
+      if (chain.some(function (c) { return st.open.indexOf(c) < 0; })) dispatch({ type: 'open', open: st.open.concat(chain), sel: { type: 'part', id: id }, zoom: true });
       else dispatch({ type: 'select', sel: { type: 'part', id: id } });
     }
     function revealEdge(e) {
@@ -510,6 +582,7 @@
     /* ---------- theme: recolour, never rebuild */
     function applyTheme() {
       document.documentElement.dataset.theme = st.theme;
+      finishMorph();
       if (handle) handle.setTheme(st.theme);
       needsRender = true;
     }
@@ -618,6 +691,7 @@
         flat.cx = v.cx; flat.cy = v.cy; flat.s = v.s;
         var W = stage.clientWidth || 1, H = stage.clientHeight || 1;
         flatRoot.setAttribute('transform', 'matrix(' + [v.s, 0, 0, -v.s, W / 2 - v.cx * v.s, H / 2 + v.cy * v.s].map(function (x) { return +x.toFixed(4); }).join(' ') + ')');
+        if (morph && morph.ghost) morph.ghost.setAttribute('transform', flatRoot.getAttribute('transform'));
         return;
       }
       var B = basis(v.az, v.el), t = new THREE.Vector3().fromArray(v.target);
@@ -668,17 +742,49 @@
       userMoved = true; setCamera(v, true);
     }
 
+    /* the camera on a change of scope the user asked for: into the part just opened, framing its well and
+       what stands in it; back to where it was before when the part closes. A part opened some other way
+       (the URL, a tour) has no "before": closing it refits the whole map, unless the user has moved the
+       camera, which then stays. Without motion the camera stays, as the layout changes in one step. */
+    var zoomStack = [];
+    function zoomScope(prev) {
+      var last = st.open[st.open.length - 1];
+      if (last && prev.indexOf(last) < 0) {
+        if (!motionOn()) return;
+        var cur = glide ? glide.to : currentView();
+        zoomStack.push({ depth: prev.length, view: cur, userMoved: userMoved, urlView: urlView, named: st.view });
+        var ids = [last].concat(Object.keys(plan.parts).filter(function (id) { return plan.parts[id].parent === last; }));
+        setCamera(camera ? fitView({ az: cur.az, el: cur.el }, framePoints(ids), CAM.frameMinSpan) : fitFlat(framePoints(ids), CAM.frameMinSpan), true);
+      } else {
+        var back = null;
+        while (zoomStack.length && zoomStack[zoomStack.length - 1].depth >= st.open.length) back = zoomStack.pop();
+        if (back) { userMoved = back.userMoved; urlView = back.urlView; st.view = back.named; setCamera(userMoved ? back.view : fitAll(), true); }
+        else if (!userMoved && motionOn()) setCamera(fitAll(), true);
+      }
+      if (glide && morph) glide.t0 = morph.t0; /* the camera and the layout arrive together */
+    }
+
     /* ================================================================ labels: track while the view moves, re-solve once it rests */
     var labels = {}, captions = [], backs = {}, labelQ = 0, viewScale = 1, partSize = 1, settlePending = true, settleTimer = 0;
     var LM = { moveFrames: 0, slotChangesDuringMove: 0, shapeChangesDuringMove: 0, collapsesDuringMove: 0 };
+    /* while the scope is being morphed, a part in both plans keeps its label, which follows the part; a label
+       whose part goes away fades out where it stands */
     function makeLabels() {
-      Object.keys(labels).forEach(function (id) { labels[id].el.remove(); labels[id].line.remove(); });
+      var keep = {};
+      Object.keys(labels).forEach(function (id) {
+        var r = labels[id];
+        if (morph && plan.parts[id]) { keep[id] = r; return; }
+        r.line.remove();
+        if (morph && !r.hidden) { r.el.classList.add('is-hidden'); setTimeout(function () { r.el.remove(); }, 260); } else r.el.remove();
+      });
       captions.forEach(function (c) { c.el.remove(); if (c.line) c.line.remove(); });
       Object.keys(backs).forEach(function (id) { backs[id].el.remove(); });
       labels = {}; captions = []; backs = {};
       Object.keys(plan.parts).forEach(function (id) {
-        var n = model.all[id], q = plan.parts[id];
-        var el = h('button', { 'class': 'r3-label is-hidden' + (n.isExternal ? ' is-ext' : '') + (n.hasEntry ? ' has-entry' : '') + (q.parent ? ' is-child' : ''), type: 'button', 'data-id': id, tabindex: '-1',
+        var n = model.all[id], q = plan.parts[id], cls = 'r3-label' + (n.isExternal ? ' is-ext' : '') + (n.hasEntry ? ' has-entry' : '') + (q.parent ? ' is-child' : '');
+        if (keep[id]) { var kr = keep[id]; kr.q = q; kr.el.className = cls + (kr.hidden ? ' is-hidden' : ''); labels[id] = kr; }
+        else {
+        var el = h('button', { 'class': cls + ' is-hidden', type: 'button', 'data-id': id, tabindex: '-1',
           'aria-label': n.label + (n.isExternal ? ', outside the repository' : '') + (n.hasEntry ? ', entry point' : ''),
           onpointerenter: function () { dispatch({ type: 'hover', hover: { type: 'part', id: id } }); },
           onpointerleave: function () { dispatch({ type: 'hover', hover: null }); },
@@ -687,7 +793,8 @@
           glyph(n.role), h('span', { text: n.label }), n.hasEntry ? h('i', { 'class': 'r3-entry-dot', 'aria-hidden': 'true' }) : null);
         var line = s('line', { 'class': 'r3-leader' });
         overlay.append(el); leaders.append(line);
-        labels[id] = { id: id, el: el, line: line, q: q, slot: 0, dx: 0, dy: 0, w: 0, h: 0, hidden: true, sx: NaN, sy: NaN, cx: NaN, cy: NaN };
+        labels[id] = { id: id, el: el, line: line, q: q, slot: 0, dx: 0, dy: 0, w: 0, h: 0, hidden: true, sx: NaN, sy: NaN, cx: NaN, cy: NaN, mSlot: 0, mW: 0, mH: 0, mHidden: true };
+        }
         /* a back control next to an opened container */
         if (q.open) {
           var b = h('button', { 'class': 'r3-wellback', type: 'button', text: '← Close', 'aria-label': 'Close ' + n.label, 'data-id': id, onclick: function () { closePart(id); } });
@@ -699,13 +806,15 @@
         var el = h('div', { 'class': 'r3-caption' + (cp.bracket ? ' is-shelved' : ''), 'data-index': cp.index }, h('b', { text: layer.label }), layer.hint ? h('i', { text: layer.hint }) : null);
         overlay.append(el);
         var line = cp.bracket ? s('line', { 'class': 'r3-bracket' }) : null; if (line) leaders.append(line);
-        captions.push({ el: el, at: cp.at, bracket: cp.bracket, line: line, w: 0, h: 0 });
+        var was = morph ? morph.from.captions.filter(function (o) { return o.index === cp.index; })[0] : null;
+        captions.push({ el: el, at: cp.at, bracket: cp.bracket, line: line, w: el.offsetWidth, h: el.offsetHeight, from: was || null });
       });
       var own = Object.keys(plan.parts).filter(function (id) { return !plan.parts[id].isExternal && !plan.parts[id].parent && !plan.parts[id].open; });
       if (!own.length) own = Object.keys(plan.parts).filter(function (id) { return !plan.parts[id].isExternal; });
       if (!makeLabels.sized) partSize = own.reduce(function (sum, id) { var b = plan.parts[id].body; return sum + Math.max(b.x1 - b.x0, b.z1 - b.z0); }, 0) / Math.max(1, own.length);
       makeLabels.sized = true; /* the design scale is the closed map's, so opening a part does not resize every label */
-      labelQ = 0; settlePending = true;
+      if (!morph) labelQ = 0; /* re-measure everything; a morph keeps the size its labels are shown at */
+      settlePending = true;
     }
     var v3 = THREE ? new THREE.Vector3() : null;
     function project(p, out) {
@@ -714,7 +823,15 @@
       out[0] = (v3.x * .5 + .5) * stage.clientWidth; out[1] = (-v3.y * .5 + .5) * stage.clientHeight; out[2] = v3.z;
       return out;
     }
-    var pp = [0, 0, 0], pq = [0, 0, 0];
+    var pp = [0, 0, 0], pq = [0, 0, 0], ma = [0, 0, 0];
+    /* where a label's point is now: during a morph, carried with its part */
+    var mix3 = function (a, b, k, out) { for (var i = 0; i < 3; i++) out[i] = a[i] + (b[i] - a[i]) * k; return out; };
+    function morphPoint(r, which) {
+      var p = r.q[which]; if (!morph) return p;
+      if (morph.m && morph.m.at) { var o = morph.m.at(r.id, which, ma); if (o) return o; }
+      var q0 = morph.from.parts[r.id], p0 = q0 && q0[which];
+      return p0 ? mix3(p0, p, morph.k, ma) : p;
+    }
     var pxPerUnit = function () { return camera ? stage.clientHeight * camera.zoom / 2 : flat.s; };
     function measureView() { viewScale = pxPerUnit() * partSize / LB.fullAt; return viewScale; }
     var tf = function (x, y) { return 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0)'; };
@@ -723,8 +840,8 @@
       var lift = LB.gap * labelQ;
       Object.keys(labels).forEach(function (id) {
         var r = labels[id];
-        project(r.q.anchor, pp); r.sx = pp[0]; r.sy = pp[1]; r.off = pp[2] > 1;
-        project(r.q.centre, pp); r.cx = pp[0]; r.cy = pp[1];
+        project(morphPoint(r, 'anchor'), pp); r.sx = pp[0]; r.sy = pp[1]; r.off = pp[2] > 1;
+        project(morphPoint(r, 'centre'), pp); r.cx = pp[0]; r.cy = pp[1];
         var x = r.sx - r.w / 2 + r.dx, y = r.sy - r.h - lift + r.dy;
         r.box = [x, y, x + r.w, y + r.h];
         r.el.style.transform = tf(x, y);
@@ -741,10 +858,12 @@
         r.mSlot = r.slot; r.mW = r.w; r.mH = r.h; r.mHidden = r.hidden;
       });
       captions.forEach(function (c) {
-        project(c.at, pp); var x = pp[0] - c.w, y = pp[1] - c.h / 2; c.box = [x, y, x + c.w, y + c.h];
+        var cm = morph && c.from;
+        project(cm ? mix3(c.from.at, c.at, morph.k, ma) : c.at, pp); var x = pp[0] - c.w, y = pp[1] - c.h / 2; c.box = [x, y, x + c.w, y + c.h];
         c.el.style.transform = tf(x, y);
         if (c.line) {
-          project(c.bracket[0], pp); project(c.bracket[1], pq);
+          var bm = cm && c.from.bracket;
+          project(bm ? mix3(c.from.bracket[0], c.bracket[0], morph.k, ma) : c.bracket[0], pp); project(bm ? mix3(c.from.bracket[1], c.bracket[1], morph.k, ma) : c.bracket[1], pq);
           c.line.setAttribute('x1', pp[0].toFixed(1)); c.line.setAttribute('y1', pp[1].toFixed(1)); c.line.setAttribute('x2', pq[0].toFixed(1)); c.line.setAttribute('y2', pq[1].toFixed(1));
         }
       });
@@ -770,7 +889,7 @@
         labelQ = q;
         overlay.style.setProperty('--r3-ls', q); overlay.style.setProperty('--r3-cs', Math.max(q, LB.captionFloor));
         Object.keys(labels).forEach(function (id) { var r = labels[id]; r.w = r.el.offsetWidth; r.h = r.el.offsetHeight; });
-      }
+      } else Object.keys(labels).forEach(function (id) { var r = labels[id]; if (!r.w) { r.w = r.el.offsetWidth; r.h = r.el.offsetHeight; } });
       overlay.classList.toggle('is-far', far);
       captions.forEach(function (c) { c.w = c.el.offsetWidth; c.h = c.el.offsetHeight; });
       placeLabels(false);
@@ -967,9 +1086,12 @@
     /* scrolling over a label zooms the scene like scrolling anywhere else */
     overlay.addEventListener('wheel', function (ev) { ev.preventDefault(); surface.dispatchEvent(new WheelEvent('wheel', ev)); }, { passive: false });
     if (controls) {
-      controls.addEventListener('start', function () { cancelGlide(); userMoved = true; st.view = 'user'; wake(); });
-      controls.addEventListener('change', function () { markMoved(); wake(); });
-      controls.addEventListener('end', function () { wake(); });
+      /* a press stops a glide; only a drag or a scroll that turns, pans or zooms makes the view the user's own, so
+         a click or a double-click on a part leaves the camera fitted (and a later close may refit it) */
+      var handling = false;
+      controls.addEventListener('start', function () { cancelGlide(); handling = true; wake(); });
+      controls.addEventListener('change', function () { if (handling) { userMoved = true; st.view = 'user'; } markMoved(); wake(); });
+      controls.addEventListener('end', function () { handling = false; wake(); });
     }
     function markMoved() { lastMove = performance.now(); moving = true; settlePending = true; needsRender = true; }
 
@@ -1110,7 +1232,7 @@
       }));
       outlineNav.replaceChildren(h('h2', { text: 'Outline of ' + (str(model.repo.name) || 'the repository') }), h('ul', { 'class': 'r3-ol' }, groups), h('h3', { text: 'Links' }), linkList);
     }
-    function revealOpen(id) { var chain = chainOf(model, id); dispatch({ type: 'open', open: st.open.concat(chain, [id]), sel: { type: 'part', id: id } }); }
+    function revealOpen(id) { var chain = chainOf(model, id); dispatch({ type: 'open', open: st.open.concat(chain, [id]), sel: { type: 'part', id: id }, zoom: true }); }
     function renderOutlineState() {
       var selId = st.sel && st.sel.type === 'part' ? st.sel.id : null;
       Object.keys(outlineItems).forEach(function (id) { if (id === selId) outlineItems[id].setAttribute('aria-current', 'true'); else outlineItems[id].removeAttribute('aria-current'); });
@@ -1139,11 +1261,11 @@
       /* the scope bar: breadcrumbs from the whole map to the innermost opened part */
       var chain = scopeChain();
       scopeBar.hidden = !chain.length;
-      scopeBar.replaceChildren.apply(scopeBar, chain.length ? [h('button', { 'class': 'r3-crumb', type: 'button', text: 'Whole map', 'data-scope': '', onclick: function () { dispatch({ type: 'open', open: [], sel: { type: 'part', id: chain[0] } }); } })].concat(
+      scopeBar.replaceChildren.apply(scopeBar, chain.length ? [h('button', { 'class': 'r3-crumb', type: 'button', text: 'Whole map', 'data-scope': '', onclick: function () { dispatch({ type: 'open', open: [], sel: { type: 'part', id: chain[0] }, zoom: true }); } })].concat(
         chain.map(function (id, i) {
           var last = i === chain.length - 1;
           return h('button', { 'class': 'r3-crumb', type: 'button', text: model.all[id].label, 'data-scope': id, 'aria-current': last ? 'location' : null,
-            onclick: function () { if (last) dispatch({ type: 'select', sel: { type: 'part', id: id } }); else dispatch({ type: 'open', open: st.open.filter(function (o) { return !isUnder(model, o, id); }), sel: { type: 'part', id: chain[i + 1] } }); } });
+            onclick: function () { if (last) dispatch({ type: 'select', sel: { type: 'part', id: id } }); else dispatch({ type: 'open', open: st.open.filter(function (o) { return !isUnder(model, o, id); }), sel: { type: 'part', id: chain[i + 1] }, zoom: true }); } });
         })) : []);
       renderHelp();
     }
@@ -1315,7 +1437,8 @@
     function frame(now) {
       raf = 0; counters.frames++;
       var dt = last ? clamp((now - last) / 1000, 0, .05) : 0; last = now;
-      var busy = false, moved = false;
+      var busy = false, moved = false, arrived = false;
+      if (morph) { arrived = stepMorph(now); moved = true; }
       if (glide) { stepGlide(now); moved = true; }
       if (controls && controls.update()) moved = true;
       if (flatMoved) { flatMoved = false; moved = true; }
@@ -1323,10 +1446,11 @@
       busy = handle.tick(dt, { flow: flowOn(), instant: !motionOn() }) || busy;
       if (busy || moved || needsRender) {
         needsRender = false;
-        if (renderer) { renderer.render(scene, camera); counters.drawCalls = renderer.info.render.calls; }
+        if (renderer) { if (morph && morph.old) renderDissolve(morph.k); else renderer.render(scene, camera); counters.drawCalls = renderer.info.render.calls; }
         counters.renders++;
         placeLabels(moved);
       } else counters.framesWhileIdle++;
+      if (arrived) finishMorph();
       if (settlePending) {
         var wait = lastMove + LB.settle - now;
         if (glide || moved) { /* wait for rest */ } else if (wait <= 0) { settle(); if (renderer) { renderer.render(scene, camera); counters.drawCalls = renderer.info.render.calls; } if (userMoved && camera) rememberView(); }
@@ -1353,7 +1477,7 @@
     new ResizeObserver(function () {
       sizeView();
       if (!sized) return;
-      if (!userMoved) setCamera(fitAll(), false); else { needsRender = true; settlePending = true; wake(); }
+      if (!userMoved && !zoomStack.length) setCamera(fitAll(), false); else { needsRender = true; settlePending = true; wake(); }
     }).observe(stage);
 
     /* ================================================================ start */
@@ -1464,7 +1588,7 @@
         focus: (function () { var f = focusOf(); return f ? { parts: Array.from(f.parts).sort(), links: Array.from(f.links).sort() } : null; })(),
         open: st.open.slice(), scope: scopeChain(), trace: st.trace ? { id: st.trace.id, dir: st.trace.dir } : null, kinds: Object.assign({}, st.kinds),
         help: st.help, search: { query: search.q, results: search.results.map(function (r) { return r.id; }) },
-        panel: st.panel, allStatic: st.allStatic, view: st.view, hash: location.hash, parts: Object.keys(plan.parts).length, links: plan.links.length };
+        panel: st.panel, allStatic: st.allStatic, view: st.view, hash: location.hash, parts: Object.keys(plan.parts).length, links: plan.links.length, morphing: !!morph };
     }
     function cameraState() {
       var v = currentView();
@@ -1506,7 +1630,7 @@
       pickAt: function (x, y) { var hit = pickAt(x, y); return !hit ? null : hit.type === 'part' ? { type: 'part', id: hit.id } : { type: 'run', id: hit.run.id, members: hit.run.members.slice(), bus: hit.run.bus }; },
       project: function (p) { var o = project(p, [0, 0, 0]); return [r4(o[0]), r4(o[1])]; },
       runPath: function (id) { if (!handle.runElement) return null; var e = handle.runElement(id); return e ? { d: e.getAttribute('d'), on: e.classList.contains('is-on'), off: e.classList.contains('is-off') } : null; },
-      counters: function () { return { sceneBuilds: counters.sceneBuilds, framesWhileIdle: counters.framesWhileIdle, drawCalls: counters.drawCalls, frames: counters.frames, renders: counters.renders }; },
+      counters: function () { return { sceneBuilds: counters.sceneBuilds, framesWhileIdle: counters.framesWhileIdle, drawCalls: counters.drawCalls, frames: counters.frames, renders: counters.renders, morphs: counters.morphs }; },
       tuning: function () { return JSON.parse(JSON.stringify(TUNING)); },
       tokens: function () { return JSON.parse(JSON.stringify(style.tokens)); },
       footprints: function () {
