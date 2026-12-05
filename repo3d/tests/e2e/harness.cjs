@@ -9,12 +9,17 @@ const { assemble } = require('./assemble.cjs');
 const OUT = path.join(__dirname, 'out');
 const PAGES = path.join(OUT, 'pages');
 const SHOTS = path.join(OUT, 'shots');
-const MAPS = ['saas', 'compiler', 'ml', 'firmware', 'dense', 'stress', 'minimal', 'shelves'];
+/* the dev maps, then real-world fixtures: maps of three public repositories, validated, under examples/ */
+const EXAMPLES = ['typst', 'poetry', 'excalidraw'];
+const MAPS = ['saas', 'compiler', 'ml', 'firmware', 'dense', 'stress', 'minimal', 'shelves'].concat(EXAMPLES);
 const THEMES = ['light', 'dark'];
 /* the 3D view, and the flat view that takes over without WebGL; the second element joins the URL state */
 const RENDERERS = [['webgl', ''], ['svg', 'webgl=0']];
 
-function loadMap(name) { return JSON.parse(fs.readFileSync(path.join(__dirname, 'maps', name + '.json'), 'utf8')); }
+function loadMap(name) {
+  const file = EXAMPLES.includes(name) ? path.join(__dirname, '..', '..', 'examples', name, 'repo_map.json') : path.join(__dirname, 'maps', name + '.json');
+  return JSON.parse(fs.readFileSync(file, 'utf8'));
+}
 
 /* write a page for a map (optionally changed first) and return its file path */
 function pageFor(name, opts = {}) {
@@ -94,4 +99,4 @@ async function screenOf(page, p) {
 
 function boxesOverlap(a, b) { return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]; }
 
-module.exports = { MAPS, THEMES, RENDERERS, loadMap, pageFor, launch, open, settled, hook, setHash, shot, emptySpot, screenOf, boxesOverlap, OUT };
+module.exports = { MAPS, EXAMPLES, THEMES, RENDERERS, loadMap, pageFor, launch, open, settled, hook, setHash, shot, emptySpot, screenOf, boxesOverlap, OUT };

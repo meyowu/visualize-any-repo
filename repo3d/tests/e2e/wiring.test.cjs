@@ -18,7 +18,7 @@ let browser;
 test.before(async () => { browser = await H.launch(); });
 test.after(async () => { await browser.close(); });
 
-for (const name of ['stress', 'dense']) {
+for (const name of ['stress', 'dense'].concat(H.EXAMPLES)) {
   for (const theme of H.THEMES) {
     test(`wiring: ${name}, ${theme}`, async () => {
       const t = await H.open(browser, name, 'theme=' + theme);
@@ -69,7 +69,8 @@ for (const name of ['stress', 'dense']) {
         assert.deepEqual(W.lit, []);
         /* selecting a part lights exactly the runs on the routes of its links */
         const routes = Object.fromEntries(links.map((l) => [l.id, l.route]));
-        const pick = name === 'dense' ? ['orders', 'log', 'graph'] : ['orders', 'apigw', 'x0'];
+        const busiest = () => Object.keys(seats).map((id) => [id, links.filter((l) => l.from === id || l.to === id).length]).sort((a, b) => b[1] - a[1] || (a[0] < b[0] ? -1 : 1)).slice(0, 3).map((x) => x[0]);
+        const pick = name === 'dense' ? ['orders', 'log', 'graph'] : name === 'stress' ? ['orders', 'apigw', 'x0'] : busiest();
         for (const id of pick) {
           await H.setHash(t.page, 'theme=' + theme + '&select=' + id);
           const lit = (await H.hook(t.page, 'wiring')).lit.sort();

@@ -24,7 +24,7 @@ async function riserSpacing(t) {
   return { min, pair, count: rs.length };
 }
 
-for (const name of ['stress', 'dense']) {
+for (const name of ['stress', 'dense'].concat(H.EXAMPLES)) {
   test(`${name}: risers stand apart on screen, and no tray is narrower than the minimum row`, async () => {
     const t = await H.open(browser, name, '');
     try {

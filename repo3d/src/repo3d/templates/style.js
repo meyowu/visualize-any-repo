@@ -21,7 +21,7 @@
       pitch: 2.35, depth: 2.7, thick: .22, corner: .62, rimW: .26, rimH: .12, wellCorner: .34,
       floorReach: 1.1, enclose: .12, rowZ: -.14, sweeps: 6, extFirst: 1.25, extStep: 1.9, extWant: 1.4,
       gapBase: 2.05, gapPerRail: .15, captionOff: .5, bracketAt: .45, probeClear: .5, probeRim: .35,
-      rowMax: 6, minRow: 5, spread: 1, riserGap: .42, riserSkew: .8, riserMargin: .45
+      rowMax: 6, minRow: 5, spread: 2.6, aspect: .7, riserGap: .42, riserSkew: .8, riserMargin: .45
     },
     drill: {
       child: .72, pitch: 1.7, tab: .5, tabPad: .16, wellGap: .3, wellEnd: .3, wellInset: .06, nestInset: .14, lip: .05, lipW: .09,
@@ -202,7 +202,17 @@
     function slotLen(q, pitch) { return q.open ? wellLen(q) + 2 * D.wellGap : pitch; }
     /* a short row spreads out over the tray (up to `spread` pitches apart) so that its parts, their labels and
        the risers that serve them have room beside each other instead of bunching in the middle */
-    var rowPitch = function (r) { return r.length > 1 ? S.pitch * clamp((S.minRow - 1) / (r.length - 1), 1, S.spread) : S.pitch; };
+    /* a tall stack gets wider trays, so that a map of many thin layers reads across the page rather than as a
+       column: the floor is at least `aspect` times the stack's height (estimated from the rails it will need) */
+    var railGuess = trays.map(function () { return {}; });
+    links.forEach(function (l) {
+      var a = P[l.from].tray, b = P[l.to].tray, key = Math.min(a, b) + ':' + Math.max(a, b) + ':' + l.kind;
+      railGuess[a][key] = true; railGuess[b][key] = true;
+    });
+    var guessRails = railGuess.reduce(function (m, o) { return Math.max(m, Object.keys(o).length); }, 0);
+    var tallHalf = S.aspect * (trays.length - 1) * (S.depth * Math.tan(rad(C.el)) + S.gapBase + S.gapPerRail * guessRails) / 2 - S.floorReach;
+    var minHalf = Math.max((S.minRow - 1) * S.pitch / 2, tallHalf);
+    var rowPitch = function (r) { return r.length > 1 ? clamp(2 * minHalf / (r.length - 1), S.pitch, S.pitch * S.spread) : S.pitch; };
     var rowLen = function (r) { var p = rowPitch(r); return r.reduce(function (s, q) { return s + slotLen(q, p); }, 0); };
     var rows = trays.map(function (t) { return t.row; });
     function placeRow(r, order, shift) {
@@ -217,7 +227,7 @@
     var rowHalf = 0;
     rows.forEach(function (r) { if (r.length) rowHalf = Math.max(rowHalf, (rowLen(r) - rowPitch(r)) / 2); });
     /* rows slide only as far as the widest row allows, so parts stay central on a tray that is long for the risers */
-    var WX0 = Math.max(rowHalf, (S.minRow - 1) * S.pitch / 2) + S.floorReach;
+    var WX0 = Math.max(rowHalf, minHalf) + S.floorReach;
     rows.forEach(function (r) { placeRow(r, r.map(function (_, i) { return i; }), 0); });
     for (var sweep = 0; sweep < S.sweeps; sweep++) {
       var ks = rows.map(function (_, k) { return k; });

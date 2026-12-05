@@ -681,30 +681,69 @@
       captions.forEach(function (c) { c.w = c.el.offsetWidth; c.h = c.el.offsetHeight; });
       placeLabels(false);
       var W = stage.clientWidth, H = stage.clientHeight, E = LB.edge, sr = stage.getBoundingClientRect();
-      var placed = captions.map(function (c) { return c.box; });
-      [brand, scopeBar, controlsBar, legend].forEach(function (el) { var b = el.getBoundingClientRect(); if (b.width) placed.push([b.left - sr.left, b.top - sr.top, b.right - sr.left, b.bottom - sr.top]); });
-      Object.keys(backs).forEach(function (id) { var b = backs[id].el.getBoundingClientRect(); if (b.width) placed.push([b.left - sr.left, b.top - sr.top, b.right - sr.left, b.bottom - sr.top]); });
+      /* what a label must not cover, each with a name so that a label that gives way can say why */
+      var placed = captions.map(function (c, i) { var b = c.box.slice(); b.what = 'caption ' + model.layers[plan.captions[i].index].id; return b; });
+      [[brand, 'title'], [scopeBar, 'scope bar'], [controlsBar, 'controls'], [legend, 'legend']].forEach(function (e) {
+        [].forEach.call(e[0].children.length ? e[0].children : [e[0]], function (el) {
+          var b = el.getBoundingClientRect(); if (!b.width) return;
+          var box = [b.left - sr.left, b.top - sr.top, b.right - sr.left, b.bottom - sr.top]; box.what = e[1]; placed.push(box);
+        });
+      });
+      Object.keys(backs).forEach(function (id) { var b = backs[id].el.getBoundingClientRect(); if (b.width) { var box = [b.left - sr.left, b.top - sr.top, b.right - sr.left, b.bottom - sr.top]; box.what = 'back control'; placed.push(box); } });
       var f = focusOf(), tourIds = focusIds(), selId = st.sel && st.sel.type === 'part' ? st.sel.id : null;
       var prio = function (r) {
         var n = model.all[r.id];
         return (r.id === selId ? 100 : 0) + (tourIds[r.id] ? 40 : 0) + (f && f.parts.has(r.id) ? 20 : f ? -20 : 0) + (n.hasEntry ? 6 : 0) + (n.weight || 0) * 5 - (n.isExternal ? 2 : 0) - (r.q.depth || 0);
       };
       var lift = LB.gap * labelQ, SL = LB.slots;
-      Object.keys(labels).map(function (id) { return labels[id]; }).sort(function (a, b) { return prio(b) - prio(a) || (a.id < b.id ? -1 : 1); }).forEach(function (r) {
-        var pinned = r.id === selId || !!tourIds[r.id], found = null, cur = r.slot || 0;
+      var boxAt = function (r, k) {
+        var sl = SL[k], dx = sl[0] * (r.w + LB.slotPadX), dy = sl[1] * (r.h + LB.slotPadY);
+        var x0 = r.sx - r.w / 2 + dx - LB.box[0], y0 = r.sy - r.h - lift + dy - LB.box[1], box = [x0, y0, x0 + r.w + 2 * LB.box[0], y0 + r.h + 2 * LB.box[1]];
+        box.slot = k; box.dx = dx; box.dy = dy; box.id = r.id; box.what = 'label ' + r.id;
+        return box;
+      };
+      var blocker = function (box) {
+        if (box[0] < E || box[2] > W - E || box[1] < E || box[3] > H - E) return 'the edge of the view';
+        for (var i = 0; i < placed.length; i++) { var b = placed[i]; if (box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]) return b.what; }
+        return null;
+      };
+      var put = function (r, box) { r.slot = box.slot; r.dx = box.dx; r.dy = box.dy; r.hidden = false; r.why = null; r.box0 = box; placed.push(box); };
+      var all = Object.keys(labels).map(function (id) { return labels[id]; }).sort(function (a, b) { return prio(b) - prio(a) || (a.id < b.id ? -1 : 1); });
+      /* first pass, by priority: the label's current slot, then the others (only the near ones when far out) */
+      var left = [];
+      all.forEach(function (r) {
+        var pinned = r.id === selId || !!tourIds[r.id], cur = r.slot || 0, found = null;
+        r.hidden = true; r.why = null; r.box0 = null;
+        if (r.off) { r.why = 'behind the camera'; return; }
         var order = [cur].concat(SL.map(function (_, i) { return i; }).filter(function (i) { return i !== cur; }));
         if (far && !pinned) order = order.filter(function (i) { return i < LB.farSlots; });
-        for (var i = 0; i < order.length && !found; i++) {
-          var sl = SL[order[i]], dx = sl[0] * (r.w + LB.slotPadX), dy = sl[1] * (r.h + LB.slotPadY);
-          var x0 = r.sx - r.w / 2 + dx - LB.box[0], y0 = r.sy - r.h - lift + dy - LB.box[1], box = [x0, y0, x0 + r.w + 2 * LB.box[0], y0 + r.h + 2 * LB.box[1]];
-          var clash = box[0] < E || box[2] > W - E || box[1] < E || box[3] > H - E || placed.some(function (b) { return box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]; });
-          if (!clash) found = { slot: order[i], dx: dx, dy: dy, box: box };
-        }
-        if (!found && pinned) found = { slot: 0, dx: 0, dy: 0, box: null };
-        r.hidden = !found || r.off;
-        if (found) { r.slot = found.slot; r.dx = found.dx; r.dy = found.dy; if (!r.hidden && found.box) placed.push(found.box); }
-        r.el.classList.toggle('is-hidden', r.hidden);
+        for (var i = 0; i < order.length && !found; i++) { var bx = boxAt(r, order[i]); if (!blocker(bx)) found = bx; }
+        if (found) put(r, found);
+        else if (pinned) { r.slot = 0; r.dx = 0; r.dy = 0; r.hidden = false; }
+        else left.push(r);
       });
+      /* second pass: a label that found no room tries every slot, then asks one placed label of lower priority
+         to step to another free slot. Only a label that truly cannot be placed gives way, and it says why. */
+      left.forEach(function (r) {
+        var k, bx, why = null;
+        for (k = 0; k < SL.length; k++) { bx = boxAt(r, k); if (!blocker(bx)) { put(r, bx); return; } }
+        for (k = 0; k < SL.length; k++) {
+          bx = boxAt(r, k);
+          var hits = placed.filter(function (b) { return bx[0] < b[2] && bx[2] > b[0] && bx[1] < b[3] && bx[3] > b[1]; });
+          if (bx[0] < E || bx[2] > W - E || bx[1] < E || bx[3] > H - E) { why = why || 'the edge of the view'; continue; }
+          if (hits.length !== 1 || !hits[0].id || hits[0].id === selId || tourIds[hits[0].id]) { why = why || (hits[0] ? hits[0].what : null); continue; }
+          var o = labels[hits[0].id], oi = placed.indexOf(hits[0]);
+          placed.splice(oi, 1); placed.push(bx);
+          var moved = null;
+          for (var j = 0; j < SL.length && !moved; j++) { if (j === hits[0].slot) continue; var ob = boxAt(o, j); if (!blocker(ob)) moved = ob; }
+          placed.pop();
+          if (moved) { placed.splice(oi, 0, moved); o.slot = moved.slot; o.dx = moved.dx; o.dy = moved.dy; o.box0 = moved; put(r, bx); return; }
+          placed.splice(oi, 0, hits[0]);
+          why = why || hits[0].what;
+        }
+        r.why = why || 'no room';
+      });
+      all.forEach(function (r) { r.el.classList.toggle('is-hidden', r.hidden); });
       placeLabels(false); labelClasses(); needsRender = true;
     }
     function labelClasses() {
@@ -968,7 +1007,7 @@
     function renderChrome() {
       var repo = model.repo;
       var eyebrow = [repo.archetype, repo.revision ? 'rev ' + repo.revision : ''].filter(Boolean).join(' · ');
-      brand.replaceChildren(eyebrow ? h('small', { text: eyebrow }) : null, h('h1', { text: str(repo.name) || 'Repository' }), repo.tagline ? h('p', { text: repo.tagline }) : null);
+      brand.replaceChildren(eyebrow ? h('small', { text: eyebrow }) : null, h('h1', { text: str(repo.name) || 'Repository' }), repo.tagline ? h('p', { text: repo.tagline, title: repo.tagline }) : null);
       tourBtn.setAttribute('aria-pressed', String(!!st.tour));
       viewSeg.hidden = !camera;
       [].forEach.call(viewSeg.children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.view === st.view)); });
@@ -1052,7 +1091,8 @@
       else if (sel && sel.type === 'bus') kids = kids.concat(busView(plan.busById[sel.id]));
       else {
         var rs = repo.stats, langs = rs ? arr(rs.languages) : [];
-        kids.push(section(null, h('div', { 'class': 'r3-eyebrow', text: str(repo.archetype) || 'Repository' }), h('h2', { text: str(repo.tagline) || str(repo.name) }), repo.purpose ? h('p', { text: repo.purpose }) : null));
+        /* the tagline already stands under the name at the top left: the overview leads with the purpose */
+        kids.push(section(null, h('div', { 'class': 'r3-eyebrow', text: 'Overview' }), h('h2', { text: str(repo.name) || 'Repository' }), repo.purpose ? h('p', { text: repo.purpose }) : repo.tagline ? h('p', { text: repo.tagline }) : null));
         var cells = []; if (rs) cells.push([fmt(rs.files), 'files'], [fmt(rs.lines), 'lines']);
         cells.push([String(model.tops.length), 'parts'], [String(model.edges.length), 'links']);
         kids.push(stats(cells));
@@ -1077,6 +1117,8 @@
           h('button', { 'class': 'r3-btn', type: 'button', 'aria-pressed': String(st.allStatic), text: st.allStatic ? 'Show the heaviest only' : 'Show all', onclick: function () { dispatch({ type: 'allStatic' }); } })));
       }
       inspector.replaceChildren.apply(inspector, kids.filter(Boolean));
+      /* a row's note gives way to the name beside it: cut short, with the whole of it on hover */
+      [].forEach.call(inspector.querySelectorAll('.r3-row em'), function (e) { e.title = e.textContent; });
       inspector.scrollTop = 0;
     }
     function partView(n) {
@@ -1274,7 +1316,7 @@
     function labelMetrics() {
       var items = Object.keys(labels).map(function (id) {
         var r = labels[id];
-        return { id: id, visible: !r.hidden, dim: r.el.classList.contains('is-dim'), slot: r.slot, leader: !r.hidden && r.slot !== 0, scale: labelQ,
+        return { id: id, visible: !r.hidden, why: r.hidden ? r.why || null : null, dim: r.el.classList.contains('is-dim'), slot: r.slot, leader: !r.hidden && r.slot !== 0, scale: labelQ,
           fontPx: r4(parseFloat(getComputedStyle(r.el).fontSize)), box: r.box ? r.box.map(r4) : null, anchor: [r4(r.sx), r4(r.sy)], centre: [r4(r.cx), r4(r.cy)] };
       });
       return { zoomRatio: r4(viewScale), scale: labelQ, visible: items.filter(function (i) { return i.visible; }).length, faded: items.filter(function (i) { return i.visible && i.dim; }).length,
