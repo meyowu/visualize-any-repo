@@ -1,121 +1,162 @@
 ---
 name: repo3d
-description: >-
-  Turn any code repository into one offline, interactive 3D architecture explorer with guided tours
-  (repo3d: layers as a stack of soft trays, parts as controls, links wired as shared rails and risers).
-  Use this skill whenever the user wants to visualize, map, diagram or explain how a codebase fits
-  together, wants onboarding material or an architecture overview for a repository, mentions repo3d or
-  "the 3D repo skill", or wants to build, continue, test or review the repo3d tool itself. The repo3d
-  tool is built from the specification bundled here; if it does not exist yet in the workspace, this
-  skill is how it gets built.
+description: "Map a repository's architecture into an interactive offline 3D explorer with guided tours. Use when asked to visualize, map, diagram or explain how a codebase fits together, or to produce onboarding material for a repository."
 ---
 
 # repo3d
 
-repo3d turns a locally cloned repository into a single HTML file that works offline: a 3D picture of
-the repository's architecture (5 to 120 named parts on 1 to 6 layers, the links between them, where to
-look in the real files) with guided tours for newcomers.
+You write one file, `repo_map.json`: the layers, parts, links and tours of a repository, each link
+citing a real line of code. The CLI checks it against the tree and builds one offline HTML page. The
+scanner gives facts; the meaning is yours, and every claim must be checkable.
 
-Three owners meet in one file, `repo_map.json`. A scanner owns the facts (files, lines, imports). An
-author, usually you, owns the meaning (what the parts are, how they talk, why). A fixed template owns
-the look. Keeping them apart is the whole design: it is why the output can be trusted (every claim cites
-code that is checked) and why two repositories look like the same product.
+The CLI ships inside this skill and needs only Python 3.11 or later: run
+`python3 <this skill's folder>/scripts/repo3d.py <command> ...`. Below, `repo3d` stands for that
+command. Never `pip install repo3d` from a package index: a package of that name there is someone
+else's. Every command prints one JSON object `{ok, command, outputs, warnings, errors}`; exit 0 is
+ok, 1 a failed check, 2 a usage or I/O error. The schema is `references/schema.md`; read its budgets
+before writing. `references/example-map.json` is a real, validated map (Poetry) to learn the shape from.
+Write `repo_map.json` and the built page into the repository being mapped (or wherever the user
+asks), never into this skill's folder.
 
-This skill bundles the full specification and a reference implementation of the look:
+## The workflow
 
-| File | What it is | When to read it |
+**1. Orient.** Read the README, the top-level manifests, the directory listing and any architecture
+notes (`docs/dev/architecture.md`, `CONTRIBUTING.md`). Then:
+
+    repo3d scan --root <repo> --out /tmp/scan.json
+
+Read `coverage` and `warnings` first. `coverage.not_understood_share` is the share of source files no
+extractor read (SCSS, HTML, unknown languages): absence of links there means nothing. `excluded`
+says what was kept out (generated, vendored, `fixture_manifests`). Then skim `units`,
+`links`, `isolated_units`, `runtime_leads` and `external_deps`. Use `--scope <dir>` to map one product
+of a monorepo.
+
+**2. Choose the frame.** Pick an archetype (CLI tool, Application, Language toolchain, Service system,
+Library or SDK, ...; presets in the schema) and name 1 to 6 layers, surface first, in the project's
+own words ("Parse", "Evaluate", "Export" for a compiler; not "Layer 3"). To see what the code
+suggests:
+
+    repo3d derive --root <repo> --suggest-layers [map.json]
+
+It breaks light cycles first and lists the edges it left out under `set_aside`. Every set-aside edge
+that your frame keeps upside down will become a `lint.inversion`.
+
+**3. Name the parts.** 5 to 12 top-level parts in a maintainer's whiteboard language, each owning
+real paths. Split anything over about a third of the code into 2 to 12 children (depth at most 3).
+Ownership is by longest path prefix, so a part may own `packages/editor/` while sibling parts own
+`packages/editor/actions/` and `packages/editor/renderer/`: that is how to split one huge package by
+domain. Declare what you leave out in `repo.unmapped` with a reason; at least 90 % of source files
+must be owned or declared.
+
+**4. Find the links static analysis missed.** Work through `isolated_units` and `runtime_leads`, and
+read the driver code: tables of function pointers, trait objects, plugin registries, event emitters,
+HTTP and sockets do not show up as imports. For each link open the file, confirm it, and cite it:
+
+    {"from": "cli", "to": "compiler", "kind": "call", "label": "compiles the document",
+     "evidence": {"path": "crates/typst-cli/src/compile.rs", "line": 350,
+                  "match": "typst::compile::<PagedDocument>(world)"}}
+
+`match` is a literal 3 to 120 characters copied from the cited line or the two lines on either side.
+Take line numbers from `grep -n`, never from memory. `call` means `from` invokes `to`; `data` means data
+flows from `from` to `to`. If you cannot confirm a link, leave it out.
+
+**5. Place the outside world.** Up to 8 externals, only systems the code talks to, each with at least
+one evidenced link. Name hosts and environment variable names in `location`, never their values.
+
+**6. Write tours.** One is required: the main path (a request, a build, a compile, a drawing). Useful
+second and third: "where to make your first change" and "how it ships". 2 to 10 steps of two or three
+sentences, each lighting 1 to 4 parts. Say only what you have read in the code.
+
+**7. Close the loop.**
+
+    repo3d derive --root <repo> map.json        # writes revision, stats, inferred roles, static edges
+    repo3d validate --root <repo> map.json      # schema, budgets, structure, grounding, lints
+
+Fix every error by correcting the claim or removing it, never by deleting evidence or loosening text
+to get past a check. Re-run both. Stop after five rounds and report what remains. `repo3d check
+--root <repo> map.json` does both without writing and fails on drift; use it on an existing map.
+
+**8. Build and review.**
+
+    repo3d build map.json --out <dir>           # <dir>/<slug>.repo3d.html, one offline file
+
+Open it in a browser if you have one, and check:
+- Does the first screen tell a newcomer what this repository is (title, tagline, layer names)?
+- Is any part a junk drawer (a grab bag with no single job)?
+- Does each tour step match what the code does? Re-read the cited functions.
+- Select the busiest part: can you defend every route it lights?
+
+Headless review works: the page exposes `window.__r3d` (`state()`, `links()`, `labelMetrics()`,
+`seating()`, `wiring()`), and URL hashes such as `#select=<id>`, `#tour=2.3` and `#theme=dark` open a
+given view. Fix the map until the review passes.
+
+**9. Hand over.** Write authored text in the user's language and set `repo.lang`. Report:
+- the output path, and the commit the map was grounded on;
+- the coverage figure and the lints left standing, each with why it is true;
+- the three claims you are least sure of, with what would settle them.
+
+When a `repo_map.json` already exists, update it: keep ids stable, run `check` to see what drifted,
+then `derive` and change only what the code changed.
+
+## Errors and what to do
+
+| Code | Meaning | Do this |
 |---|---|---|
-| `references/spec.md` | The build prompt: model, CLI, schema, studio requirements, the style, tests, milestones. About 800 lines with a contents list at the top. | Before building anything; and §2, §5 and §10 before authoring a map |
-| `assets/reference/neumorph.html` | The built reference page. Opens from `file://`, no network. | To see the target look and behaviour |
-| `assets/reference/style-neumorph.js` | The style: tokens, light, the stack, the eight controls, the wiring plan | When building the studio; port it, do not redesign it |
-| `assets/reference/core.js`, `core.css` | A preview engine and its chrome: camera, labels, inspector, tours | Same; a preview, not the product (see spec §8.10) |
-| `assets/reference/samples.js` | Five sample maps in the schema's shape, one deliberately dense | As examples of good maps and as seeds for test fixtures |
-| `assets/reference/shell.html` | The page the reference is assembled into | To see how the pieces are inlined |
-| `assets/reference/vendor/` | The pinned three.js bundle, its SHA-256 and licence | Vendor it into the tool as is; it is the bundle spec §6 asks for |
+| `schema.unknown_key`, `schema.missing_key`, `schema.type` | Shape is wrong | Compare with `references/schema.md`; `path` names the spot |
+| `schema.match` | `match` under 3 characters or spans lines | Copy a longer single-line fragment |
+| `budget.label`, `budget.edge_label` | Label over 24 (edge 40) columns | Shorten; say more in `summary` |
+| `budget.text` | Summary 200, tagline 120, purpose 400, step body 320, responsibility 120 | Count before writing; cut words, not facts |
+| `budget.top_nodes`, `budget.children` | Over 12 parts; or exactly 1 child | Group into children; a part has 0 or 2 to 12 children |
+| `struct.child_path_outside` | A child path is not inside a parent path | See the first pitfall below |
+| `struct.empty_layer` | A layer has no part | Remove the layer or move a part onto it |
+| `struct.external_unlinked` | An external with no authored link | Cite the call, or drop the external |
+| `struct.ancestor_link`, `struct.duplicate_edge` | Link to own ancestor; same `(from, to, kind)` twice | Link the siblings instead; keep one |
+| `secret.credential` | `match` or `note` looks like a key | Cite another line; never copy secrets |
+| `ground.match_not_found`, `ground.line_range` | The text is not within two lines of `line` | `grep -n` again; the line moved |
+| `ground.path_missing`, `ground.path_empty` | A path does not exist, or owns no listed file | Fix the path; ignored files are not listed |
+| `ground.coverage` | Under 90 % of source files owned or unmapped | Map them, or add `repo.unmapped` entries with reasons |
+| `drift.derived` | (`check`) derived fields are stale | Run `derive`, then re-read the claims it touches |
+| `usage`, `io` | Exit 2: bad flag or path | Read `message`; nothing was checked |
 
-## First, find out which situation you are in
+Lints are warnings. `lint.inversion`: a `call` or static link from a lower layer to a higher one;
+keep it if the coupling is real and say why in the report, or reconsider the layer. `lint.unlinked`:
+a part with no link at all. `lint.junk_drawer`: a childless part with over half the source.
+`lint.vague_label`: `utils`, `common`, `shared`, `helpers`, `misc` and friends; name the content
+("Constants and events"). `lint.tour_without_entry`: no step reaches a part with an entry point.
+`lint.crowded_layer`: more than six parts on one layer.
 
-The tool is not published anywhere. Do not `pip install repo3d` or `uvx repo3d` from a public index: a
-package of that name there is someone else's. Look in the workspace instead.
+## Pitfalls met on real repositories
 
-1. **The tool exists and works.** A `repo3d` command is on the path, or the workspace has a source tree
-   with `src/repo3d/cli.py` whose tests pass. Go to *Map a repository*.
-2. **The tool is partly built.** There is a source tree but milestones are missing or tests fail. Go to
-   *Build the tool* and resume at the first milestone that is not green.
-3. **Nothing exists yet.** Say so plainly before doing anything else: the user may have asked for a
-   picture of their repository and building the tool first is days of agent work, not minutes. Tell
-   them what exists (the specification and the look, both final) and what does not (the tool), and
-   start the build only once they have said to. If they only want to see the look, open or send them
-   `assets/reference/neumorph.html`.
+These are the mistakes made while mapping Poetry, Typst and Excalidraw:
 
-## Build the tool
-
-Read `references/spec.md` from start to finish before writing code. Its sections interlock: the
-budgets in §5 are what make the layout in §8 fit, the hooks in §9 are what make §7 testable, and the
-wiring rule in §7.2 only makes sense with the geometry in §8.6. Skimming produces a tool that passes
-its own tests and misses the point.
-
-Work in the order of spec §11, and do not start a milestone while the previous one has failing tests.
-The order is chosen so that every later stage has something real to stand on:
-
-1. Schema document, fixture maps, validator
-2. Scanner (manifests, then imports) with fixture repositories, signals, coverage
-3. Derive, build, audit, vendor pinning, content security policy
-4. Studio core: the stack, parts, the wiring plan and buses, inspector, themes, QA hooks
-5. Label engine, camera ownership, tours
-6. Drill-down, shelves, search, keyboard, URL state, the flat SVG view, DOM outline
-7. The full browser suite on every fixture; stress and minimal cases; the performance budget
-8. Card, the tool's own `SKILL.md`, README with screenshots
-
-Things that matter more than they look, and why:
-
-- **The look is decided.** Port `assets/reference/style-neumorph.js` and the chrome rules of spec §8.
-  One material, one accent, one signal colour, raised or pressed, focus by accent instead of fading.
-  Each of these was arrived at by trying the alternative (spec Appendix B); a "small improvement" to
-  the palette or an extra colour per role undoes the style.
-- **Links are wired as buses**, never strung from part to part. This is the difference between a map
-  that stays readable at sixty links and a thicket. Spec §7.2 says what a bus means; §8.6 gives the
-  plan step by step.
-- **The template never learns about a repository.** If one repository looks wrong, fix its map or fix
-  the engine for everyone. A template edited for one repository quietly breaks the promise that the
-  output is the same product everywhere.
-- **No evidence, no claim.** The validator checks that a cited line really contains the cited text. Do
-  not weaken that check to get a fixture through; fix the fixture.
-- **Offline is enforced by the browser**, through the content security policy in the output, and the
-  build is byte-for-byte repeatable. Both are tested; neither is optional.
-- **The reference is a preview.** Spec §8.10 lists what it shows and what is only specified (the open
-  part, shelves, the flat view, the card, instanced wiring). Where the reference's look and the spec
-  disagree, the reference wins; where its behaviour and spec §7 disagree, the spec wins.
-
-At the end of each working session report: which milestones are green, which tests fail and why, every
-place the build departs from the specification with the reason, and what comes next.
-
-## Map a repository
-
-Once the tool exists, this is the everyday use. The tool's own `SKILL.md` (spec §10) is the full
-workflow; in short:
-
-1. **Orient.** Read the README, the top-level manifests and the directory listing. Run `repo3d scan`.
-   Read `coverage` and `warnings` first: they say how far the static picture can be trusted.
-2. **Choose the frame.** Pick the archetype and name 1 to 6 layers, surface to foundation, in the
-   project's own words (presets in spec §2.1).
-3. **Name the parts.** 5 to 12 top-level parts in the language a maintainer would use at a whiteboard,
-   each owning real paths and given one of the eight roles (spec §2.2). Split anything over about a
-   third of the repository into children. Say what is deliberately left out.
-4. **Find the links static analysis missed.** Work through `isolated_units` and `runtime_leads`. Open
-   the file, confirm the link, record `path`, `line` and `match`. A link you cannot cite is left out,
-   not softened.
-5. **Place the outside world.** Up to 8 external systems the code really talks to, each with a cited
-   link.
-6. **Write tours.** One is required: the main path through the system (a request, a build, a training
-   run, a control loop). Each step is two or three sentences and lights up 1 to 4 parts.
-7. **Close the loop.** `repo3d derive`, then `repo3d validate --root`. Fix each error by correcting or
-   removing the claim. Stop after five rounds and report what remains.
-8. **Build and review.** `repo3d build`, open the file, and check: does the first screen tell a
-   newcomer what this repository is; is any part a junk drawer; does the tour match the code; select
-   the busiest part and check that every route it lights is a link you can defend.
-9. **Hand over.** Give the output path, the three least certain claims, the lints left standing and the
-   coverage figure. Write the map's text in the user's language and set `repo.lang`.
-
-When a `repo_map.json` already exists, update it rather than starting again: keep ids stable, run
-`repo3d check` to find what drifted, and change only what the code changed.
+- **A child owns part of its parent, never all of it.** A child's path must lie strictly below one of
+  its parent's paths, except that a parent with several paths (`[a/, b/]`) may have a child owning one
+  of them whole (`a/`). A parent with the single path `a/` cannot have a child owning `a/`: give the
+  children subdirectories (`a/src/`), or drop the children.
+- **Summaries run long.** Several first drafts broke the 200-character limit. Write tight, then check.
+- **Static edges carry no evidence.** `derive` appends `{from, to, kind: "static", weight}` edges and
+  rewrites them on every run. A script that edits authored edges must skip `kind == "static"`.
+- **`data` points along the flow.** "Kit reads files from disk" is `disk → kit` as data, or
+  `kit → disk` as a call; it is not `kit → disk` as data. A `data` link is never linted and does not
+  count for `--suggest-layers`, so a wrong direction slips through unnoticed.
+- **Tours must be checked line by line.** Drafts claimed that PyPI is always consulted last (it is
+  only added when no primary source is configured), that a stale lock file is re-solved (it is an
+  error), and that pip installs the packages (wheels are unpacked by pypa/installer). Each was
+  plausible and wrong. Read the function before writing the sentence, especially about order,
+  fallbacks and failure.
+- **Inversions from type imports are real couplings.** A type, an exception class or a shared
+  `types.ts` imported up the stack shows as a static edge and a lint. Do not move parts to hide it.
+  Keep the frame if it is right, and list the standing lints with the coupling behind each. Putting the
+  sub-parts of one tightly coupled package on the same layer avoids a lint per sub-part.
+- **Runtime wiring is invisible to the scanner.** Typst's phases call each other through a table of
+  function pointers; its compiler reads files through a `World` trait object. Cite the call site
+  (`(engine.library.routines.realize)(`) and say in the note where the pointer is filled in.
+- **A stray file breaks coverage.** A shell hook (`.husky/pre-commit`) or a build script counts as
+  source. Unmap it with a reason rather than inventing a part for it.
+- **Committed config can hold credentials.** An `.env.production` with a public API key is still not
+  something to quote. Cite the variable name.
+- **Pre-check citations before `validate`.** A ten-line script that opens each cited file and looks for
+  `match` within two lines of `line` saves whole rounds of the fix loop.
+- **The scanner's own blind spots.** Check `coverage.languages` for files read by no extractor (SCSS,
+  HTML), and leads that are noise (a regular expression mentioning `SQS` is a `queue` lead). Leads
+  are where to look, never conclusions.

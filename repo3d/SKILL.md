@@ -103,7 +103,7 @@ then `derive` and change only what the code changed.
 | `budget.label`, `budget.edge_label` | Label over 24 (edge 40) columns | Shorten; say more in `summary` |
 | `budget.text` | Summary 200, tagline 120, purpose 400, step body 320, responsibility 120 | Count before writing; cut words, not facts |
 | `budget.top_nodes`, `budget.children` | Over 12 parts; or exactly 1 child | Group into children; a part has 0 or 2 to 12 children |
-| `struct.child_path_outside` | A child path is not strictly below a parent path | See the first pitfall below |
+| `struct.child_path_outside` | A child path is not inside a parent path | See the first pitfall below |
 | `struct.empty_layer` | A layer has no part | Remove the layer or move a part onto it |
 | `struct.external_unlinked` | An external with no authored link | Cite the call, or drop the external |
 | `struct.ancestor_link`, `struct.duplicate_edge` | Link to own ancestor; same `(from, to, kind)` twice | Link the siblings instead; keep one |
@@ -125,9 +125,10 @@ a part with no link at all. `lint.junk_drawer`: a childless part with over half 
 
 These are the mistakes made while mapping Poetry, Typst and Excalidraw (`examples/`):
 
-- **A child may not own exactly one of its parent's paths.** A parent with paths `[a/, b/]` cannot
-  have children owning `a/` and `b/`: equal is not inside. Give the children subdirectories (`a/src/`),
-  or drop the children. A file listed on the parent may not be listed again on a child.
+- **A child owns part of its parent, never all of it.** A child's path must lie strictly below one of
+  its parent's paths, except that a parent with several paths (`[a/, b/]`) may have a child owning one
+  of them whole (`a/`). A parent with the single path `a/` cannot have a child owning `a/`: give the
+  children subdirectories (`a/src/`), or drop the children.
 - **Summaries run long.** Several first drafts broke the 200-character limit. Write tight, then check.
 - **Static edges carry no evidence.** `derive` appends `{from, to, kind: "static", weight}` edges and
   rewrites them on every run. A script that edits authored edges must skip `kind == "static"`.

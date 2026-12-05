@@ -5,22 +5,21 @@ interactive 3D architecture explorer with guided tours.
 
 ## Where things stand
 
-1. **The build prompt is final** — [`PROMPT.md`](PROMPT.md). It holds for any repository (authored
-   layers, eight position-free roles, a scanner that degrades instead of refusing, citations that are
-   checked against the code) and it now fixes the look: §8 specifies the chosen style, tokens to
-   geometry. Appendix A lists every change from v1; Appendix B records what was tried and dropped on the
-   way to the style.
-2. **The chosen style is Neumorph** — one soft material, one accent, layers as a stack of trays, links
-   wired as buses. Its reference implementation is [`previews/src/style-neumorph.js`](previews/src/style-neumorph.js);
-   the built page is `previews/dist/neumorph.html`.
-3. **Kept for the record** — the four earlier candidates (Atelier, Blueprint, Diorama, Orrery) and the
-   catalogue of one hundred interface styles, [`previews/ui-styles.html`](previews/ui-styles.html), from
-   which Neumorph (number 54) was picked. They are not part of the specification.
-4. **It is installable as a skill** — [`.claude/skills/repo3d/`](.claude/skills/repo3d/SKILL.md) carries
-   the prompt, the reference implementation of the look and the pinned three.js bundle. See
+1. **repo3d is built** — [`repo3d/`](repo3d/README.md): the CLI (`scan`, `derive`, `validate`, `check`,
+   `build`; Python standard library only) and the studio page it builds. Both test suites run in this
+   repository; see [`repo3d/README.md`](repo3d/README.md).
+2. **It has been run on three real repositories** — Poetry, Typst and Excalidraw, mapped end to end with
+   the agent workflow and checked against their code: [`repo3d/examples/`](repo3d/examples/README.md).
+3. **It is installable as a skill** — [`.claude/skills/repo3d/`](.claude/skills/repo3d/SKILL.md) carries
+   the workflow and the tool itself, so it works on any repository. See
    [Installing the skill](#installing-the-skill).
-5. **Next** — invoke the skill to build `repo3d` itself. The tool does not exist yet; the skill says so
-   and asks before it starts.
+4. **The specification** — [`PROMPT.md`](PROMPT.md), the build prompt the tool was built from. §8
+   specifies the look; Appendix B records what was tried and dropped on the way to it.
+5. **Kept for the record** — the style previews in [`previews/`](previews/): the chosen Neumorph and four
+   earlier candidates, and the catalogue of one hundred interface styles,
+   [`previews/ui-styles.html`](previews/ui-styles.html), from which Neumorph (number 54) was picked.
+
+![Excalidraw mapped by repo3d: four trays, parts on raised keys, links wired as buses](repo3d/examples/excalidraw/screenshot.jpg)
 
 ## Installing the skill
 
@@ -32,8 +31,9 @@ interactive 3D architecture explorer with guided tours.
 python3 tools/pack_skill.py --pack dist
 ```
 
-`SKILL.md` in the skill folder is written by hand. Everything else there is a copy of a file that has its
-home elsewhere in this repository (`PROMPT.md`, `previews/`); after changing those, refresh the copies:
+Everything in the skill folder is generated from `repo3d/` (its `SKILL.md`, the package, the schema and
+one example map); nothing there is edited by hand. After changing `repo3d/`, refresh it, and check it in
+CI:
 
 ```bash
 python3 tools/pack_skill.py
@@ -109,9 +109,10 @@ drill-down, search, the flat SVG view, the card and the test contract come with 
 specifies.
 
 ```text
-PROMPT.md                      the build prompt (the skill's specification)
-.claude/skills/repo3d/         the installable skill: SKILL.md plus copies of the prompt and the reference
-tools/pack_skill.py            refreshes those copies and writes repo3d.skill
+PROMPT.md                      the build prompt (the specification repo3d was built from)
+repo3d/                        the tool: CLI, studio templates, tests, examples, its own SKILL.md
+.claude/skills/repo3d/         the installable skill, generated from repo3d/
+tools/pack_skill.py            regenerates the skill folder and writes repo3d.skill
 previews/
 ├── src/core.js, core.css      shared engine and chrome
 ├── src/samples.js             five sample repo maps (schema v2 shape)

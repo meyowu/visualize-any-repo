@@ -1,0 +1,1346 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "Poetry",
+    "root": ".",
+    "archetype": "CLI tool",
+    "tagline": "Python dependency management and packaging: one pyproject.toml, a lock file, and an installer.",
+    "purpose": "Poetry reads a project's pyproject.toml, resolves every dependency to exact versions with a PubGrub solver, records them in poetry.lock and installs them into a virtual environment. The same tool builds and publishes the project. Each `poetry` command is a cleo command that builds the project model once and hands work to the solver and the installer.",
+    "lang": "en",
+    "unmapped": [
+      {
+        "path": "src/poetry/utils/",
+        "why": "Small helpers every part uses (hashing, compatibility shims, constants, wheel names); the pieces with a job of their own are mapped."
+      },
+      {
+        "path": "src/poetry/__version__.py",
+        "why": "The version string."
+      },
+      {
+        "path": "src/poetry/exceptions.py",
+        "why": "Base exception types shared by every part."
+      }
+    ],
+    "revision": "3cc663a",
+    "stats": {
+      "files": 193,
+      "lines": 27215,
+      "test_files": 537,
+      "languages": [
+        {
+          "name": "Python",
+          "share": 1.0
+        }
+      ]
+    }
+  },
+  "layers": [
+    {
+      "id": "commands",
+      "label": "Commands",
+      "hint": "poetry add, install, lock, publish: cleo commands"
+    },
+    {
+      "id": "work",
+      "label": "Install and publish",
+      "hint": "the solver, the installer and the uploader"
+    },
+    {
+      "id": "project",
+      "label": "Project",
+      "hint": "pyproject.toml, poetry.lock and plugins"
+    },
+    {
+      "id": "adapters",
+      "label": "Adapters",
+      "hint": "package indexes, environments, git, credentials"
+    },
+    {
+      "id": "settings",
+      "label": "Settings",
+      "hint": "configuration and the files it is read from"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "cli",
+      "label": "Command line",
+      "role": "interface",
+      "layer": "commands",
+      "summary": "The `poetry` executable: a cleo application that lists every command, loads plugins, and prepares the project, environment and installer before a command runs.",
+      "responsibilities": [
+        "Parse the command line and dispatch to a command class",
+        "Build the Poetry project lazily for commands that need one",
+        "Pick or create the virtual environment",
+        "Hand installer-based commands a configured Installer"
+      ],
+      "paths": [
+        "src/poetry/console/",
+        "src/poetry/__main__.py"
+      ],
+      "entry_points": [
+        {
+          "path": "pyproject.toml",
+          "line": 57,
+          "match": "poetry = \"poetry.console.application:main\"",
+          "label": "console script"
+        },
+        {
+          "path": "src/poetry/console/application.py",
+          "line": 649,
+          "match": "def main() -> int:",
+          "label": "main()"
+        }
+      ],
+      "children": [
+        {
+          "id": "cli-app",
+          "label": "Application",
+          "role": "interface",
+          "summary": "The cleo Application subclass: the COMMANDS list, lazy command loading, global options, and the event listeners that set up loggers, the environment and the installer.",
+          "paths": [
+            "src/poetry/console/application.py",
+            "src/poetry/console/command_loader.py",
+            "src/poetry/console/events/",
+            "src/poetry/console/logging/",
+            "src/poetry/console/exceptions.py",
+            "src/poetry/console/__init__.py"
+          ],
+          "entry_points": [
+            {
+              "path": "src/poetry/console/application.py",
+              "line": 54,
+              "match": "COMMANDS = [",
+              "label": "the command list"
+            }
+          ],
+          "key_files": [
+            {
+              "path": "src/poetry/console/application.py",
+              "why": "Application.poetry, configure_env and configure_installer_for_command wire everything together."
+            }
+          ],
+          "stats": {
+            "files": 13,
+            "lines": 1060,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cli-commands",
+          "label": "Commands",
+          "role": "interface",
+          "summary": "One class per command (add, install, lock, update, show, publish, env, self, source, ...), each with its options and a handle() method.",
+          "paths": [
+            "src/poetry/console/commands/"
+          ],
+          "entry_points": [
+            {
+              "path": "src/poetry/console/commands/install.py",
+              "line": 109,
+              "match": "def handle(self) -> int:",
+              "label": "install"
+            }
+          ],
+          "key_files": [
+            {
+              "path": "src/poetry/console/commands/installer_command.py",
+              "why": "Base class of every command that installs or locks."
+            },
+            {
+              "path": "src/poetry/console/commands/add.py",
+              "why": "The most involved command: parses requirements, edits pyproject.toml, then locks and installs."
+            }
+          ],
+          "stats": {
+            "files": 53,
+            "lines": 5859,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 67,
+        "lines": 6928,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "installer",
+      "label": "Installer",
+      "role": "pipeline",
+      "layer": "work",
+      "summary": "Decides whether to use the lock or re-solve, then runs install, update and uninstall operations in parallel: download, build sdists, unpack wheels into the environment.",
+      "paths": [
+        "src/poetry/installation/",
+        "src/poetry/masonry/"
+      ],
+      "key_files": [
+        {
+          "path": "src/poetry/installation/installer.py",
+          "why": "run() and _do_install(): lock or solve, compute operations, execute, write the lock."
+        },
+        {
+          "path": "src/poetry/installation/executor.py",
+          "why": "Runs operations on a thread pool: download, build, install."
+        },
+        {
+          "path": "src/poetry/installation/chef.py",
+          "why": "Builds wheels from sdists, directories and git checkouts."
+        }
+      ],
+      "stats": {
+        "files": 16,
+        "lines": 2978,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "solver",
+      "label": "Dependency solver",
+      "role": "library",
+      "layer": "work",
+      "summary": "Resolves the root package's dependencies to one version each: a port of the PubGrub algorithm, fed by a provider that asks the package sources for candidates and their metadata.",
+      "paths": [
+        "src/poetry/puzzle/",
+        "src/poetry/mixology/"
+      ],
+      "key_files": [
+        {
+          "path": "src/poetry/puzzle/provider.py",
+          "why": "search_for and complete_package: how candidates and their dependencies are found."
+        },
+        {
+          "path": "src/poetry/mixology/version_solver.py",
+          "why": "The PubGrub propagate and conflict-resolution loop."
+        },
+        {
+          "path": "src/poetry/puzzle/transaction.py",
+          "why": "Turns a resolution into install, update and remove operations."
+        }
+      ],
+      "stats": {
+        "files": 15,
+        "lines": 4041,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "publishing",
+      "label": "Publisher",
+      "role": "pipeline",
+      "layer": "work",
+      "summary": "Uploads the built distributions to PyPI or another index, with hashes and credentials.",
+      "paths": [
+        "src/poetry/publishing/"
+      ],
+      "key_files": [
+        {
+          "path": "src/poetry/publishing/uploader.py",
+          "why": "Builds the multipart upload request for each file."
+        }
+      ],
+      "stats": {
+        "files": 4,
+        "lines": 565,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "factory",
+      "label": "Project factory",
+      "role": "library",
+      "layer": "project",
+      "summary": "Turns pyproject.toml into a Poetry object: the root package (parsed by poetry-core), its config, lock file, package sources and project plugins. Also the layouts of `poetry new`.",
+      "paths": [
+        "src/poetry/factory.py",
+        "src/poetry/poetry.py",
+        "src/poetry/layouts/"
+      ],
+      "key_files": [
+        {
+          "path": "src/poetry/factory.py",
+          "why": "create_poetry and create_pool: where a project and its repository pool come from."
+        },
+        {
+          "path": "src/poetry/poetry.py",
+          "why": "The Poetry object every command works with."
+        }
+      ],
+      "stats": {
+        "files": 5,
+        "lines": 743,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "lockfile",
+      "label": "Lock file and packages",
+      "role": "storage",
+      "layer": "project",
+      "summary": "Reads and writes poetry.lock, checks whether it is fresh, and holds the package types the solver passes around, including packages taken straight from git, files or URLs.",
+      "paths": [
+        "src/poetry/packages/"
+      ],
+      "key_files": [
+        {
+          "path": "src/poetry/packages/locker.py",
+          "why": "The lock file format, its content hash and set_lock_data."
+        }
+      ],
+      "stats": {
+        "files": 6,
+        "lines": 903,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "plugins",
+      "label": "Plugin system",
+      "role": "library",
+      "layer": "project",
+      "summary": "Discovers plugins through Python entry points and activates them: application plugins add commands, project plugins see the Poetry object.",
+      "paths": [
+        "src/poetry/plugins/"
+      ],
+      "key_files": [
+        {
+          "path": "src/poetry/plugins/plugin_manager.py",
+          "why": "Loads entry points of a group and activates each plugin."
+        }
+      ],
+      "stats": {
+        "files": 5,
+        "lines": 385,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "sources",
+      "label": "Package sources",
+      "role": "library",
+      "layer": "adapters",
+      "summary": "The repository pool: PyPI, simple-API indexes, single pages, the lock file and the installed environment answer the same queries; metadata is read out of wheels and sdists.",
+      "paths": [
+        "src/poetry/repositories/",
+        "src/poetry/inspection/",
+        "src/poetry/version/"
+      ],
+      "key_files": [
+        {
+          "path": "src/poetry/repositories/repository_pool.py",
+          "why": "Priorities across sources and the order they are asked in."
+        },
+        {
+          "path": "src/poetry/repositories/http_repository.py",
+          "why": "Shared HTTP logic: links, metadata, range requests into wheels."
+        }
+      ],
+      "stats": {
+        "files": 24,
+        "lines": 3619,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "downloads",
+      "label": "Downloads and auth",
+      "role": "library",
+      "layer": "adapters",
+      "summary": "The authenticated HTTP session, credentials from config or the system keyring, file downloads with resume, and the artifact cache.",
+      "paths": [
+        "src/poetry/utils/authenticator.py",
+        "src/poetry/utils/password_manager.py",
+        "src/poetry/utils/download.py",
+        "src/poetry/utils/cache.py"
+      ],
+      "key_files": [
+        {
+          "path": "src/poetry/utils/authenticator.py",
+          "why": "Matches a URL to its source and credentials and retries requests."
+        }
+      ],
+      "stats": {
+        "files": 4,
+        "lines": 1274,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "envs",
+      "label": "Environments",
+      "role": "platform",
+      "layer": "adapters",
+      "summary": "Finds, creates and describes virtual environments and Python interpreters, runs commands and pip inside them, and makes throwaway environments for isolated builds.",
+      "paths": [
+        "src/poetry/utils/env/",
+        "src/poetry/utils/pip.py",
+        "src/poetry/utils/isolated_build.py"
+      ],
+      "key_files": [
+        {
+          "path": "src/poetry/utils/env/env_manager.py",
+          "why": "Which environment a project uses and how it is created."
+        }
+      ],
+      "stats": {
+        "files": 18,
+        "lines": 3132,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "git",
+      "label": "Git sources",
+      "role": "library",
+      "layer": "adapters",
+      "summary": "Clones and updates git dependencies with dulwich, falling back to the system git client.",
+      "paths": [
+        "src/poetry/vcs/"
+      ],
+      "key_files": [
+        {
+          "path": "src/poetry/vcs/git/backend.py",
+          "why": "Fetches a ref into a local cache directory."
+        }
+      ],
+      "stats": {
+        "files": 4,
+        "lines": 679,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "config",
+      "label": "Config and file formats",
+      "role": "storage",
+      "layer": "settings",
+      "summary": "Settings from defaults, config.toml, poetry.toml and POETRY_ variables; where caches live; and the TOML and JSON-schema readers for pyproject.toml, config and the lock file.",
+      "paths": [
+        "src/poetry/config/",
+        "src/poetry/locations.py",
+        "src/poetry/toml/",
+        "src/poetry/json/",
+        "src/poetry/pyproject/"
+      ],
+      "key_files": [
+        {
+          "path": "src/poetry/config/config.py",
+          "why": "Defaults and the lookup order for every setting."
+        }
+      ],
+      "stats": {
+        "files": 13,
+        "lines": 985,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1.0
+          }
+        ]
+      }
+    }
+  ],
+  "externals": [
+    {
+      "id": "pypi",
+      "label": "PyPI",
+      "role": "service",
+      "summary": "The Python Package Index: JSON and simple APIs for metadata and files, and the upload endpoint.",
+      "location": "pypi.org"
+    },
+    {
+      "id": "poetry-core",
+      "label": "poetry-core",
+      "role": "library",
+      "summary": "The PEP 517 build backend and the package, dependency and version types Poetry is built on.",
+      "location": "PyPI package poetry-core"
+    },
+    {
+      "id": "python",
+      "label": "Target Python",
+      "role": "platform",
+      "summary": "The interpreter and pip of the project's environment, run as subprocesses.",
+      "location": "the virtual environment"
+    },
+    {
+      "id": "git-remotes",
+      "label": "Git remotes",
+      "role": "service",
+      "summary": "Hosts of git dependencies, reached over the git, ssh or https protocols.",
+      "location": "URLs in pyproject.toml"
+    },
+    {
+      "id": "keyring",
+      "label": "System keyring",
+      "role": "storage",
+      "summary": "The operating system's credential store, through the keyring package.",
+      "location": "keyring backends"
+    }
+  ],
+  "edges": [
+    {
+      "from": "cli-app",
+      "to": "factory",
+      "kind": "call",
+      "label": "builds the project once",
+      "evidence": {
+        "path": "src/poetry/console/application.py",
+        "line": 207,
+        "match": "Factory().create_poetry("
+      }
+    },
+    {
+      "from": "cli-app",
+      "to": "plugins",
+      "kind": "call",
+      "label": "activates application plugins",
+      "evidence": {
+        "path": "src/poetry/console/application.py",
+        "line": 644,
+        "match": "manager.activate(self)"
+      }
+    },
+    {
+      "from": "cli-app",
+      "to": "envs",
+      "kind": "call",
+      "label": "finds or creates the venv",
+      "evidence": {
+        "path": "src/poetry/console/application.py",
+        "line": 589,
+        "match": "env = env_manager.create_venv()"
+      }
+    },
+    {
+      "from": "cli-app",
+      "to": "installer",
+      "kind": "call",
+      "label": "configures the installer",
+      "evidence": {
+        "path": "src/poetry/console/application.py",
+        "line": 619,
+        "match": "installer = Installer("
+      }
+    },
+    {
+      "from": "cli-commands",
+      "to": "installer",
+      "kind": "call",
+      "label": "install, add, update, lock run it",
+      "evidence": {
+        "path": "src/poetry/console/commands/install.py",
+        "line": 174,
+        "match": "return_code = self.installer.run()"
+      }
+    },
+    {
+      "from": "cli-commands",
+      "to": "publishing",
+      "kind": "call",
+      "label": "poetry publish",
+      "evidence": {
+        "path": "src/poetry/console/commands/publish.py",
+        "line": 116,
+        "match": "publisher.publish("
+      }
+    },
+    {
+      "from": "factory",
+      "to": "poetry-core",
+      "kind": "call",
+      "label": "parses the root package",
+      "evidence": {
+        "path": "src/poetry/factory.py",
+        "line": 79,
+        "match": "base_poetry = super().create_poetry(cwd=cwd, with_groups=with_groups)"
+      }
+    },
+    {
+      "from": "factory",
+      "to": "config",
+      "kind": "call",
+      "label": "loads settings",
+      "evidence": {
+        "path": "src/poetry/factory.py",
+        "line": 102,
+        "match": "config = Config.create()"
+      }
+    },
+    {
+      "from": "factory",
+      "to": "lockfile",
+      "kind": "call",
+      "label": "opens poetry.lock",
+      "evidence": {
+        "path": "src/poetry/factory.py",
+        "line": 99,
+        "match": "locker = Locker(poetry_file.parent / \"poetry.lock\""
+      }
+    },
+    {
+      "from": "factory",
+      "to": "sources",
+      "kind": "call",
+      "label": "builds the repository pool",
+      "evidence": {
+        "path": "src/poetry/factory.py",
+        "line": 226,
+        "match": "return PyPiRepository("
+      }
+    },
+    {
+      "from": "factory",
+      "to": "plugins",
+      "kind": "call",
+      "label": "activates project plugins",
+      "evidence": {
+        "path": "src/poetry/factory.py",
+        "line": 143,
+        "match": "plugin_manager = PluginManager(Plugin.group)"
+      }
+    },
+    {
+      "from": "installer",
+      "to": "solver",
+      "kind": "call",
+      "label": "resolves, or filters the lock",
+      "evidence": {
+        "path": "src/poetry/installation/installer.py",
+        "line": 240,
+        "match": "solver = Solver(",
+        "note": "With no lock file it resolves from scratch; with one it solves again over the locked packages only, to pick those that apply here."
+      }
+    },
+    {
+      "from": "installer",
+      "to": "lockfile",
+      "kind": "data",
+      "label": "writes the resolved packages",
+      "evidence": {
+        "path": "src/poetry/installation/installer.py",
+        "line": 398,
+        "match": "updated_lock = self._locker.set_lock_data(self._package, packages)"
+      }
+    },
+    {
+      "from": "installer",
+      "to": "envs",
+      "kind": "data",
+      "label": "unpacks wheels into site-packages",
+      "evidence": {
+        "path": "src/poetry/installation/wheel_installer.py",
+        "line": 183,
+        "match": "scheme_dict = self._env.scheme_dict.copy()",
+        "note": "pypa/installer writes the wheel's files into the environment's install scheme; pip is not used to install."
+      }
+    },
+    {
+      "from": "installer",
+      "to": "downloads",
+      "kind": "call",
+      "label": "downloads archives",
+      "evidence": {
+        "path": "src/poetry/installation/executor.py",
+        "line": 844,
+        "match": "downloader = Downloader("
+      }
+    },
+    {
+      "from": "installer",
+      "to": "git",
+      "kind": "call",
+      "label": "clones git dependencies",
+      "evidence": {
+        "path": "src/poetry/installation/executor.py",
+        "line": 705,
+        "match": "source = Git.clone("
+      }
+    },
+    {
+      "from": "solver",
+      "to": "sources",
+      "kind": "call",
+      "label": "asks for candidate versions",
+      "evidence": {
+        "path": "src/poetry/puzzle/provider.py",
+        "line": 344,
+        "match": "packages = self._pool.find_packages(dependency)"
+      }
+    },
+    {
+      "from": "solver",
+      "to": "lockfile",
+      "kind": "call",
+      "label": "resolves git and file deps",
+      "evidence": {
+        "path": "src/poetry/puzzle/provider.py",
+        "line": 364,
+        "match": "package = self._direct_origin.get_package_from_vcs("
+      }
+    },
+    {
+      "from": "lockfile",
+      "to": "git",
+      "kind": "call",
+      "label": "clones a VCS dependency",
+      "evidence": {
+        "path": "src/poetry/packages/direct_origin.py",
+        "line": 34,
+        "match": "source = Git.clone("
+      }
+    },
+    {
+      "from": "sources",
+      "to": "downloads",
+      "kind": "call",
+      "label": "authenticated session",
+      "evidence": {
+        "path": "src/poetry/repositories/http_repository.py",
+        "line": 72,
+        "match": "self._authenticator = Authenticator("
+      }
+    },
+    {
+      "from": "sources",
+      "to": "pypi",
+      "kind": "call",
+      "label": "JSON API for metadata",
+      "evidence": {
+        "path": "src/poetry/repositories/pypi_repository.py",
+        "line": 204,
+        "match": "json_response = self.session.get("
+      }
+    },
+    {
+      "from": "publishing",
+      "to": "pypi",
+      "kind": "call",
+      "label": "uploads distributions",
+      "evidence": {
+        "path": "src/poetry/publishing/publisher.py",
+        "line": 55,
+        "match": "url = \"https://upload.pypi.org/legacy/\""
+      }
+    },
+    {
+      "from": "downloads",
+      "to": "keyring",
+      "kind": "call",
+      "label": "looks up credentials",
+      "evidence": {
+        "path": "src/poetry/utils/password_manager.py",
+        "line": 85,
+        "match": "credential = keyring.get_credential(name, username)"
+      }
+    },
+    {
+      "from": "envs",
+      "to": "python",
+      "kind": "call",
+      "label": "runs the interpreter and pip",
+      "evidence": {
+        "path": "src/poetry/utils/env/base_env.py",
+        "line": 465,
+        "match": "subprocess.check_call(cmd, stderr=stderr, env=env, **kwargs)"
+      }
+    },
+    {
+      "from": "git",
+      "to": "git-remotes",
+      "kind": "call",
+      "label": "fetches refs and packs",
+      "evidence": {
+        "path": "src/poetry/vcs/git/backend.py",
+        "line": 268,
+        "match": "result: FetchPackResult = client.fetch("
+      }
+    },
+    {
+      "from": "cli-app",
+      "to": "cli-commands",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "cli-app",
+      "to": "envs",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "cli-app",
+      "to": "factory",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "cli-app",
+      "to": "installer",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "cli-app",
+      "to": "plugins",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "cli-commands",
+      "to": "cli-app",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "cli-commands",
+      "to": "config",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "cli-commands",
+      "to": "downloads",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "cli-commands",
+      "to": "envs",
+      "kind": "static",
+      "weight": 17
+    },
+    {
+      "from": "cli-commands",
+      "to": "factory",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "cli-commands",
+      "to": "installer",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "cli-commands",
+      "to": "plugins",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "cli-commands",
+      "to": "publishing",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "cli-commands",
+      "to": "solver",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "cli-commands",
+      "to": "sources",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "config",
+      "to": "sources",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "downloads",
+      "to": "cli-app",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "downloads",
+      "to": "config",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "downloads",
+      "to": "envs",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "downloads",
+      "to": "solver",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "envs",
+      "to": "cli-app",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "envs",
+      "to": "config",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "envs",
+      "to": "factory",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "envs",
+      "to": "installer",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "envs",
+      "to": "lockfile",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "envs",
+      "to": "sources",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "factory",
+      "to": "config",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "factory",
+      "to": "envs",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "factory",
+      "to": "lockfile",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "factory",
+      "to": "plugins",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "factory",
+      "to": "sources",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "git",
+      "to": "cli-app",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "git",
+      "to": "config",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "git",
+      "to": "downloads",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "installer",
+      "to": "cli-app",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "installer",
+      "to": "config",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "installer",
+      "to": "downloads",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "installer",
+      "to": "envs",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "installer",
+      "to": "factory",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "installer",
+      "to": "git",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "installer",
+      "to": "lockfile",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "installer",
+      "to": "solver",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "installer",
+      "to": "sources",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "lockfile",
+      "to": "config",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "lockfile",
+      "to": "downloads",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "lockfile",
+      "to": "factory",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "lockfile",
+      "to": "git",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "lockfile",
+      "to": "sources",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "plugins",
+      "to": "cli-app",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "plugins",
+      "to": "cli-commands",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "plugins",
+      "to": "config",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "plugins",
+      "to": "envs",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "plugins",
+      "to": "factory",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "plugins",
+      "to": "installer",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "plugins",
+      "to": "lockfile",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "plugins",
+      "to": "sources",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "publishing",
+      "to": "downloads",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "publishing",
+      "to": "factory",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "solver",
+      "to": "envs",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "solver",
+      "to": "installer",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "solver",
+      "to": "lockfile",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "solver",
+      "to": "sources",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "sources",
+      "to": "config",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "sources",
+      "to": "downloads",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "sources",
+      "to": "envs",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "sources",
+      "to": "factory",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "sources",
+      "to": "git",
+      "kind": "static",
+      "weight": 1
+    }
+  ],
+  "tours": [
+    {
+      "title": "What `poetry install` does",
+      "steps": [
+        {
+          "title": "The command line",
+          "body": "`poetry` is the console script `poetry.console.application:main`. The Application lists every command in COMMANDS and imports a command's module only when it runs. Before a command runs, event listeners set up logging, the environment and, for installing commands, an Installer.",
+          "focus": [
+            "cli-app"
+          ]
+        },
+        {
+          "title": "The project",
+          "body": "Application.poetry asks the Factory for the project. poetry-core parses pyproject.toml into the root package; the factory adds Poetry's config, the lock file and the pool of package sources, which includes PyPI unless the project names a primary source of its own.",
+          "focus": [
+            "factory",
+            "poetry-core",
+            "config",
+            "lockfile"
+          ]
+        },
+        {
+          "title": "The environment",
+          "body": "For commands that work in an environment, configure_env finds the project's virtual environment, or creates one with a suitable Python. Every later step reads and changes this environment.",
+          "focus": [
+            "cli-app",
+            "envs"
+          ]
+        },
+        {
+          "title": "Lock file or solve",
+          "body": "InstallCommand.handle sets options and calls Installer.run. With no poetry.lock the installer resolves from scratch. With one, it first checks that pyproject.toml has not changed since, then installs what the lock says.",
+          "focus": [
+            "cli-commands",
+            "installer",
+            "lockfile"
+          ]
+        },
+        {
+          "title": "Solving",
+          "body": "The Solver runs PubGrub. Whenever PubGrub needs the versions of a dependency and what each requires, the Provider asks the repository pool, which queries PyPI's JSON API. Even from a lock file the Solver runs once, over the locked packages only, to keep those this platform needs.",
+          "focus": [
+            "solver",
+            "sources",
+            "pypi"
+          ]
+        },
+        {
+          "title": "Executing operations",
+          "body": "The solution becomes a Transaction of install, update and remove operations. The Executor runs them on a thread pool: it downloads archives through the authenticated session, builds sdists and git checkouts in isolated environments, and unpacks wheels.",
+          "focus": [
+            "installer",
+            "downloads",
+            "git"
+          ]
+        },
+        {
+          "title": "Into the environment",
+          "body": "Each wheel is unpacked straight into the environment's install scheme by the installer package; pip is not involved. Directories and git checkouts are built into wheels first. If the run changed the resolution, the Installer writes poetry.lock last.",
+          "focus": [
+            "installer",
+            "envs",
+            "python",
+            "lockfile"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Where to make your first change",
+      "steps": [
+        {
+          "title": "Add a command",
+          "body": "A command is a name in COMMANDS plus a module under console/commands whose class name follows from the name: `self show` loads SelfShowCommand from self/show/__init__.py. Copy a small command such as about.py and add its name to the list.",
+          "focus": [
+            "cli-app",
+            "cli-commands"
+          ]
+        },
+        {
+          "title": "Commands that install",
+          "body": "Subclass InstallerCommand to receive a configured Installer and environment, as add, update, lock and remove do. The --with, --without and --only options for dependency groups come from GroupCommand, one of its base classes.",
+          "focus": [
+            "cli-commands",
+            "installer"
+          ]
+        },
+        {
+          "title": "A new kind of package source",
+          "body": "Every source answers find_packages and package. LegacyRepository is the model for an index that speaks the simple API; Factory.create_package_source decides which class a configured source becomes.",
+          "focus": [
+            "sources",
+            "factory"
+          ]
+        },
+        {
+          "title": "Or write a plugin",
+          "body": "Many changes do not belong in Poetry at all. An ApplicationPlugin can add commands and a Plugin can change the project after it is built; both are discovered through entry points by the PluginManager.",
+          "focus": [
+            "plugins"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,82 +1,130 @@
 #!/usr/bin/env python3
 """Assemble the installable repo3d skill from this repository.
 
-    python3 tools/pack_skill.py              # refresh .claude/skills/repo3d/ from PROMPT.md and previews/
+    python3 tools/pack_skill.py              # refresh .claude/skills/repo3d/ from repo3d/
     python3 tools/pack_skill.py --check      # exit 1 if the skill folder is out of date
     python3 tools/pack_skill.py --pack DIR   # refresh, then write DIR/repo3d.skill for uploading
 
-SKILL.md is written by hand and lives in the skill folder. Everything else in the folder is a copy of
-a file that has its home elsewhere in the repository, so that the skill carries its specification and
-the reference implementation of the look wherever it is installed. The package is a plain zip with
-fixed timestamps: the same inputs give the same bytes.
+Everything in the skill folder is generated; nothing there is edited by hand. The skill carries the
+tool itself, so an agent can map any repository with it, wherever the skill is installed:
+
+    SKILL.md                    repo3d/SKILL.md, with the lines that say how to run the CLI and where
+                                the schema is rewritten for the installed layout
+    scripts/repo3d.py           a launcher: python3 scripts/repo3d.py <command> ...
+    scripts/repo3d/             the package (standard library only), templates and pinned three.js
+    references/schema.md        repo3d/docs/schema.md
+    references/example-map.json a real, validated map (Poetry) to learn the shape from
+
+The package is a plain zip with fixed timestamps: the same inputs give the same bytes.
 """
 import pathlib
 import sys
 import zipfile
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
+TOOL = ROOT / "repo3d"
+PKG = TOOL / "src" / "repo3d"
 SKILL = ROOT / ".claude" / "skills" / "repo3d"
-COPIES = {
-    "references/spec.md": "PROMPT.md",
-    "assets/reference/neumorph.html": "previews/dist/neumorph.html",
-    "assets/reference/style-neumorph.js": "previews/src/style-neumorph.js",
-    "assets/reference/core.js": "previews/src/core.js",
-    "assets/reference/core.css": "previews/src/core.css",
-    "assets/reference/samples.js": "previews/src/samples.js",
-    "assets/reference/shell.html": "previews/src/shell.html",
-    "assets/reference/vendor/three.r170.iife.min.js": "previews/vendor/three.r170.iife.min.js",
-    "assets/reference/vendor/three.r170.iife.min.js.sha256": "previews/vendor/three.r170.iife.min.js.sha256",
-    "assets/reference/vendor/THREE-LICENSE": "previews/vendor/THREE-LICENSE",
-}
+
+LAUNCHER = '''#!/usr/bin/env python3
+"""Run the repo3d CLI bundled with this skill: python3 scripts/repo3d.py <command> [options]."""
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from repo3d.cli import main  # noqa: E402
+
+if __name__ == "__main__":
+    sys.exit(main())
+'''
+
+RUN_SOURCE = """Run the CLI as `repo3d ...` if installed (`pip install -e repo3d`), otherwise from `repo3d/` as
+`PYTHONPATH=src python3 -m repo3d ...`. Every command prints one JSON object
+`{ok, command, outputs, warnings, errors}`; exit 0 is ok, 1 a failed check, 2 a usage or I/O error.
+The schema is `repo3d/docs/schema.md`; read its budgets before writing."""
+
+RUN_SKILL = """The CLI ships inside this skill and needs only Python 3.11 or later: run
+`python3 <this skill's folder>/scripts/repo3d.py <command> ...`. Below, `repo3d` stands for that
+command. Never `pip install repo3d` from a package index: a package of that name there is someone
+else's. Every command prints one JSON object `{ok, command, outputs, warnings, errors}`; exit 0 is
+ok, 1 a failed check, 2 a usage or I/O error. The schema is `references/schema.md`; read its budgets
+before writing. `references/example-map.json` is a real, validated map (Poetry) to learn the shape from.
+Write `repo_map.json` and the built page into the repository being mapped (or wherever the user
+asks), never into this skill's folder."""
 
 
-def stale() -> list[str]:
-    """Copies that are missing or differ from their source, and files in the folder that have no source."""
-    out = [dst for dst, src in COPIES.items()
-           if not (SKILL / dst).exists() or (SKILL / dst).read_bytes() != (ROOT / src).read_bytes()]
-    known = set(COPIES) | {"SKILL.md"}
-    out += [f"{rel} (not listed)" for rel in sorted(str(f.relative_to(SKILL)) for f in SKILL.rglob("*") if f.is_file())
-            if rel not in known]
+def skill_md() -> str:
+    text = (TOOL / "SKILL.md").read_text(encoding="utf-8")
+    if RUN_SOURCE not in text:
+        raise SystemExit("repo3d/SKILL.md no longer has the paragraph on how to run the CLI; update tools/pack_skill.py")
+    text = text.replace(RUN_SOURCE, RUN_SKILL)
+    text = text.replace("Compare with `docs/schema.md`", "Compare with `references/schema.md`")
+    text = text.replace("Poetry, Typst and Excalidraw (`examples/`)", "Poetry, Typst and Excalidraw")
+    return text
+
+
+def wanted() -> dict[str, bytes]:
+    """Every file of the skill folder, by path inside it."""
+    files = {
+        "SKILL.md": skill_md().encode("utf-8"),
+        "scripts/repo3d.py": LAUNCHER.encode("utf-8"),
+        "references/schema.md": (TOOL / "docs" / "schema.md").read_bytes(),
+        "references/example-map.json": (TOOL / "examples" / "poetry" / "repo_map.json").read_bytes(),
+    }
+    for f in sorted(PKG.rglob("*")):
+        rel = f.relative_to(PKG)
+        if f.is_file() and "__pycache__" not in rel.parts and f.suffix != ".pyc":
+            files[f"scripts/repo3d/{rel.as_posix()}"] = f.read_bytes()
+    return files
+
+
+def stale(want: dict[str, bytes]) -> list[str]:
+    have = {f.relative_to(SKILL).as_posix() for f in SKILL.rglob("*") if f.is_file()} if SKILL.exists() else set()
+    out = [rel for rel, data in want.items() if rel not in have or (SKILL / rel).read_bytes() != data]
+    out += [f"{rel} (not generated)" for rel in sorted(have - set(want))]
     return out
 
 
-def refresh() -> None:
-    for dst, src in COPIES.items():
-        target = SKILL / dst
+def refresh(want: dict[str, bytes]) -> None:
+    if SKILL.exists():
+        for f in sorted(SKILL.rglob("*"), reverse=True):
+            if f.is_file() and f.relative_to(SKILL).as_posix() not in want:
+                f.unlink()
+            elif f.is_dir() and not any(f.iterdir()):
+                f.rmdir()
+    for rel, data in want.items():
+        target = SKILL / rel
         target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes((ROOT / src).read_bytes())
+        target.write_bytes(data)
 
 
-def pack(out_dir: pathlib.Path) -> pathlib.Path:
-    head = (SKILL / "SKILL.md").read_text(encoding="utf-8")
-    if not head.startswith("---\nname: repo3d\n"):
-        raise SystemExit("SKILL.md must start with front matter naming the skill repo3d")
+def pack(want: dict[str, bytes], out_dir: pathlib.Path) -> pathlib.Path:
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / "repo3d.skill"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for rel in sorted(["SKILL.md", *COPIES]):
+        for rel in sorted(want):
             info = zipfile.ZipInfo(f"repo3d/{rel}", date_time=(1980, 1, 1, 0, 0, 0))
             info.compress_type = zipfile.ZIP_DEFLATED
-            info.external_attr = 0o644 << 16
-            z.writestr(info, (SKILL / rel).read_bytes())
+            info.external_attr = (0o755 if rel == "scripts/repo3d.py" else 0o644) << 16
+            z.writestr(info, want[rel])
     return out
 
 
 def main() -> None:
     args = sys.argv[1:]
+    want = wanted()
     if "--check" in args:
-        bad = stale()
+        bad = stale(want)
         if bad:
             raise SystemExit("skill folder is out of date; run tools/pack_skill.py\n  " + "\n  ".join(bad))
         print("skill folder is up to date")
         return
-    refresh()
-    left = stale()
-    if left:
-        raise SystemExit("unexpected files in the skill folder:\n  " + "\n  ".join(left))
-    print(f"refreshed {SKILL.relative_to(ROOT)} ({len(COPIES)} copies)")
+    refresh(want)
+    assert not stale(want)
+    (SKILL / "scripts" / "repo3d.py").chmod(0o755)
+    print(f"refreshed {SKILL.relative_to(ROOT)} ({len(want)} files)")
     if "--pack" in args:
-        out = pack(pathlib.Path(args[args.index("--pack") + 1]).resolve())
+        out = pack(want, pathlib.Path(args[args.index("--pack") + 1]).resolve())
         print(f"{out}  {out.stat().st_size / 1024:.0f} KiB")
 
 
