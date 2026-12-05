@@ -1,0 +1,669 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "shelfy",
+    "archetype": "service system",
+    "tagline": "A layer with nine services",
+    "purpose": "Nine services on one layer, drawn on two shelves.",
+    "revision": "0000001",
+    "stats": {
+      "files": 1500,
+      "lines": 180000,
+      "test_files": 200,
+      "languages": [
+        {
+          "name": "Go",
+          "share": 0.8
+        },
+        {
+          "name": "TypeScript",
+          "share": 0.2
+        }
+      ]
+    },
+    "root": ".",
+    "lang": "en"
+  },
+  "layers": [
+    {
+      "id": "apps",
+      "label": "Apps",
+      "hint": "Ways in"
+    },
+    {
+      "id": "services",
+      "label": "Services",
+      "hint": "Nine of them"
+    },
+    {
+      "id": "data",
+      "label": "Data",
+      "hint": "State"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "web",
+      "label": "Web app",
+      "layer": "apps",
+      "role": "interface",
+      "summary": "Web app does one job.",
+      "paths": [
+        "src/web/"
+      ],
+      "stats": {
+        "files": 180,
+        "lines": 21600
+      },
+      "entry_points": [
+        {
+          "path": "apps/web/main.ts",
+          "line": 3,
+          "match": "main",
+          "label": "SPA bootstrap"
+        }
+      ]
+    },
+    {
+      "id": "admin",
+      "label": "Admin",
+      "layer": "apps",
+      "role": "interface",
+      "summary": "Admin does one job.",
+      "paths": [
+        "src/admin/"
+      ],
+      "stats": {
+        "files": 60,
+        "lines": 7200
+      }
+    },
+    {
+      "id": "cli",
+      "label": "CLI",
+      "layer": "apps",
+      "role": "tooling",
+      "summary": "CLI does one job.",
+      "paths": [
+        "src/cli/"
+      ],
+      "stats": {
+        "files": 30,
+        "lines": 3600
+      }
+    },
+    {
+      "id": "auth",
+      "label": "Auth",
+      "layer": "services",
+      "role": "service",
+      "summary": "Auth does one job.",
+      "paths": [
+        "src/auth/"
+      ],
+      "stats": {
+        "files": 120,
+        "lines": 14400
+      }
+    },
+    {
+      "id": "users",
+      "label": "Users",
+      "layer": "services",
+      "role": "service",
+      "summary": "Users does one job.",
+      "paths": [
+        "src/users/"
+      ],
+      "stats": {
+        "files": 90,
+        "lines": 10800
+      }
+    },
+    {
+      "id": "orders",
+      "label": "Orders",
+      "layer": "services",
+      "role": "service",
+      "summary": "Orders does one job.",
+      "paths": [
+        "src/orders/"
+      ],
+      "stats": {
+        "files": 260,
+        "lines": 31200
+      },
+      "children": [
+        {
+          "id": "orders-cart",
+          "label": "Cart",
+          "role": "library",
+          "summary": "Cart.",
+          "paths": [
+            "src/orders/cart/"
+          ],
+          "stats": {
+            "files": 80,
+            "lines": 9000
+          }
+        },
+        {
+          "id": "orders-pay",
+          "label": "Payment",
+          "role": "library",
+          "summary": "Payment.",
+          "paths": [
+            "src/orders/pay/"
+          ],
+          "stats": {
+            "files": 60,
+            "lines": 7000
+          }
+        },
+        {
+          "id": "orders-ship",
+          "label": "Shipping",
+          "role": "library",
+          "summary": "Shipping.",
+          "paths": [
+            "src/orders/ship/"
+          ],
+          "stats": {
+            "files": 40,
+            "lines": 5000
+          }
+        }
+      ]
+    },
+    {
+      "id": "billing",
+      "label": "Billing",
+      "layer": "services",
+      "role": "service",
+      "summary": "Billing does one job.",
+      "paths": [
+        "src/billing/"
+      ],
+      "stats": {
+        "files": 150,
+        "lines": 18000
+      }
+    },
+    {
+      "id": "search",
+      "label": "Search",
+      "layer": "services",
+      "role": "service",
+      "summary": "Search does one job.",
+      "paths": [
+        "src/search/"
+      ],
+      "stats": {
+        "files": 70,
+        "lines": 8400
+      }
+    },
+    {
+      "id": "notify",
+      "label": "Notify",
+      "layer": "services",
+      "role": "pipeline",
+      "summary": "Notify does one job.",
+      "paths": [
+        "src/notify/"
+      ],
+      "stats": {
+        "files": 40,
+        "lines": 4800
+      }
+    },
+    {
+      "id": "media",
+      "label": "Media",
+      "layer": "services",
+      "role": "storage",
+      "summary": "Media does one job.",
+      "paths": [
+        "src/media/"
+      ],
+      "stats": {
+        "files": 55,
+        "lines": 6600
+      }
+    },
+    {
+      "id": "reports",
+      "label": "Reports",
+      "layer": "services",
+      "role": "tooling",
+      "summary": "Reports does one job.",
+      "paths": [
+        "src/reports/"
+      ],
+      "stats": {
+        "files": 30,
+        "lines": 3600
+      }
+    },
+    {
+      "id": "audit",
+      "label": "Audit trail",
+      "layer": "services",
+      "role": "library",
+      "summary": "Audit trail does one job.",
+      "paths": [
+        "src/audit/"
+      ],
+      "stats": {
+        "files": 25,
+        "lines": 3000
+      }
+    },
+    {
+      "id": "pg",
+      "label": "Postgres schema",
+      "layer": "data",
+      "role": "storage",
+      "summary": "Postgres schema does one job.",
+      "paths": [
+        "src/pg/"
+      ],
+      "stats": {
+        "files": 50,
+        "lines": 6000
+      }
+    },
+    {
+      "id": "cache",
+      "label": "Cache",
+      "layer": "data",
+      "role": "storage",
+      "summary": "Cache does one job.",
+      "paths": [
+        "src/cache/"
+      ],
+      "stats": {
+        "files": 20,
+        "lines": 2400
+      }
+    },
+    {
+      "id": "queue",
+      "label": "Queue",
+      "layer": "data",
+      "role": "pipeline",
+      "summary": "Queue does one job.",
+      "paths": [
+        "src/queue/"
+      ],
+      "stats": {
+        "files": 25,
+        "lines": 3000
+      }
+    },
+    {
+      "id": "blobs",
+      "label": "Blob store",
+      "layer": "data",
+      "role": "storage",
+      "summary": "Blob store does one job.",
+      "paths": [
+        "src/blobs/"
+      ],
+      "stats": {
+        "files": 15,
+        "lines": 1800
+      }
+    }
+  ],
+  "externals": [
+    {
+      "id": "stripe",
+      "label": "Stripe",
+      "role": "service",
+      "summary": "Payments.",
+      "location": "api.stripe.com"
+    },
+    {
+      "id": "mail",
+      "label": "Mail relay",
+      "role": "service",
+      "summary": "Email.",
+      "location": "smtp"
+    }
+  ],
+  "edges": [
+    {
+      "from": "admin",
+      "to": "audit",
+      "kind": "call",
+      "evidence": {
+        "path": "src/admin/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "admin",
+      "to": "auth",
+      "kind": "call",
+      "evidence": {
+        "path": "src/admin/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "admin",
+      "to": "reports",
+      "kind": "call",
+      "evidence": {
+        "path": "src/admin/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "admin",
+      "to": "users",
+      "kind": "call",
+      "evidence": {
+        "path": "src/admin/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "audit",
+      "to": "queue",
+      "kind": "data",
+      "evidence": {
+        "path": "src/audit/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "auth",
+      "to": "cache",
+      "kind": "data",
+      "evidence": {
+        "path": "src/auth/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "auth",
+      "to": "users",
+      "kind": "call",
+      "evidence": {
+        "path": "src/auth/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "billing",
+      "to": "audit",
+      "kind": "call",
+      "evidence": {
+        "path": "src/billing/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "billing",
+      "to": "pg",
+      "kind": "data",
+      "evidence": {
+        "path": "src/billing/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "cli",
+      "to": "auth",
+      "kind": "call",
+      "evidence": {
+        "path": "src/cli/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "cli",
+      "to": "billing",
+      "kind": "call",
+      "evidence": {
+        "path": "src/cli/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "cli",
+      "to": "users",
+      "kind": "call",
+      "evidence": {
+        "path": "src/cli/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "media",
+      "to": "blobs",
+      "kind": "data",
+      "evidence": {
+        "path": "src/media/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "notify",
+      "to": "mail",
+      "kind": "data",
+      "evidence": {
+        "path": "src/notify/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "notify",
+      "to": "queue",
+      "kind": "data",
+      "evidence": {
+        "path": "src/notify/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "orders",
+      "to": "auth",
+      "kind": "call",
+      "evidence": {
+        "path": "src/orders/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "orders",
+      "to": "media",
+      "kind": "call",
+      "evidence": {
+        "path": "src/orders/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "orders",
+      "to": "pg",
+      "kind": "data",
+      "evidence": {
+        "path": "src/orders/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "orders",
+      "to": "queue",
+      "kind": "data",
+      "evidence": {
+        "path": "src/orders/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "orders",
+      "to": "stripe",
+      "kind": "call",
+      "evidence": {
+        "path": "src/orders/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "orders-cart",
+      "to": "users",
+      "kind": "call",
+      "evidence": {
+        "path": "src/orders/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "orders-pay",
+      "to": "billing",
+      "kind": "call",
+      "evidence": {
+        "path": "src/orders/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "orders-ship",
+      "to": "notify",
+      "kind": "data",
+      "evidence": {
+        "path": "src/orders/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "reports",
+      "to": "pg",
+      "kind": "data",
+      "evidence": {
+        "path": "src/reports/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "search",
+      "to": "cache",
+      "kind": "data",
+      "evidence": {
+        "path": "src/search/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "users",
+      "to": "audit",
+      "kind": "call",
+      "evidence": {
+        "path": "src/users/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "users",
+      "to": "pg",
+      "kind": "data",
+      "evidence": {
+        "path": "src/users/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "web",
+      "to": "auth",
+      "kind": "call",
+      "evidence": {
+        "path": "src/web/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "web",
+      "to": "orders",
+      "kind": "call",
+      "evidence": {
+        "path": "src/web/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "web",
+      "to": "search",
+      "kind": "call",
+      "evidence": {
+        "path": "src/web/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    },
+    {
+      "from": "web",
+      "to": "users",
+      "kind": "call",
+      "evidence": {
+        "path": "src/web/x.go",
+        "line": 1,
+        "match": "x"
+      }
+    }
+  ],
+  "tours": [
+    {
+      "title": "An order",
+      "steps": [
+        {
+          "title": "In",
+          "body": "The web app.",
+          "focus": [
+            "web"
+          ]
+        },
+        {
+          "title": "Payment",
+          "body": "Inside orders.",
+          "focus": [
+            "orders-pay",
+            "billing"
+          ]
+        }
+      ]
+    }
+  ]
+}

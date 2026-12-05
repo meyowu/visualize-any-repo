@@ -1,10 +1,11 @@
 /* repo3d studio engine (PROMPT.md section 7). It reads the one embedded map, keeps the state, owns the
    camera, the labels, the inspector, the URL and the QA hooks, and asks the style for everything that has a
-   look: the plan (where things stand and where wiring runs) and the drawing of that plan. This file holds no
-   colours, no shapes and no layout numbers; every constant it uses comes from the style's TUNING table.
+   look: the plan (where things stand and where wiring runs) and the drawing of that plan, in 3D or flat. This
+   file holds no colours, no shapes and no layout numbers; every constant it uses comes from the style's TUNING
+   table.
 
-   Flow of data, one way:  map -> model -> view(scope) -> plan (style, plain data) -> drawing (style)
-   and, beside it:         state -> focus -> drawing, labels, inspector, URL. */
+   Flow of data, one way:  map -> model -> view(scope) -> plan (style, plain data) -> drawing (style, 3D or SVG)
+   and, beside it:         state -> focus -> drawing, labels, inspector, outline, URL. */
 (function () {
   'use strict';
   var SVGNS = 'http://www.w3.org/2000/svg';
@@ -34,6 +35,7 @@
   var ROLE = { 'interface': 'Interface', service: 'Service', library: 'Library', contract: 'Contract', pipeline: 'Pipeline', storage: 'Storage', tooling: 'Tooling', platform: 'Platform' };
   var KIND = { call: 'Call', data: 'Data flow', 'static': 'Import' };
   var KINDS = { call: 'Calls', data: 'Data flow', 'static': 'Imports' };
+  var KIND_IDS = ['call', 'data', 'static'];
 
   /* ================================================================ the map, read once */
   function readMap() {
@@ -63,9 +65,14 @@
       return o;
     }
     arr(map.nodes).forEach(function (n) { var o = node(n, null, 0); if (o) tops.push(o); });
-    var maxFiles = 0;
-    tops.forEach(function (n) { if (n.stats && n.stats.files > maxFiles) maxFiles = n.stats.files; });
-    tops.forEach(function (n) { n.weight = maxFiles > 0 ? Math.sqrt(((n.stats && n.stats.files) || 0) / maxFiles) : unknownWeight; });
+    /* size encodes one thing: sqrt(files / largest sibling) */
+    var weigh = function (list) {
+      var max = 0;
+      list.forEach(function (n) { if (n.stats && n.stats.files > max) max = n.stats.files; });
+      list.forEach(function (n) { n.weight = max > 0 ? Math.sqrt(((n.stats && n.stats.files) || 0) / max) : unknownWeight; });
+    };
+    weigh(tops);
+    Object.keys(all).forEach(function (id) { if (all[id].children.length) weigh(all[id].children.map(function (c) { return all[c]; })); });
     var externals = [];
     arr(map.externals).forEach(function (x) {
       var id = str(x.id); if (!id || all[id]) return;
@@ -90,14 +97,24 @@
     }).filter(function (t) { return t.steps.length; });
     return { repo: repo, layers: layers, tops: tops, externals: externals, all: all, edges: edges, tours: tours, topOf: topOf };
   }
+  /* the ids around a node, outermost first */
+  function chainOf(model, id) { var out = []; for (var n = model.all[id] && model.all[model.all[id].parent]; n; n = model.all[n.parent]) out.unshift(n.id); return out; }
+  function isUnder(model, id, anc) { for (var n = model.all[id] && model.all[model.all[id].parent]; n; n = model.all[n.parent]) if (n.id === anc) return true; return false; }
 
   /* model + scope -> what is shown: parts, and links merged onto what is visible. While a part is closed, links
-     to anything inside it are drawn to the part itself, merged per (from, to, kind). `scope.open` lists opened
-     parts; opening is drawn by a later milestone, the merging here already honours it. */
+     to anything inside it are drawn to the part itself, merged per (from, to, kind). An open part shows its
+     children; a child that is open shows its own. */
   function viewOf(model, scope, cap) {
-    var shown = {};
-    model.tops.forEach(function (n) { shown[n.id] = true; });
-    model.externals.forEach(function (n) { shown[n.id] = true; });
+    var shown = {}, parentOf = {}, order = [];
+    model.tops.forEach(function (n) { shown[n.id] = true; order.push(n.id); });
+    var openSet = {}; scope.open.forEach(function (id) { openSet[id] = true; });
+    (function walk(ids) {
+      ids.forEach(function (id) {
+        var n = model.all[id];
+        if (openSet[id] && shown[id]) n.children.forEach(function (c) { shown[c] = true; parentOf[c] = id; order.push(c); walk([c]); });
+      });
+    })(model.tops.map(function (n) { return n.id; }));
+    model.externals.forEach(function (n) { shown[n.id] = true; order.push(n.id); });
     var vis = function (id) { var n = model.all[id]; while (n && !shown[n.id]) n = model.all[n.parent]; return n ? n.id : null; };
     var merged = {}, links = [];
     model.edges.forEach(function (e) {
@@ -110,13 +127,12 @@
     var keep = {};
     stat.slice().sort(function (a, b) { return b.weight - a.weight || (a.id < b.id ? -1 : 1); }).forEach(function (l, i) { keep[l.id] = scope.allStatic || i < cap; });
     var out = links.filter(function (l) { return l.kind !== 'static' || keep[l.id]; });
-    var parts = model.tops.map(function (n) { return n.id; }).concat(model.externals.map(function (n) { return n.id; }));
-    return { parts: parts, links: out, byId: index(out), staticTotal: stat.length, staticShown: stat.filter(function (l) { return keep[l.id]; }).length, vis: vis };
+    return { parts: order, parentOf: parentOf, links: out, byId: index(out), staticTotal: stat.length, staticShown: stat.filter(function (l) { return keep[l.id]; }).length, vis: vis,
+      edgeLink: function (e) { var f = vis(e.from), t = vis(e.to); return f && t && f !== t ? f + '>' + t + ':' + e.kind : null; } };
   }
   function index(list) { var o = {}; list.forEach(function (x) { o[x.id] = x; }); return o; }
 
   /* ================================================================ URL state: read the query and the hash, write the hash */
-  var PARAMS = ['theme', 'motion', 'webgl', 'az', 'el', 'open', 'select', 'tour', 'panel'];
   function readParams() {
     var out = {};
     [location.search.replace(/^\?/, ''), location.hash.replace(/^#/, '')].forEach(function (q) {
@@ -131,7 +147,7 @@
 
   /* ================================================================ boot */
   function boot() {
-    var style = R3.def, TUNING = style.TUNING, LB = TUNING.labels, CAM = TUNING.camera;
+    var style = R3.def, TUNING = style.TUNING, LB = TUNING.labels, CAM = TUNING.camera, FLAT = TUNING.flat;
     var THREE = window.THREE;
     var map = readMap(), model = normalize(map, style.roles, TUNING.parts.unknownWeight), P = readParams();
     var counters = { sceneBuilds: 0, framesWhileIdle: 0, drawCalls: 0, frames: 0, renders: 0 };
@@ -142,7 +158,8 @@
       themeExplicit: P.theme === 'dark' || P.theme === 'light',
       motionParam: P.motion === '0' ? false : P.motion === '1' ? true : null,
       flowPaused: false, webgl: P.webgl !== '0', panel: P.panel !== '0',
-      sel: null, hover: null, tour: null, open: P.open ? P.open.split(',').filter(Boolean) : [], allStatic: false,
+      sel: null, hover: null, tour: null, open: [], allStatic: false, trace: null,
+      kinds: { call: true, data: true, 'static': true }, help: false,
       view: 'default', ready: false
     };
     var motionOn = function () { return st.motionParam != null ? st.motionParam : !mqCalm.matches; };
@@ -153,16 +170,41 @@
 
     /* ---------- the plan: a pure function of the map and the scope */
     var V, plan;
-    function replan() {
-      V = viewOf(model, { open: st.open, allStatic: st.allStatic }, TUNING.wiring.staticCap);
-      var parts = V.parts.map(function (id) {
-        var n = model.all[id];
-        return { id: id, tray: n.layerIndex, role: n.role, weight: n.weight, hasEntry: n.hasEntry, isExternal: n.isExternal, children: n.children.length };
+    var trayOfRoot = function (id) { return plan && plan.parts[id] ? plan.parts[id].tray : model.all[id].layerIndex; };
+    /* the open list, made consistent: ancestors before descendants, one open part per tray and one per well. A
+       later entry wins over an earlier one it conflicts with, so opening a part closes its rival. */
+    function normOpen(list) {
+      var out = [];
+      list.forEach(function (id) {
+        var n = model.all[id]; if (!n || n.isExternal || !n.children.length) return;
+        chainOf(model, id).concat([id]).forEach(function (cid) {
+          if (out.indexOf(cid) >= 0) return;
+          var cn = model.all[cid];
+          out = out.filter(function (o) { var on = model.all[o]; return cn.parent ? on.parent !== cn.parent : !!on.parent || trayOfRoot(o) !== trayOfRoot(cid); });
+          out = out.filter(function (o, i) { var p = model.all[o].parent; return !p || out.slice(0, i).indexOf(p) >= 0; });
+          out.push(cid);
+        });
       });
-      plan = style.plan({ layers: model.layers, parts: parts, links: V.links.map(function (l) { return { id: l.id, from: l.from, to: l.to, kind: l.kind }; }), measure: THREE && st.webgl ? style.measure : style.measureFallback });
+      return out;
+    }
+    function replan() {
+      for (var pass = 0; pass < 2; pass++) {
+        V = viewOf(model, { open: st.open, allStatic: st.allStatic }, TUNING.wiring.staticCap);
+        var parts = V.parts.map(function (id) {
+          var n = model.all[id];
+          return { id: id, tray: n.layerIndex, role: n.role, weight: n.weight, hasEntry: n.hasEntry, isExternal: n.isExternal, children: n.children.length,
+            parent: V.parentOf[id] || null, open: st.open.indexOf(id) >= 0 };
+        });
+        plan = style.plan({ layers: model.layers, parts: parts, links: V.links.map(function (l) { return { id: l.id, from: l.from, to: l.to, kind: l.kind }; }), measure: THREE ? style.measure : style.measureFallback });
+        var kept = st.open.filter(function (id) { return plan.open.indexOf(id) >= 0; });
+        if (kept.length === st.open.length) break;
+        st.open = kept;
+      }
       plan.linkById = index(plan.links); plan.busById = index(plan.buses); plan.runById = index(plan.runs);
     }
     replan();
+    st.open = normOpen(P.open ? P.open.split(',').filter(Boolean) : []);
+    if (st.open.length) replan();
 
     /* ---------- chrome */
     var glyph = function (role) { return s('svg', { viewBox: '0 0 16 16', 'class': 'r3-glyph', 'aria-hidden': 'true' }, s('path', { d: style.glyphs[role] || style.glyphs.library })); };
@@ -171,11 +213,14 @@
       return s('svg', { viewBox: '0 0 ' + (w || 24) + ' 8', 'class': 'r3-kind r3-kind--' + kind, 'aria-hidden': 'true' },
         s('line', { x1: 1, y1: 4, x2: (w || 24) - 1, y2: 4, 'stroke-width': k.width, 'stroke-dasharray': k.dash, 'stroke-linecap': k.round ? 'round' : 'butt' }));
     };
-    var canvas = h('canvas', { 'class': 'r3-canvas', tabindex: '0', 'aria-label': 'Architecture scene. Drag to orbit, scroll to zoom, click a part to inspect it.' });
+    var canvas = h('canvas', { 'class': 'r3-canvas', tabindex: '0', 'aria-label': 'Architecture scene. Drag to orbit, scroll to zoom, click a part to inspect it. The outline lists the same map.' });
+    var flatSvg = s('svg', { 'class': 'r3-flat', tabindex: '0', role: 'img', 'aria-label': 'Architecture, drawn flat. Drag to pan, scroll to zoom, click a part to inspect it. The outline lists the same map.', hidden: true });
+    var flatRoot = s('g', { 'class': 'r3-flat-root' }); flatSvg.append(flatRoot);
     var leaders = s('svg', { 'class': 'r3-leaders', 'aria-hidden': 'true' });
     var overlay = h('div', { 'class': 'r3-overlay' }, leaders);
     var reveal = h('div', { 'class': 'r3-label r3-reveal', 'aria-hidden': 'true', hidden: true });
     var brand = h('div', { 'class': 'r3-brand' });
+    var scopeBar = h('nav', { 'class': 'r3-scope', 'aria-label': 'Scope', hidden: true });
     var btn = function (text, onclick, extra) { return h('button', Object.assign({ 'class': 'r3-btn', type: 'button', text: text, onclick: onclick }, extra || {})); };
     var tourBtn = btn('Tour', function () { if (st.tour) dispatch({ type: 'tour', tour: null }); else dispatch({ type: 'tour', tour: { t: 0, s: 0 } }); }, { 'aria-pressed': 'false' });
     var viewSeg = h('div', { 'class': 'r3-seg', role: 'group', 'aria-label': 'View' },
@@ -184,28 +229,41 @@
     var themeBtn = btn('', function () { dispatch({ type: 'theme', theme: st.theme === 'dark' ? 'light' : 'dark' }); });
     var resetBtn = btn('Reset view', function () { resetView(); }, { title: 'R' });
     var panelBtn = btn('Inspector', function () { dispatch({ type: 'panel' }); }, { 'aria-pressed': 'true', title: 'I' });
-    var controlsBar = h('div', { 'class': 'r3-controls' }, model.tours.length ? tourBtn : null, viewSeg, flowBtn, themeBtn, resetBtn, panelBtn);
-    var topBar = h('header', { 'class': 'r3-top' }, brand, controlsBar);
+    var helpBtn = btn('?', function () { dispatch({ type: 'help' }); }, { 'aria-label': 'Keyboard help', title: '?', 'aria-pressed': 'false' });
+    /* search over part names, paths and entry points */
+    var searchInput = h('input', { 'class': 'r3-search-input', type: 'search', placeholder: 'Search  /', 'aria-label': 'Search parts, paths and entry points', autocomplete: 'off', spellcheck: 'false',
+      role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'r3-results', 'aria-autocomplete': 'list' });
+    var searchList = h('ul', { 'class': 'r3-results', id: 'r3-results', role: 'listbox', 'aria-label': 'Search results', hidden: true });
+    var searchBox = h('div', { 'class': 'r3-search' }, searchInput, searchList);
+    var controlsBar = h('div', { 'class': 'r3-controls' }, searchBox, model.tours.length ? tourBtn : null, viewSeg, flowBtn, themeBtn, resetBtn, panelBtn, helpBtn);
+    var topBar = h('header', { 'class': 'r3-top' }, h('div', { 'class': 'r3-head' }, brand, scopeBar), controlsBar);
+    var kindBtns = {};
+    KIND_IDS.forEach(function (k) {
+      kindBtns[k] = h('button', { 'class': 'r3-kindbtn', type: 'button', 'aria-pressed': 'true', 'data-kind': k, title: 'Show or hide ' + KINDS[k].toLowerCase(), onclick: function () { dispatch({ type: 'kinds', kind: k }); } }, kindMark(k, 26), KINDS[k]);
+    });
     var staticBtn = h('button', { 'class': 'r3-link', type: 'button', onclick: function () { dispatch({ type: 'allStatic' }); } });
+    var flatNote = h('span', { 'class': 'r3-flatnote', hidden: true });
     var legend = h('footer', { 'class': 'r3-legend' },
-      ['call', 'data', 'static'].map(function (k) { return h('span', null, kindMark(k, 26), KINDS[k]); }),
+      h('div', { 'class': 'r3-kinds', role: 'group', 'aria-label': 'Link kinds' }, KIND_IDS.map(function (k) { return kindBtns[k]; })),
       staticBtn,
       h('span', null, h('i', { 'class': 'r3-entry-dot', 'aria-hidden': 'true' }), 'Entry point'),
-      h('em', { text: 'Drag to orbit · scroll to zoom · click a part' }));
+      flatNote,
+      h('em', { 'class': 'r3-hint', text: 'Drag to orbit · scroll to zoom · double-click to open · ? for keys' }));
+    var outlineNav = h('nav', { 'class': 'r3-outline', 'aria-label': 'Map outline' });
+    var helpBox = h('div', { 'class': 'r3-help', role: 'dialog', 'aria-label': 'Keyboard', hidden: true });
     var notice = h('div', { 'class': 'r3-notice', hidden: true });
-    var stage = h('main', { 'class': 'r3-stage' }, canvas, overlay, reveal, topBar, legend, notice);
+    var stage = h('main', { 'class': 'r3-stage' }, topBar, outlineNav, canvas, flatSvg, overlay, reveal, legend, helpBox, notice);
     var inspector = h('aside', { 'class': 'r3-inspector', 'aria-label': 'Inspector', tabindex: '-1' });
     var app = h('div', { 'class': 'r3-app' }, stage, inspector);
     document.body.append(app);
 
-    /* ---------- the 3D view */
-    var renderer = null, camera = null, controls = null, scene = null, handle = null, ray = null;
+    /* ---------- the renderer: WebGL when it can be had, else the flat view of the same plan */
+    var renderer = null, camera = null, controls = null, scene = null, handle = null, ray = null, mode = 'svg', flatWhy = '';
     if (THREE && st.webgl) {
-      try {
-        renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true });
-      } catch (err) { renderer = null; }
+      try { renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true, alpha: true }); } catch (err) { renderer = null; }
     }
     if (renderer) {
+      mode = 'webgl';
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, TUNING.pixelRatioCap));
       renderer.outputColorSpace = THREE.SRGBColorSpace;
       camera = new THREE.OrthographicCamera(-1, 1, 1, -1, CAM.near, CAM.far);
@@ -214,22 +272,40 @@
       controls.minPolarAngle = rad(90 - CAM.maxEl); controls.maxPolarAngle = rad(90 - CAM.minEl);
       controls.enablePan = true; controls.screenSpacePanning = true;
       ray = new THREE.Raycaster();
-      buildScene();
     } else {
-      canvas.hidden = true; notice.hidden = false;
-      notice.textContent = !THREE ? 'This page was built without its 3D renderer.' : !st.webgl ? 'The 3D view is switched off (webgl=0).' : 'WebGL is not available in this browser.';
+      canvas.hidden = true; flatSvg.removeAttribute('hidden');
+      flatWhy = !THREE ? 'built without its 3D renderer' : !st.webgl ? 'the 3D view is switched off' : 'WebGL is not available here';
+      flatNote.hidden = false; flatNote.textContent = 'Flat view: ' + flatWhy;
+      legend.querySelector('.r3-hint').textContent = 'Drag to pan · scroll to zoom · double-click to open · ? for keys';
     }
-    function buildScene() {
+    var surface = renderer ? canvas : flatSvg;
+    var flat = { cx: 0, cy: 0, s: 1 };
+    function buildView() {
       if (handle) handle.dispose();
-      scene = new THREE.Scene();
-      handle = style.draw({ scene: scene, theme: st.theme }, plan);
+      if (renderer) { scene = new THREE.Scene(); handle = style.draw({ scene: scene, theme: st.theme }, plan); }
+      else handle = style.drawFlat({ root: flatRoot, theme: st.theme }, plan);
+      handle.setKinds(st.kinds);
       counters.sceneBuilds++;
     }
+    buildView();
 
     /* ================================================================ state machine */
     function stepOf(tour) { var t = model.tours[tour.t]; return t ? t.steps[tour.s] : null; }
+    /* upstream: everything that reaches the part; downstream: everything it reaches, link by visible link */
+    function traceOf(id, dir) {
+      var parts = new Set([id]), links = new Set(), todo = [id];
+      while (todo.length) {
+        var cur = todo.shift();
+        plan.links.forEach(function (l) {
+          if (!st.kinds[l.kind]) return;
+          var near = dir === 'down' ? l.from : l.to, far = dir === 'down' ? l.to : l.from;
+          if (near === cur) { links.add(l.id); if (!parts.has(far)) { parts.add(far); todo.push(far); } }
+        });
+      }
+      return { parts: parts, links: links };
+    }
     /* focus: the hovered or selected part with its links and the parts at their other ends; a link and its
-       ends; a bus and everything on it; or the parts of the current tour step and the links between them */
+       ends; a bus and everything on it; a trace; or the parts of the current tour step and the links between them */
     function focusOf() {
       var parts = new Set(), links = new Set(), selected = null;
       if (st.tour) {
@@ -238,11 +314,15 @@
         plan.links.forEach(function (l) { if (parts.has(l.from) && parts.has(l.to)) links.add(l.id); });
         return { parts: parts, links: links, selected: null, tour: true };
       }
+      if (st.trace && plan.parts[st.trace.id]) {
+        var tr = traceOf(st.trace.id, st.trace.dir);
+        return { parts: tr.parts, links: tr.links, selected: st.sel && st.sel.type === 'part' ? st.sel.id : null, trace: true };
+      }
       var f = st.sel || (st.hover && st.hover.type === 'part' ? st.hover : null);
       if (!f) return null;
       if (f.type === 'part') {
         parts.add(f.id); selected = st.sel ? f.id : null;
-        plan.links.forEach(function (l) { if (l.from === f.id || l.to === f.id) { links.add(l.id); parts.add(l.from); parts.add(l.to); } });
+        plan.links.forEach(function (l) { if (st.kinds[l.kind] && (l.from === f.id || l.to === f.id)) { links.add(l.id); parts.add(l.from); parts.add(l.to); } });
       } else if (f.type === 'link') {
         var l = plan.linkById[f.id]; if (l) { links.add(l.id); parts.add(l.from); parts.add(l.to); }
       } else if (f.type === 'bus') {
@@ -257,32 +337,85 @@
       if (sel.type === 'bus') return plan.busById[sel.id] ? sel : null;
       return null;
     }
+    /* the parts a tour step needs opened: the parents of every child it names */
+    function openFor(step) {
+      var need = [];
+      (step ? step.focus : []).forEach(function (id) { var n = model.all[id]; if (n && n.parent && need.indexOf(n.parent) < 0) need.push(n.parent); });
+      return need;
+    }
     function dispatch(a) {
-      var prev = { sel: st.sel, tour: st.tour, hover: st.hover };
+      var prev = { sel: st.sel, tour: st.tour, hover: st.hover, trace: st.trace, open: st.open.join(',') }, rebuild = false;
       switch (a.type) {
-        case 'select': st.sel = validSel(a.sel); if (st.sel) st.tour = null; break;
+        case 'select':
+          st.sel = validSel(a.sel); if (st.sel) st.tour = null;
+          if (!sameSel(prev.sel, st.sel)) st.trace = null;
+          break;
         case 'hover': if (sameSel(st.hover, a.hover)) return; st.hover = a.hover; break;
         case 'tour':
           if (a.tour && model.tours[a.tour.t]) {
-            var steps = model.tours[a.tour.t].steps; st.tour = { t: a.tour.t, s: clamp(a.tour.s, 0, steps.length - 1) }; st.sel = null;
+            var steps = model.tours[a.tour.t].steps; st.tour = { t: a.tour.t, s: clamp(a.tour.s, 0, steps.length - 1) }; st.sel = null; st.trace = null;
+            var need = openFor(stepOf(st.tour));
+            if (need.length && need.some(function (id) { return st.open.indexOf(id) < 0; })) { st.open = normOpen(st.open.concat(need)); rebuild = true; }
           } else st.tour = null;
           break;
+        case 'open':
+          st.open = normOpen(a.open); rebuild = true;
+          if (a.sel !== undefined) { st.pendingSel = a.sel; }
+          break;
+        case 'trace': st.trace = a.trace && plan.parts[a.trace.id] ? a.trace : null; break;
+        case 'kinds': st.kinds[a.kind] = !st.kinds[a.kind]; handle.setKinds(st.kinds); break;
         case 'theme': st.theme = a.theme; st.themeExplicit = a.explicit !== false; applyTheme(); break;
         case 'flow': st.flowPaused = !st.flowPaused; break;
         case 'panel': st.panel = a.panel != null ? a.panel : !st.panel; break;
-        case 'allStatic': st.allStatic = !st.allStatic; replan(); st.sel = validSel(st.sel); if (renderer) { buildScene(); sizeRenderer(); } makeLabels(); break;
+        case 'help': st.help = a.help != null ? a.help : !st.help; break;
+        case 'allStatic': st.allStatic = !st.allStatic; rebuild = true; break;
       }
-      var focusChanged = !sameSel(prev.sel, st.sel) || !sameTour(prev.tour, st.tour) || !sameSel(prev.hover, st.hover) || a.type === 'allStatic';
-      if (handle && focusChanged) handle.setFocus(focusOf(), !motionOn());
-      if (a.type !== 'hover') { renderChrome(); if (!sameSel(prev.sel, st.sel) || !sameTour(prev.tour, st.tour) || a.type !== 'select') renderInspector(); writeURL(); }
-      if (a.type === 'panel') { app.classList.toggle('is-panel-hidden', !st.panel); }
+      if (rebuild) {
+        replan(); buildView(); sizeView(); makeLabels();
+        if (st.pendingSel !== undefined) { st.sel = st.pendingSel; delete st.pendingSel; }
+        st.sel = validSel(st.sel); st.hover = validSel(st.hover && st.hover.type === 'part' ? st.hover : null);
+        if (st.trace && !plan.parts[st.trace.id]) st.trace = null;
+      }
+      var focusChanged = rebuild || a.type === 'kinds' || !sameSel(prev.sel, st.sel) || !sameTour(prev.tour, st.tour) || !sameSel(prev.hover, st.hover) || prev.trace !== st.trace;
+      if (handle && focusChanged) handle.setFocus(focusOf(), !motionOn() || rebuild);
+      if (a.type !== 'hover') {
+        renderChrome();
+        if (rebuild || !sameSel(prev.sel, st.sel) || !sameTour(prev.tour, st.tour) || a.type !== 'select') renderInspector();
+        renderOutlineState(); writeURL();
+      }
+      if (a.type === 'panel') app.classList.toggle('is-panel-hidden', !st.panel);
       labelClasses(); updateReveal();
-      if (a.type !== 'hover' && a.type !== 'theme' && a.type !== 'flow') settlePending = true;
-      if (a.type === 'flow') flowBtn.setAttribute('aria-pressed', String(st.flowPaused));
+      if (a.type !== 'hover' && a.type !== 'theme' && a.type !== 'flow' && a.type !== 'help') settlePending = true;
+      if (rebuild) needsRender = true;
       wake();
     }
     var sameSel = function (a, b) { return a === b || !!(a && b && a.type === b.type && a.id === b.id); };
     var sameTour = function (a, b) { return a === b || !!(a && b && a.t === b.t && a.s === b.s); };
+
+    /* ---------- opening and closing parts. The camera never moves for either. */
+    function openPart(id) {
+      var n = model.all[id]; if (!n || !n.children.length || n.isExternal || !plan.parts[id] || plan.parts[id].open) return;
+      dispatch({ type: 'open', open: st.open.concat([id]), sel: { type: 'part', id: id } });
+    }
+    function closePart(id) {
+      if (st.open.indexOf(id) < 0) return;
+      dispatch({ type: 'open', open: st.open.filter(function (o) { return o !== id && !isUnder(model, o, id); }), sel: { type: 'part', id: id } });
+    }
+    function closeInnermost() { if (st.open.length) closePart(st.open[st.open.length - 1]); }
+    /* show a part wherever it is: open what it stands in, then select it */
+    function revealPart(id) {
+      var n = model.all[id]; if (!n) return;
+      var chain = chainOf(model, id);
+      if (chain.some(function (c) { return st.open.indexOf(c) < 0; })) dispatch({ type: 'open', open: st.open.concat(chain), sel: { type: 'part', id: id } });
+      else dispatch({ type: 'select', sel: { type: 'part', id: id } });
+    }
+    function revealEdge(e) {
+      var id = V.edgeLink(e);
+      if (id && !V.byId[id] && e.kind === 'static' && !st.allStatic) { dispatch({ type: 'allStatic' }); id = V.edgeLink(e); }
+      if (id && V.byId[id]) dispatch({ type: 'select', sel: { type: 'link', id: id } });
+    }
+    /* the scope: the chain of the most recently opened part */
+    function scopeChain() { var last = st.open[st.open.length - 1]; return last ? chainOf(model, last).concat([last]) : []; }
 
     /* ---------- theme: recolour, never rebuild */
     function applyTheme() {
@@ -300,13 +433,12 @@
       if (plan.parts[v]) return { type: 'part', id: v };
       if (v.indexOf('link:') === 0) return validSel({ type: 'link', id: v.slice(5) });
       if (v.indexOf('bus:') === 0) return validSel({ type: 'bus', id: v });
-      var top = model.all[v] ? model.topOf(v) : null; /* a child id selects its visible part */
-      return top && plan.parts[V.vis(v)] ? { type: 'part', id: V.vis(v) } : null;
+      return model.all[v] && plan.parts[V.vis(v)] ? { type: 'part', id: V.vis(v) } : null; /* a hidden child selects its visible part */
     }
     var urlView = { az: P.az, el: P.el };
     function writeURL() {
       var kv = [];
-      var put = function (k, v) { if (v != null && v !== '') kv.push(encodeURIComponent(k) + '=' + encodeURIComponent(v).replace(/%2C/g, ',').replace(/%3A/g, ':').replace(/%3E/g, '>').replace(/%7E/g, '~')); };
+      var put = function (k, v) { if (v != null && v !== '') kv.push(encodeURIComponent(k) + '=' + encodeURIComponent(v).replace(/%2C/g, ',').replace(/%3A/g, ':').replace(/%3E/g, '>').replace(/%7E/g, '~').replace(/%2F/g, '/')); };
       if (st.themeExplicit) put('theme', st.theme);
       if (st.motionParam != null) put('motion', st.motionParam ? '1' : '0');
       if (!st.webgl) put('webgl', '0');
@@ -325,7 +457,8 @@
       st.motionParam = Q.motion === '0' ? false : Q.motion === '1' ? true : null;
       if (controls) controls.enableDamping = motionOn();
       st.panel = Q.panel !== '0'; app.classList.toggle('is-panel-hidden', !st.panel);
-      st.open = Q.open ? Q.open.split(',').filter(Boolean) : [];
+      var open = normOpen(Q.open ? Q.open.split(',').filter(Boolean) : []);
+      if (open.join(',') !== st.open.join(',')) dispatch({ type: 'open', open: open });
       var tour = null;
       if (Q.tour) {
         var m = /^(?:(\d+)\.)?(\d+)$/.exec(Q.tour);
@@ -333,12 +466,12 @@
       }
       if (tour) dispatch({ type: 'tour', tour: tour });
       else { if (st.tour) dispatch({ type: 'tour', tour: null }); dispatch({ type: 'select', sel: paramToSel(Q.select) }); }
-      if (!first && camera && (Q.az != null || Q.el != null)) { urlView = { az: Q.az, el: Q.el }; setCamera(fitView(viewAngles()), false); }
+      if (!first && camera && (Q.az != null || Q.el != null)) { urlView = { az: Q.az, el: Q.el }; setCamera(fitAll(), false); }
     }
     window.addEventListener('hashchange', function () { applyParams(readParams(), false); });
 
-    /* ================================================================ camera: the style declares it, one function writes it */
-    var cameraWrites = 0, glide = null, userMoved = !!(P.az != null || P.el != null), lastMove = -1e9, moving = false;
+    /* ================================================================ the view: one camera, 3D or flat; one function writes it */
+    var cameraWrites = 0, glide = null, userMoved = !!(P.az != null || P.el != null), lastMove = -1e9, moving = false, flatMoved = false;
     function basis(az, el) {
       var a = rad(az), e = rad(el);
       var dir = new THREE.Vector3(Math.sin(a) * Math.cos(e), Math.sin(e), Math.cos(a) * Math.cos(e));
@@ -350,6 +483,12 @@
       var az = urlView.az != null && isFinite(+urlView.az) ? +urlView.az : v.az, el = urlView.el != null && isFinite(+urlView.el) ? +urlView.el : v.el;
       return { az: az, el: clamp(el, CAM.minEl, CAM.maxEl) };
     }
+    /* keep clear of the top bar and the legend; on a narrow screen the bar stacks and is much taller */
+    function pads(H) {
+      var narrow = (stage.clientWidth || 1) <= CAM.narrow;
+      var top = Math.min(CAM.maxPadTop, (narrow ? topBar.offsetHeight + 4 : CAM.padTop) / H), bot = Math.min(CAM.maxPadBottom, (narrow ? legend.offsetHeight + 22 : CAM.padBottom) / H);
+      return { top: top, bot: bot, usable: 1 - top - bot };
+    }
     /* fit to the silhouette of what is seen (the stack, its captions and labels), not to a box around it */
     function fitView(ang, points, minSpan) {
       var W = stage.clientWidth || 1, H = stage.clientHeight || 1, aspect = W / H, B = basis(ang.az, ang.el);
@@ -360,48 +499,68 @@
       });
       if (!isFinite(u0)) { u0 = w0 = -1; u1 = w1 = 1; }
       var hw = Math.max((u1 - u0) / 2, (minSpan || 0) / 2), hh = Math.max((w1 - w0) / 2, (minSpan || 0) / 2);
-      var c = B.right.clone().multiplyScalar((u0 + u1) / 2).addScaledVector(B.up, (w0 + w1) / 2);
-      /* keep clear of the top bar and the legend; on a narrow screen the bar stacks and is much taller */
-      var narrow = W <= CAM.narrow, padTop = Math.min(CAM.maxPadTop, (narrow ? topBar.offsetHeight + 4 : CAM.padTop) / H);
-      var padBot = Math.min(CAM.maxPadBottom, (narrow ? legend.offsetHeight + 22 : CAM.padBottom) / H), usable = 1 - padTop - padBot;
-      hh = hh / usable; c.addScaledVector(B.up, hh * (padTop - padBot));
+      var c = B.right.clone().multiplyScalar((u0 + u1) / 2).addScaledVector(B.up, (w0 + w1) / 2), pd = pads(H);
+      hh = hh / pd.usable; c.addScaledVector(B.up, hh * (pd.top - pd.bot));
       var zoom = 1 / (Math.max(hh, hw / aspect) * CAM.margin);
       /* a small map is drawn at the size the style was designed for, not blown up to fill the screen */
       if (!points) zoom = Math.min(zoom, CAM.fitMaxScale * LB.fullAt * 2 / (H * partSize));
       return { az: ang.az, el: ang.el, zoom: zoom, target: c.toArray() };
     }
+    /* the flat view: the front elevation, x across and y up, fitted the same way */
+    function fitFlat(points, minSpan) {
+      var W = stage.clientWidth || 1, H = stage.clientHeight || 1, u0 = Infinity, u1 = -Infinity, w0 = Infinity, w1 = -Infinity;
+      (points || plan.silhouette).forEach(function (q) { var u = q[0] + (q[3] || 0); u0 = Math.min(u0, u); u1 = Math.max(u1, u); w0 = Math.min(w0, q[1]); w1 = Math.max(w1, q[1]); });
+      if (!isFinite(u0)) { u0 = w0 = -1; u1 = w1 = 1; }
+      var hw = Math.max((u1 - u0) / 2, (minSpan || 0) / 2), hh = Math.max((w1 - w0) / 2, (minSpan || 0) / 2), pd = pads(H);
+      var sc = Math.min(W / (2 * hw), H * pd.usable / (2 * hh)) / CAM.margin;
+      if (!points) sc = Math.min(sc, CAM.fitMaxScale * LB.fullAt / partSize);
+      var want = H * (pd.top + pd.usable / 2);
+      return { cx: (u0 + u1) / 2, cy: (w0 + w1) / 2 + (want - H / 2) / sc, s: sc };
+    }
+    function fitAll() { return camera ? fitView(viewAngles()) : fitFlat(); }
     function currentView() {
+      if (!camera) return { cx: flat.cx, cy: flat.cy, s: flat.s };
       var off = camera.position.clone().sub(controls.target), len = off.length() || 1;
       return { az: deg(Math.atan2(off.x, off.z)), el: deg(Math.asin(clamp(off.y / len, -1, 1))), zoom: camera.zoom, target: controls.target.toArray() };
     }
     function applyView(v) {
+      if (!camera) {
+        flat.cx = v.cx; flat.cy = v.cy; flat.s = v.s;
+        var W = stage.clientWidth || 1, H = stage.clientHeight || 1;
+        flatRoot.setAttribute('transform', 'matrix(' + [v.s, 0, 0, -v.s, W / 2 - v.cx * v.s, H / 2 + v.cy * v.s].map(function (x) { return +x.toFixed(4); }).join(' ') + ')');
+        return;
+      }
       var B = basis(v.az, v.el), t = new THREE.Vector3().fromArray(v.target);
       controls.target.copy(t); camera.position.copy(t).addScaledVector(B.dir, CAM.distance); camera.up.set(0, 1, 0);
       camera.zoom = v.zoom; camera.lookAt(t); camera.updateProjectionMatrix(); controls.update();
     }
+    var zoomOf = function (v) { return camera ? v.zoom : v.s; };
+    function zoomLimits() { var z = zoomOf(fitAll()); return [z * CAM.minZoom, z * CAM.maxZoom]; }
     /* the one function through which every programmatic camera change goes */
     function setCamera(v, smooth) {
       cameraWrites++;
-      var fitZoom = fitView(viewAngles()).zoom;
-      controls.minZoom = fitZoom * CAM.minZoom; controls.maxZoom = fitZoom * CAM.maxZoom;
-      v.zoom = clamp(v.zoom, controls.minZoom, controls.maxZoom);
+      var lim = zoomLimits();
+      if (camera) { controls.minZoom = lim[0]; controls.maxZoom = lim[1]; v.zoom = clamp(v.zoom, lim[0], lim[1]); } else v.s = clamp(v.s, lim[0], lim[1]);
       if (smooth && motionOn()) { glide = { from: currentView(), to: v, t0: performance.now() }; }
       else { glide = null; applyView(v); markMoved(); }
       wake();
     }
     function stepGlide(now) {
       var g = glide, t = clamp((now - g.t0) / CAM.glide, 0, 1), k = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      var daz = ((g.to.az - g.from.az + 540) % 360) - 180;
-      applyView({
-        az: g.from.az + daz * k, el: g.from.el + (g.to.el - g.from.el) * k,
-        zoom: Math.exp(Math.log(g.from.zoom) + (Math.log(g.to.zoom) - Math.log(g.from.zoom)) * k),
-        target: g.from.target.map(function (x, i) { return x + (g.to.target[i] - x) * k; })
-      });
+      var lz = function (a, b) { return Math.exp(Math.log(a) + (Math.log(b) - Math.log(a)) * k); };
+      if (!camera) applyView({ cx: g.from.cx + (g.to.cx - g.from.cx) * k, cy: g.from.cy + (g.to.cy - g.from.cy) * k, s: lz(g.from.s, g.to.s) });
+      else {
+        var daz = ((g.to.az - g.from.az + 540) % 360) - 180;
+        applyView({
+          az: g.from.az + daz * k, el: g.from.el + (g.to.el - g.from.el) * k, zoom: lz(g.from.zoom, g.to.zoom),
+          target: g.from.target.map(function (x, i) { return x + (g.to.target[i] - x) * k; })
+        });
+      }
       if (t >= 1) glide = null;
     }
     function cancelGlide() { glide = null; }
-    function resetView() { if (!camera) return; userMoved = false; urlView = { az: null, el: null }; st.view = 'default'; setCamera(fitView(viewAngles()), true); renderChrome(); writeURL(); }
-    function goView(v) { if (!camera) return; userMoved = false; urlView = { az: null, el: null }; st.view = v; setCamera(fitView(viewAngles()), true); renderChrome(); writeURL(); }
+    function resetView() { userMoved = false; urlView = { az: null, el: null }; st.view = 'default'; setCamera(fitAll(), true); renderChrome(); writeURL(); }
+    function goView(v) { if (!camera) return; userMoved = false; urlView = { az: null, el: null }; st.view = v; setCamera(fitAll(), true); renderChrome(); writeURL(); }
     function framePoints(ids) {
       var pts = [], LA = CAM.labelAllow;
       ids.forEach(function (id) {
@@ -413,48 +572,62 @@
     }
     /* F, and "Frame this step": fit what is in focus, at the current angle */
     function frameFocus() {
-      if (!camera) return;
-      var f = focusOf(), ids = f ? Array.from(f.parts) : Object.keys(plan.parts);
-      var cur = currentView(), v = fitView({ az: cur.az, el: cur.el }, framePoints(ids), CAM.frameMinSpan);
+      var f = focusOf(), ids = f ? Array.from(f.parts) : Object.keys(plan.parts), v;
+      if (camera) { var cur = currentView(); v = fitView({ az: cur.az, el: cur.el }, framePoints(ids), CAM.frameMinSpan); }
+      else v = fitFlat(framePoints(ids), CAM.frameMinSpan);
       userMoved = true; setCamera(v, true);
     }
 
-    /* ================================================================ labels: track while the camera moves, re-solve once it rests */
-    var labels = {}, captions = [], labelQ = 0, viewScale = 1, partSize = 1, settlePending = true, settleTimer = 0;
+    /* ================================================================ labels: track while the view moves, re-solve once it rests */
+    var labels = {}, captions = [], backs = {}, labelQ = 0, viewScale = 1, partSize = 1, settlePending = true, settleTimer = 0;
     var LM = { moveFrames: 0, slotChangesDuringMove: 0, shapeChangesDuringMove: 0, collapsesDuringMove: 0 };
     function makeLabels() {
       Object.keys(labels).forEach(function (id) { labels[id].el.remove(); labels[id].line.remove(); });
-      captions.forEach(function (c) { c.el.remove(); });
-      labels = {}; captions = [];
+      captions.forEach(function (c) { c.el.remove(); if (c.line) c.line.remove(); });
+      Object.keys(backs).forEach(function (id) { backs[id].el.remove(); });
+      labels = {}; captions = []; backs = {};
       Object.keys(plan.parts).forEach(function (id) {
         var n = model.all[id], q = plan.parts[id];
-        var el = h('button', { 'class': 'r3-label is-hidden' + (n.isExternal ? ' is-ext' : '') + (n.hasEntry ? ' has-entry' : ''), type: 'button', 'data-id': id, tabindex: '-1',
+        var el = h('button', { 'class': 'r3-label is-hidden' + (n.isExternal ? ' is-ext' : '') + (n.hasEntry ? ' has-entry' : '') + (q.parent ? ' is-child' : ''), type: 'button', 'data-id': id, tabindex: '-1',
           'aria-label': n.label + (n.isExternal ? ', outside the repository' : '') + (n.hasEntry ? ', entry point' : ''),
           onpointerenter: function () { dispatch({ type: 'hover', hover: { type: 'part', id: id } }); },
           onpointerleave: function () { dispatch({ type: 'hover', hover: null }); },
-          onclick: function () { dispatch({ type: 'select', sel: sameSel(st.sel, { type: 'part', id: id }) ? null : { type: 'part', id: id } }); } },
+          onclick: function () { dispatch({ type: 'select', sel: sameSel(st.sel, { type: 'part', id: id }) ? null : { type: 'part', id: id } }); },
+          ondblclick: function () { if (plan.parts[id] && plan.parts[id].open) closePart(id); else openPart(id); } },
           glyph(n.role), h('span', { text: n.label }), n.hasEntry ? h('i', { 'class': 'r3-entry-dot', 'aria-hidden': 'true' }) : null);
         var line = s('line', { 'class': 'r3-leader' });
         overlay.append(el); leaders.append(line);
         labels[id] = { id: id, el: el, line: line, q: q, slot: 0, dx: 0, dy: 0, w: 0, h: 0, hidden: true, sx: NaN, sy: NaN, cx: NaN, cy: NaN };
+        /* a back control next to an opened container */
+        if (q.open) {
+          var b = h('button', { 'class': 'r3-wellback', type: 'button', text: '← Close', 'aria-label': 'Close ' + n.label, 'data-id': id, onclick: function () { closePart(id); } });
+          overlay.append(b); backs[id] = { el: b, at: [q.well.x0, q.floor, q.well.z1] };
+        }
       });
-      plan.trays.forEach(function (tr) {
-        var layer = model.layers[tr.index];
-        var el = h('div', { 'class': 'r3-caption' }, h('b', { text: layer.label }), layer.hint ? h('i', { text: layer.hint }) : null);
-        overlay.append(el); captions.push({ el: el, at: tr.caption, w: 0, h: 0 });
+      plan.captions.forEach(function (cp) {
+        var layer = model.layers[cp.index];
+        var el = h('div', { 'class': 'r3-caption' + (cp.bracket ? ' is-shelved' : '') }, h('b', { text: layer.label }), layer.hint ? h('i', { text: layer.hint }) : null);
+        overlay.append(el);
+        var line = cp.bracket ? s('line', { 'class': 'r3-bracket' }) : null; if (line) leaders.append(line);
+        captions.push({ el: el, at: cp.at, bracket: cp.bracket, line: line, w: 0, h: 0 });
       });
-      var own = Object.keys(plan.parts).filter(function (id) { return !plan.parts[id].isExternal; });
-      partSize = own.reduce(function (sum, id) { var b = plan.parts[id].body; return sum + Math.max(b.x1 - b.x0, b.z1 - b.z0); }, 0) / Math.max(1, own.length);
+      var own = Object.keys(plan.parts).filter(function (id) { return !plan.parts[id].isExternal && !plan.parts[id].parent && !plan.parts[id].open; });
+      if (!own.length) own = Object.keys(plan.parts).filter(function (id) { return !plan.parts[id].isExternal; });
+      if (!makeLabels.sized) partSize = own.reduce(function (sum, id) { var b = plan.parts[id].body; return sum + Math.max(b.x1 - b.x0, b.z1 - b.z0); }, 0) / Math.max(1, own.length);
+      makeLabels.sized = true; /* the design scale is the closed map's, so opening a part does not resize every label */
       labelQ = 0; settlePending = true;
     }
     var v3 = THREE ? new THREE.Vector3() : null;
     function project(p, out) {
+      if (!camera) { out[0] = (p[0] - flat.cx) * flat.s + stage.clientWidth / 2; out[1] = (flat.cy - p[1]) * flat.s + stage.clientHeight / 2; out[2] = 0; return out; }
       v3.set(p[0], p[1], p[2]).project(camera);
       out[0] = (v3.x * .5 + .5) * stage.clientWidth; out[1] = (-v3.y * .5 + .5) * stage.clientHeight; out[2] = v3.z;
       return out;
     }
-    var pp = [0, 0, 0];
-    function measureView() { viewScale = (stage.clientHeight * camera.zoom / 2) * partSize / LB.fullAt; return viewScale; }
+    var pp = [0, 0, 0], pq = [0, 0, 0];
+    var pxPerUnit = function () { return camera ? stage.clientHeight * camera.zoom / 2 : flat.s; };
+    function measureView() { viewScale = pxPerUnit() * partSize / LB.fullAt; return viewScale; }
+    var tf = function (x, y) { return 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0)'; };
     /* every frame: labels keep their slot and shape and follow their anchors */
     function placeLabels(duringMove) {
       var lift = LB.gap * labelQ;
@@ -464,7 +637,7 @@
         project(r.q.centre, pp); r.cx = pp[0]; r.cy = pp[1];
         var x = r.sx - r.w / 2 + r.dx, y = r.sy - r.h - lift + r.dy;
         r.box = [x, y, x + r.w, y + r.h];
-        r.el.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0)';
+        r.el.style.transform = tf(x, y);
         if (!r.hidden && r.slot !== 0) {
           var below = r.dy > 0, lx = clamp(r.sx, x + 6, x + r.w - 6), ly = below ? y : y + r.h;
           r.line.setAttribute('x1', r.sx.toFixed(1)); r.line.setAttribute('y1', (r.sy - 1).toFixed(1)); r.line.setAttribute('x2', lx.toFixed(1)); r.line.setAttribute('y2', ly.toFixed(1));
@@ -479,8 +652,13 @@
       });
       captions.forEach(function (c) {
         project(c.at, pp); var x = pp[0] - c.w, y = pp[1] - c.h / 2; c.box = [x, y, x + c.w, y + c.h];
-        c.el.style.transform = 'translate3d(' + x.toFixed(1) + 'px,' + y.toFixed(1) + 'px,0)';
+        c.el.style.transform = tf(x, y);
+        if (c.line) {
+          project(c.bracket[0], pp); project(c.bracket[1], pq);
+          c.line.setAttribute('x1', pp[0].toFixed(1)); c.line.setAttribute('y1', pp[1].toFixed(1)); c.line.setAttribute('x2', pq[0].toFixed(1)); c.line.setAttribute('y2', pq[1].toFixed(1));
+        }
       });
+      Object.keys(backs).forEach(function (id) { var b = backs[id]; project(b.at, pp); b.el.style.transform = tf(pp[0], pp[1] + LB.gap); });
       updateReveal();
     }
     function focusIds() {
@@ -488,10 +666,9 @@
       if (step) step.focus.forEach(function (id) { var v = V.vis(id); if (v) tourIds[v] = true; });
       return tourIds;
     }
-    /* once the camera rests: solve overlaps once, with hysteresis, and thin labels out by priority */
+    /* once the view rests: solve overlaps once, with hysteresis, and thin labels out by priority */
     function settle() {
       settlePending = false;
-      if (!camera) return;
       measureView();
       var q = clamp(Math.round(viewScale / LB.step) * LB.step, LB.floor, LB.ceil); q = Math.round(q * 100) / 100;
       var far = viewScale < LB.far;
@@ -505,11 +682,12 @@
       placeLabels(false);
       var W = stage.clientWidth, H = stage.clientHeight, E = LB.edge, sr = stage.getBoundingClientRect();
       var placed = captions.map(function (c) { return c.box; });
-      [brand, controlsBar, legend].forEach(function (el) { var b = el.getBoundingClientRect(); if (b.width) placed.push([b.left - sr.left, b.top - sr.top, b.right - sr.left, b.bottom - sr.top]); });
+      [brand, scopeBar, controlsBar, legend].forEach(function (el) { var b = el.getBoundingClientRect(); if (b.width) placed.push([b.left - sr.left, b.top - sr.top, b.right - sr.left, b.bottom - sr.top]); });
+      Object.keys(backs).forEach(function (id) { var b = backs[id].el.getBoundingClientRect(); if (b.width) placed.push([b.left - sr.left, b.top - sr.top, b.right - sr.left, b.bottom - sr.top]); });
       var f = focusOf(), tourIds = focusIds(), selId = st.sel && st.sel.type === 'part' ? st.sel.id : null;
       var prio = function (r) {
         var n = model.all[r.id];
-        return (r.id === selId ? 100 : 0) + (tourIds[r.id] ? 40 : 0) + (f && f.parts.has(r.id) ? 20 : f ? -20 : 0) + (n.hasEntry ? 6 : 0) + (n.weight || 0) * 5 - (n.isExternal ? 2 : 0);
+        return (r.id === selId ? 100 : 0) + (tourIds[r.id] ? 40 : 0) + (f && f.parts.has(r.id) ? 20 : f ? -20 : 0) + (n.hasEntry ? 6 : 0) + (n.weight || 0) * 5 - (n.isExternal ? 2 : 0) - (r.q.depth || 0);
       };
       var lift = LB.gap * labelQ, SL = LB.slots;
       Object.keys(labels).map(function (id) { return labels[id]; }).sort(function (a, b) { return prio(b) - prio(a) || (a.id < b.id ? -1 : 1); }).forEach(function (r) {
@@ -542,7 +720,7 @@
     /* at far zoom, or when a part's label has given way, hovering the part shows its name at readable size */
     function updateReveal() {
       var hov = st.hover && st.hover.type === 'part' ? labels[st.hover.id] : null;
-      if (!hov || !camera || (!hov.hidden && labelQ > LB.floor + 1e-6)) { if (!reveal.hidden) reveal.hidden = true; return; }
+      if (!hov || (!hov.hidden && labelQ > LB.floor + 1e-6)) { if (!reveal.hidden) reveal.hidden = true; return; }
       if (reveal.dataset.id !== hov.id) {
         var n = model.all[hov.id];
         reveal.replaceChildren(glyph(n.role), h('span', { text: n.label }), n.hasEntry ? h('i', { 'class': 'r3-entry-dot' }) : null);
@@ -550,28 +728,36 @@
       }
       reveal.hidden = false;
       var w = reveal.offsetWidth, hh = reveal.offsetHeight;
-      reveal.style.transform = 'translate3d(' + (hov.sx - w / 2).toFixed(1) + 'px,' + (hov.sy - hh - LB.gap).toFixed(1) + 'px,0)';
+      reveal.style.transform = tf(hov.sx - w / 2, hov.sy - hh - LB.gap);
     }
 
-    /* ================================================================ pointer: parts by ray, then by a generous screen radius; runs by distance */
-    var ptr = null, down = null;
+    /* ================================================================ pointer: parts by ray (or by key in the flat view), then by a generous screen radius; runs by distance */
+    var down = null, drag = null;
     function pickAt(x, y) {
-      if (!camera) return null;
       var W = stage.clientWidth, H = stage.clientHeight;
-      ray.setFromCamera(new THREE.Vector2(x / W * 2 - 1, -(y / H) * 2 + 1), camera);
-      var hit = ray.intersectObjects(handle.pickables, false)[0];
-      if (hit) return { type: 'part', id: hit.object.userData.id };
+      if (camera) {
+        ray.setFromCamera(new THREE.Vector2(x / W * 2 - 1, -(y / H) * 2 + 1), camera);
+        var hit = ray.intersectObjects(handle.pickables, false)[0];
+        if (hit) return { type: 'part', id: hit.object.userData.id };
+      } else {
+        var ids = Object.keys(plan.parts).sort(function (a, b) { return plan.parts[b].depth - plan.parts[a].depth; });
+        for (var i = 0; i < ids.length; i++) {
+          var b = plan.parts[ids[i]].pick; project([b.x0, b.y0, 0], pp); project([b.x1, b.y1, 0], pq);
+          if (x >= pp[0] && x <= pq[0] && y >= pq[1] && y <= pp[1]) return { type: 'part', id: ids[i] };
+        }
+      }
       var best = null, bd = LB.hoverSlop;
       Object.keys(labels).forEach(function (id) {
         var r = labels[id], d = Math.min(Math.hypot(r.cx - x, r.cy - y), Math.hypot(r.sx - x, r.sy - y));
         if (!r.off && d < bd) { bd = d; best = id; }
       });
       if (best) return { type: 'part', id: best };
-      var run = null, rd = LB.runSlop, a = [0, 0, 0], b = [0, 0, 0];
+      var run = null, rd = LB.runSlop, a = [0, 0, 0], c = [0, 0, 0];
       plan.runs.forEach(function (r) {
+        if (!st.kinds[r.kind]) return;
         for (var i = 1; i < r.pts.length; i++) {
-          project(r.pts[i - 1], a); project(r.pts[i], b);
-          var d = segDist(x, y, a[0], a[1], b[0], b[1]); if (d < rd) { rd = d; run = r; }
+          project(r.pts[i - 1], a); project(r.pts[i], c);
+          var d = segDist(x, y, a[0], a[1], c[0], c[1]); if (d < rd) { rd = d; run = r; }
         }
       });
       return run ? { type: 'run', run: run } : null;
@@ -580,16 +766,26 @@
       var dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = l2 ? clamp(((px - ax) * dx + (py - ay) * dy) / l2, 0, 1) : 0;
       return Math.hypot(px - ax - dx * t, py - ay - dy * t);
     }
-    function local(ev) { var r = canvas.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; }
-    canvas.addEventListener('pointermove', function (ev) {
+    function local(ev) { var r = surface.getBoundingClientRect(); return [ev.clientX - r.left, ev.clientY - r.top]; }
+    surface.addEventListener('pointermove', function (ev) {
+      if (drag && !camera) { /* the flat view pans */
+        var p = local(ev);
+        if (Math.hypot(p[0] - drag.x, p[1] - drag.y) > 3) drag.moved = true;
+        if (drag.moved) { applyView({ cx: drag.cx - (p[0] - drag.x) / flat.s, cy: drag.cy + (p[1] - drag.y) / flat.s, s: flat.s }); userMoved = true; flatMoved = true; wake(); }
+        return;
+      }
       if (ev.buttons) return;
-      var p = local(ev), hit = pickAt(p[0], p[1]);
-      canvas.style.cursor = hit ? 'pointer' : '';
+      var q = local(ev), hit = pickAt(q[0], q[1]);
+      surface.style.cursor = hit ? 'pointer' : '';
       dispatch({ type: 'hover', hover: hit && hit.type === 'part' ? hit : null });
     });
-    canvas.addEventListener('pointerleave', function () { canvas.style.cursor = ''; dispatch({ type: 'hover', hover: null }); });
-    canvas.addEventListener('pointerdown', function (ev) { down = [ev.clientX, ev.clientY]; cancelGlide(); });
-    canvas.addEventListener('pointerup', function (ev) {
+    surface.addEventListener('pointerleave', function () { surface.style.cursor = ''; if (!drag) dispatch({ type: 'hover', hover: null }); });
+    surface.addEventListener('pointerdown', function (ev) {
+      down = [ev.clientX, ev.clientY]; cancelGlide();
+      if (!camera) { var p = local(ev); drag = { x: p[0], y: p[1], cx: flat.cx, cy: flat.cy, moved: false }; try { surface.setPointerCapture(ev.pointerId); } catch (err) { /* not captured */ } }
+    });
+    surface.addEventListener('pointerup', function (ev) {
+      drag = null;
       if (!down || Math.hypot(ev.clientX - down[0], ev.clientY - down[1]) > 5) { down = null; return; }
       down = null;
       var p = local(ev), hit = pickAt(p[0], p[1]), sel = null;
@@ -597,9 +793,23 @@
       else if (hit && hit.type === 'run') sel = hit.run.members.length === 1 ? { type: 'link', id: hit.run.members[0] } : { type: 'bus', id: hit.run.bus };
       dispatch({ type: 'select', sel: sel });
     });
-    canvas.addEventListener('wheel', function () { cancelGlide(); }, { passive: true, capture: true });
+    /* double-click opens a part, closes an open one, and on empty space goes back out */
+    surface.addEventListener('dblclick', function (ev) {
+      var p = local(ev), hit = pickAt(p[0], p[1]);
+      if (hit && hit.type === 'part') { if (plan.parts[hit.id].open) closePart(hit.id); else openPart(hit.id); }
+      else if (!hit) closeInnermost();
+    });
+    surface.addEventListener('wheel', function (ev) {
+      cancelGlide();
+      if (camera) return;
+      ev.preventDefault();
+      var p = local(ev), lim = zoomLimits(), s1 = clamp(flat.s * Math.exp(-ev.deltaY * FLAT.wheel), lim[0], lim[1]), W = stage.clientWidth, H = stage.clientHeight;
+      var ux = flat.cx + (p[0] - W / 2) / flat.s, uy = flat.cy - (p[1] - H / 2) / flat.s;
+      applyView({ cx: ux - (p[0] - W / 2) / s1, cy: uy + (p[1] - H / 2) / s1, s: s1 });
+      userMoved = true; flatMoved = true; wake();
+    }, { passive: false, capture: true });
     /* scrolling over a label zooms the scene like scrolling anywhere else */
-    overlay.addEventListener('wheel', function (ev) { ev.preventDefault(); canvas.dispatchEvent(new WheelEvent('wheel', ev)); }, { passive: false });
+    overlay.addEventListener('wheel', function (ev) { ev.preventDefault(); surface.dispatchEvent(new WheelEvent('wheel', ev)); }, { passive: false });
     if (controls) {
       controls.addEventListener('start', function () { cancelGlide(); userMoved = true; st.view = 'user'; wake(); });
       controls.addEventListener('change', function () { markMoved(); wake(); });
@@ -607,24 +817,152 @@
     }
     function markMoved() { lastMove = performance.now(); moving = true; settlePending = true; needsRender = true; }
 
-    /* ================================================================ keys that belong to this milestone */
+    /* ================================================================ keys: every action has one */
+    function partsOnTray(k) { return Object.keys(plan.parts).filter(function (id) { return plan.parts[id].tray === k; }).sort(function (a, b) { return plan.parts[a].x - plan.parts[b].x || (a < b ? -1 : 1); }); }
+    function moveSel(key) {
+      var cur = st.sel && st.sel.type === 'part' ? plan.parts[st.sel.id] : null;
+      if (!cur) { var first = null; for (var k = 0; k < plan.trays.length && !first; k++) first = partsOnTray(k)[0]; if (first) dispatch({ type: 'select', sel: { type: 'part', id: first } }); return; }
+      var next = null;
+      if (key === 'ArrowLeft' || key === 'ArrowRight') {
+        var row = partsOnTray(cur.tray), i = row.indexOf(cur.id) + (key === 'ArrowRight' ? 1 : -1);
+        next = row[clamp(i, 0, row.length - 1)];
+      } else {
+        for (var t = cur.tray + (key === 'ArrowDown' ? 1 : -1); t >= 0 && t < plan.trays.length && !next; t += key === 'ArrowDown' ? 1 : -1) {
+          var list = partsOnTray(t);
+          if (list.length) next = list.slice().sort(function (a, b) { return Math.abs(plan.parts[a].x - cur.x) - Math.abs(plan.parts[b].x - cur.x) || (a < b ? -1 : 1); })[0];
+        }
+      }
+      if (next && next !== cur.id) dispatch({ type: 'select', sel: { type: 'part', id: next } });
+    }
+    /* Esc goes back one step: help, then a trace, then out of an opened part that is selected, then the
+       selection, then out of the innermost opened part, then out of the tour */
+    function goBack() {
+      if (st.help) dispatch({ type: 'help', help: false });
+      else if (st.trace) dispatch({ type: 'trace', trace: null });
+      else if (st.sel && st.sel.type === 'part' && st.open.length && st.sel.id === st.open[st.open.length - 1]) closeInnermost();
+      else if (st.sel) dispatch({ type: 'select', sel: null });
+      else if (st.open.length) closeInnermost();
+      else if (st.tour) dispatch({ type: 'tour', tour: null });
+      else return false;
+      return true;
+    }
     window.addEventListener('keydown', function (ev) {
       if (ev.metaKey || ev.ctrlKey || ev.altKey) return;
-      var tag = ev.target && ev.target.tagName;
+      var tag = ev.target && ev.target.tagName, k = ev.key;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
-      var k = ev.key;
-      if (camera && glide && k !== 'Shift') cancelGlide();
-      if (k === 'Escape') { if (st.sel) dispatch({ type: 'select', sel: null }); else if (st.tour) dispatch({ type: 'tour', tour: null }); }
+      if (glide && k !== 'Shift') cancelGlide();
+      var onButton = tag === 'BUTTON' || tag === 'A';
+      if (k === '/') { searchInput.focus(); searchInput.select(); }
+      else if (k === '?') dispatch({ type: 'help' });
+      else if (k === 'Escape') { if (!goBack()) return; }
+      else if (k === 'Enter') {
+        if (onButton) return;
+        var q = st.sel && st.sel.type === 'part' ? plan.parts[st.sel.id] : null;
+        if (q && !q.open && q.children) openPart(q.id); else return;
+      }
+      else if (st.help) return;
       else if (k === 'r' || k === 'R') resetView();
       else if (k === 't' || k === 'T') goView(st.view === 'second' ? 'default' : 'second');
       else if (k === 'f' || k === 'F') frameFocus();
       else if (k === 'p' || k === 'P') dispatch({ type: 'flow' });
       else if (k === 'i' || k === 'I') dispatch({ type: 'panel' });
-      else if (st.tour && k === 'ArrowRight') dispatch({ type: 'tour', tour: { t: st.tour.t, s: st.tour.s + 1 } });
-      else if (st.tour && k === 'ArrowLeft') dispatch({ type: 'tour', tour: { t: st.tour.t, s: st.tour.s - 1 } });
+      else if (st.tour && !st.sel && k === 'ArrowRight') dispatch({ type: 'tour', tour: { t: st.tour.t, s: st.tour.s + 1 } });
+      else if (st.tour && !st.sel && k === 'ArrowLeft') dispatch({ type: 'tour', tour: { t: st.tour.t, s: st.tour.s - 1 } });
+      else if (k === 'ArrowLeft' || k === 'ArrowRight' || k === 'ArrowUp' || k === 'ArrowDown') moveSel(k);
       else return;
       ev.preventDefault();
     });
+
+    /* ---------- search over part names, paths and entry points */
+    var search = { q: '', results: [], active: 0 };
+    var searchIndex = Object.keys(model.all).map(function (id) {
+      var n = model.all[id];
+      return { id: id, n: n, label: n.label.toLowerCase(), paths: n.paths.map(function (p) { return p.toLowerCase(); }),
+        entries: n.entryPoints.map(function (e) { return (str(e.path) + ' ' + str(e.label)).toLowerCase(); }) };
+    });
+    function runSearch(q) {
+      q = q.trim().toLowerCase(); search.q = q; search.active = 0;
+      if (!q) { search.results = []; return; }
+      var out = [];
+      searchIndex.forEach(function (x) {
+        var score = x.label.indexOf(q) === 0 ? 0 : x.label.indexOf(q) > 0 ? 1 : -1, why = '';
+        if (score < 0) { var p = x.paths.filter(function (t) { return t.indexOf(q) >= 0; })[0]; if (p != null) { score = 2; why = x.n.paths[x.paths.indexOf(p)]; } }
+        if (score < 0) { var e = x.entries.filter(function (t) { return t.indexOf(q) >= 0; })[0]; if (e != null) { score = 3; var ep = x.n.entryPoints[x.entries.indexOf(e)]; why = str(ep.path) + (ep.line ? ':' + ep.line : ''); } }
+        if (score >= 0) out.push({ id: x.id, score: score, why: why || (x.n.paths[0] || (x.n.isExternal ? 'outside the repository' : '')), depth: x.n.depth });
+      });
+      search.results = out.sort(function (a, b) { return a.score - b.score || a.depth - b.depth || (model.all[a.id].label < model.all[b.id].label ? -1 : 1); }).slice(0, FLAT.results);
+    }
+    function renderSearch() {
+      searchList.replaceChildren.apply(searchList, search.results.map(function (r, i) {
+        var n = model.all[r.id], where = chainOf(model, r.id).map(function (c) { return model.all[c].label; }).join(' › ');
+        return h('li', { role: 'option', id: 'r3-opt-' + i, 'aria-selected': String(i === search.active), 'data-id': r.id, onpointerdown: function (ev) { ev.preventDefault(); chooseResult(i); } },
+          glyph(n.role), h('span', null, h('b', { text: n.label }), where ? h('small', { text: ' in ' + where }) : null), h('em', { 'class': 'r3-mono', text: r.why }));
+      }));
+      if (search.q && !search.results.length) searchList.append(h('li', { 'class': 'r3-none', text: 'Nothing matches' }));
+      searchList.hidden = !search.q;
+      searchInput.setAttribute('aria-expanded', String(!!search.q));
+      if (search.results.length) searchInput.setAttribute('aria-activedescendant', 'r3-opt-' + search.active); else searchInput.removeAttribute('aria-activedescendant');
+    }
+    function chooseResult(i) {
+      var r = search.results[i]; if (!r) return;
+      searchInput.value = ''; runSearch(''); renderSearch();
+      surface.focus({ preventScroll: true });
+      revealPart(r.id);
+    }
+    searchInput.addEventListener('input', function () { runSearch(searchInput.value); renderSearch(); });
+    searchInput.addEventListener('keydown', function (ev) {
+      if (ev.key === 'ArrowDown' || ev.key === 'ArrowUp') { search.active = clamp(search.active + (ev.key === 'ArrowDown' ? 1 : -1), 0, Math.max(0, search.results.length - 1)); renderSearch(); ev.preventDefault(); }
+      else if (ev.key === 'Enter') { chooseResult(search.active); ev.preventDefault(); }
+      else if (ev.key === 'Escape') { if (searchInput.value) { searchInput.value = ''; runSearch(''); renderSearch(); } else { searchInput.blur(); surface.focus({ preventScroll: true }); } ev.preventDefault(); ev.stopPropagation(); }
+    });
+    searchInput.addEventListener('blur', function () { setTimeout(function () { if (document.activeElement !== searchInput) { searchList.hidden = true; searchInput.setAttribute('aria-expanded', 'false'); } }, 0); });
+    searchInput.addEventListener('focus', function () { if (search.q) renderSearch(); });
+
+    /* ---------- help */
+    var KEYS = [['/', 'Search parts, paths and entry points'], ['← → ↑ ↓', 'Move between parts'], ['Enter', 'Open the selected part'], ['Esc', 'Go back: out of a part, a selection or a tour'],
+      ['R', 'Reset the view'], ['T', 'Switch to the ' + style.camera.viewNames.second.toLowerCase() + ' view and back'], ['F', 'Frame the selection'], ['P', 'Pause or play flow'],
+      ['I', 'Show or hide the inspector'], ['?', 'This help'], ['Tab', 'Walk the outline of the map, then the controls']];
+    function renderHelp() {
+      helpBox.hidden = !st.help; helpBtn.setAttribute('aria-pressed', String(st.help));
+      if (!st.help) return;
+      helpBox.replaceChildren(h('h2', { text: 'Keyboard' }),
+        h('dl', null, KEYS.map(function (k) { return [h('dt', null, h('kbd', { text: k[0] })), h('dd', { text: k[1] })]; })),
+        h('button', { 'class': 'r3-btn', type: 'button', text: 'Close', onclick: function () { dispatch({ type: 'help', help: false }); } }));
+    }
+
+    /* ---------- the outline: the whole map as a real list, for screen readers and the keyboard */
+    var outlineItems = {}, outlineOpeners = {};
+    function makeOutline() {
+      var item = function (id) {
+        var n = model.all[id], li = h('li', { role: 'none' });
+        var b = h('button', { 'class': 'r3-ol-item', type: 'button', 'data-id': id, 'aria-label': n.label + ', ' + (n.isExternal ? 'outside the repository' : ROLE[n.role].toLowerCase()) + (n.hasEntry ? ', entry point' : '') + (n.children.length ? ', ' + n.children.length + ' inside' : ''),
+          onclick: function () { revealPart(id); } }, glyph(n.role), h('span', { text: n.label }));
+        outlineItems[id] = b; li.append(b);
+        if (n.children.length) {
+          var o = h('button', { 'class': 'r3-ol-open', type: 'button', 'data-open': id, 'aria-expanded': 'false', onclick: function () { if (st.open.indexOf(id) >= 0) closePart(id); else revealOpen(id); } });
+          outlineOpeners[id] = o; li.append(o, h('ul', null, n.children.map(item)));
+        }
+        return li;
+      };
+      var groups = model.layers.map(function (l, i) {
+        var ids = model.tops.filter(function (n) { return n.layerIndex === i; }).map(function (n) { return n.id; }).concat(model.externals.filter(function (n) { return n.layerIndex === i; }).map(function (n) { return n.id; }));
+        return h('li', null, h('span', { 'class': 'r3-ol-layer', text: l.label }), h('ul', null, ids.map(item)));
+      });
+      var linkList = h('ul', { 'class': 'r3-ol-links' }, model.edges.map(function (e) {
+        return h('li', null, h('button', { 'class': 'r3-ol-link', type: 'button', 'data-link': e.id, onclick: function () { revealEdge(e); } },
+          model.all[e.from].label + ' → ' + model.all[e.to].label + ' · ' + KIND[e.kind] + (e.label ? ': ' + e.label : '')));
+      }));
+      outlineNav.replaceChildren(h('h2', { text: 'Outline of ' + (str(model.repo.name) || 'the repository') }), h('ul', { 'class': 'r3-ol' }, groups), h('h3', { text: 'Links' }), linkList);
+    }
+    function revealOpen(id) { var chain = chainOf(model, id); dispatch({ type: 'open', open: st.open.concat(chain, [id]), sel: { type: 'part', id: id } }); }
+    function renderOutlineState() {
+      var selId = st.sel && st.sel.type === 'part' ? st.sel.id : null;
+      Object.keys(outlineItems).forEach(function (id) { if (id === selId) outlineItems[id].setAttribute('aria-current', 'true'); else outlineItems[id].removeAttribute('aria-current'); });
+      Object.keys(outlineOpeners).forEach(function (id) {
+        var on = st.open.indexOf(id) >= 0, o = outlineOpeners[id];
+        o.setAttribute('aria-expanded', String(on)); o.textContent = on ? 'Close' : 'Open'; o.setAttribute('aria-label', (on ? 'Close ' : 'Open ') + model.all[id].label);
+      });
+    }
 
     /* ================================================================ chrome and inspector */
     function renderChrome() {
@@ -632,15 +970,26 @@
       var eyebrow = [repo.archetype, repo.revision ? 'rev ' + repo.revision : ''].filter(Boolean).join(' · ');
       brand.replaceChildren(eyebrow ? h('small', { text: eyebrow }) : null, h('h1', { text: str(repo.name) || 'Repository' }), repo.tagline ? h('p', { text: repo.tagline }) : null);
       tourBtn.setAttribute('aria-pressed', String(!!st.tour));
-      [].forEach.call(viewSeg.children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.view === st.view)); b.disabled = !camera; });
+      viewSeg.hidden = !camera;
+      [].forEach.call(viewSeg.children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.view === st.view)); });
       themeBtn.textContent = st.theme === 'dark' ? 'Light' : 'Dark';
       themeBtn.setAttribute('aria-label', 'Switch to ' + (st.theme === 'dark' ? 'light' : 'dark') + ' theme');
       flowBtn.hidden = !handle || !handle.flowing() || !motionOn();
       flowBtn.textContent = st.flowPaused ? 'Play flow' : 'Pause flow'; flowBtn.setAttribute('aria-pressed', String(st.flowPaused));
-      resetBtn.disabled = !camera;
       panelBtn.setAttribute('aria-pressed', String(st.panel));
+      KIND_IDS.forEach(function (k) { kindBtns[k].setAttribute('aria-pressed', String(st.kinds[k])); });
       staticBtn.hidden = V.staticTotal <= V.staticShown && !st.allStatic;
       staticBtn.textContent = st.allStatic ? 'Show the heaviest ' + TUNING.wiring.staticCap : 'Show all ' + V.staticTotal + ' imports';
+      /* the scope bar: breadcrumbs from the whole map to the innermost opened part */
+      var chain = scopeChain();
+      scopeBar.hidden = !chain.length;
+      scopeBar.replaceChildren.apply(scopeBar, chain.length ? [h('button', { 'class': 'r3-crumb', type: 'button', text: 'Whole map', 'data-scope': '', onclick: function () { dispatch({ type: 'open', open: [], sel: { type: 'part', id: chain[0] } }); } })].concat(
+        chain.map(function (id, i) {
+          var last = i === chain.length - 1;
+          return h('button', { 'class': 'r3-crumb', type: 'button', text: model.all[id].label, 'data-scope': id, 'aria-current': last ? 'location' : null,
+            onclick: function () { if (last) dispatch({ type: 'select', sel: { type: 'part', id: id } }); else dispatch({ type: 'open', open: st.open.filter(function (o) { return !isUnder(model, o, id); }), sel: { type: 'part', id: chain[i + 1] } }); } });
+        })) : []);
+      renderHelp();
     }
     var copyBtn = function (text) {
       return h('button', { 'class': 'r3-copy', type: 'button', text: 'Copy', 'aria-label': 'Copy ' + text, onclick: function (ev) {
@@ -684,12 +1033,19 @@
           i < steps.length - 1 ? h('button', { 'class': 'r3-btn is-on', type: 'button', text: 'Next', onclick: go(i + 1) })
             : h('button', { 'class': 'r3-btn is-on', type: 'button', text: 'Finish', onclick: function () { dispatch({ type: 'tour', tour: null }); } })),
         h('div', { 'class': 'r3-tour-foot' },
-          camera ? h('button', { 'class': 'r3-frame', type: 'button', text: 'Frame this step', onclick: frameFocus }) : null,
+          h('button', { 'class': 'r3-frame', type: 'button', text: 'Frame this step', onclick: frameFocus }),
           h('button', { 'class': 'r3-frame r3-leave', type: 'button', text: 'Leave tour', onclick: function () { dispatch({ type: 'tour', tour: null }); } })));
     }
     function back() { return h('button', { 'class': 'r3-back', type: 'button', text: '← ' + (str(model.repo.name) || 'Repository') + ' overview', onclick: function () { dispatch({ type: 'select', sel: null }); } }); }
+    /* the back button at the top of the inspector while a part is open: out to the scope around it */
+    function scopeBack() {
+      var last = st.open[st.open.length - 1]; if (!last) return null;
+      var par = model.all[last].parent;
+      return h('button', { 'class': 'r3-scopeback', type: 'button', text: '← Back to ' + (par ? model.all[par].label : 'the whole map'), 'aria-label': 'Close ' + model.all[last].label + ' and go back to ' + (par ? model.all[par].label : 'the whole map'), onclick: closeInnermost });
+    }
     function renderInspector() {
       var kids = [], repo = model.repo, sel = st.sel;
+      if (st.open.length) kids.push(scopeBack());
       if (st.tour) kids.push(tourCard());
       if (sel && sel.type === 'part') kids = kids.concat(partView(model.all[sel.id]));
       else if (sel && sel.type === 'link') kids = kids.concat(linkView(V.byId[sel.id]));
@@ -724,13 +1080,28 @@
       inspector.scrollTop = 0;
     }
     function partView(n) {
-      var out = [], inc = [], kids = [], layer = model.layers[n.layerIndex];
+      var out = [], inc = [], kids = [], layer = model.layers[n.layerIndex], q = plan.parts[n.id];
       plan.links.forEach(function (l) { if (l.from === n.id) out.push(l); else if (l.to === n.id) inc.push(l); });
+      var where = chainOf(model, n.id).map(function (c) { return model.all[c].label; }).join(' › ');
       kids.push(back(), section(null,
-        h('div', { 'class': 'r3-eyebrow' }, h('span', { 'class': 'r3-chip' }, glyph(n.role), ROLE[n.role]), n.isExternal ? 'Outside the repository' : layer.label + ' layer'),
+        h('div', { 'class': 'r3-eyebrow' }, h('span', { 'class': 'r3-chip' }, glyph(n.role), ROLE[n.role]), n.isExternal ? 'Outside the repository' : layer.label + ' layer' + (where ? ' · in ' + where : '')),
         h('h2', { text: n.label }), n.summary ? h('p', { text: n.summary }) : null,
         n.roleInferred ? h('p', { 'class': 'r3-small', text: 'Role inferred from paths; not yet reviewed.' }) : null,
         n.location ? h('p', { 'class': 'r3-small', text: n.location }) : null));
+      var acts = [];
+      if (n.children.length && q) acts.push(h('button', { 'class': 'r3-btn r3-openbtn', type: 'button', text: q.open ? 'Close ' + n.label : 'Open ' + n.label + ' (' + n.children.length + ' inside)', 'aria-pressed': String(!!q.open),
+        onclick: function () { if (q.open) closePart(n.id); else openPart(n.id); } }));
+      [['up', 'Trace upstream'], ['down', 'Trace downstream']].forEach(function (t) {
+        var on = !!(st.trace && st.trace.id === n.id && st.trace.dir === t[0]);
+        acts.push(h('button', { 'class': 'r3-btn r3-trace', type: 'button', 'data-dir': t[0], text: t[1], 'aria-pressed': String(on), onclick: function () { dispatch({ type: 'trace', trace: on ? null : { id: n.id, dir: t[0] } }); renderInspector(); } }));
+      });
+      kids.push(h('div', { 'class': 'r3-actions' }, acts));
+      if (st.trace && st.trace.id === n.id) {
+        var tr = traceOf(n.id, st.trace.dir), others = Array.from(tr.parts).filter(function (id) { return id !== n.id; });
+        kids.push(section(st.trace.dir === 'up' ? 'Upstream: what reaches it (' + others.length + ')' : 'Downstream: what it reaches (' + others.length + ')',
+          others.length ? h('ul', { 'class': 'r3-list' }, others.map(function (id) { return h('li', null, h('button', { 'class': 'r3-row', type: 'button', onclick: function () { dispatch({ type: 'select', sel: { type: 'part', id: id } }); } }, glyph(model.all[id].role), h('span', { text: model.all[id].label }), h('em', { text: model.all[id].isExternal ? 'outside' : model.layers[model.all[id].layerIndex].label }))); }))
+            : h('p', { 'class': 'r3-small', text: 'Nothing, among the links shown.' })));
+      }
       var cells = [];
       if (n.stats) cells.push([fmt(n.stats.files), 'files'], [fmt(n.stats.lines), 'lines']);
       cells.push([String(out.length + inc.length), 'links']);
@@ -739,7 +1110,7 @@
       if (n.responsibilities.length) kids.push(section('Responsibilities', h('ul', { 'class': 'r3-bullets' }, n.responsibilities.map(function (t) { return h('li', { text: t }); }))));
       if (n.children.length) kids.push(section('Inside (' + n.children.length + ')', h('ul', { 'class': 'r3-list' }, n.children.map(function (id) {
         var c = model.all[id];
-        return h('li', null, h('div', { 'class': 'r3-row' }, glyph(c.role), h('span', { text: c.label }), h('em', { text: c.children.length ? c.children.length + ' inside' : ROLE[c.role] })));
+        return h('li', null, h('button', { 'class': 'r3-row', type: 'button', onclick: function () { revealPart(id); } }, glyph(c.role), h('span', { text: c.label }), h('em', { text: c.children.length ? c.children.length + ' inside' : ROLE[c.role] })));
       }))));
       if (n.entryPoints.length) kids.push(section('Entry points', h('ul', { 'class': 'r3-files' }, n.entryPoints.map(function (p) { return fileRow(str(p.path), p.line, str(p.label), str(p.match)); }))));
       if (n.keyFiles.length) kids.push(section('Key files', h('ul', { 'class': 'r3-files' }, n.keyFiles.map(function (p) { return typeof p === 'string' ? fileRow(p) : fileRow(str(p.path), p.line, str(p.why)); }))));
@@ -766,7 +1137,8 @@
       return kids;
     }
     function busView(b) {
-      var up = model.layers[b.upperIndex].label, lo = model.layers[b.lowerIndex].label, same = b.upperIndex === b.lowerIndex;
+      var trayName = function (i) { var t = plan.trays[i]; return model.layers[t.layerIndex].label + (t.shelves > 1 ? ' (shelf ' + (t.shelf + 1) + ')' : ''); };
+      var up = trayName(b.upperIndex), lo = trayName(b.lowerIndex), same = b.upperIndex === b.lowerIndex;
       return [back(), section(null,
         h('div', { 'class': 'r3-eyebrow' }, h('span', { 'class': 'r3-chip' }, kindMark(b.kind, 18), KIND[b.kind]), 'Bus'),
         h('h2', { text: same ? 'Along ' + up : up + ' ↔ ' + lo }),
@@ -785,19 +1157,20 @@
       raf = 0; counters.frames++;
       var dt = last ? clamp((now - last) / 1000, 0, .05) : 0; last = now;
       var busy = false, moved = false;
-      if (camera) {
-        if (glide) { stepGlide(now); moved = true; }
-        if (controls.update()) moved = true;
-        if (moved) { markMoved(); LM.moveFrames++; } else if (moving && now - lastMove > 0) moving = false;
-        busy = handle.tick(dt, { flow: flowOn(), instant: !motionOn() }) || busy;
-        if (busy || moved || needsRender) {
-          needsRender = false; renderer.render(scene, camera); counters.renders++; counters.drawCalls = renderer.info.render.calls;
-          placeLabels(moved);
-        } else counters.framesWhileIdle++;
-      }
+      if (glide) { stepGlide(now); moved = true; }
+      if (controls && controls.update()) moved = true;
+      if (flatMoved) { flatMoved = false; moved = true; }
+      if (moved) { markMoved(); LM.moveFrames++; } else if (moving && now - lastMove > 0) moving = false;
+      busy = handle.tick(dt, { flow: flowOn(), instant: !motionOn() }) || busy;
+      if (busy || moved || needsRender) {
+        needsRender = false;
+        if (renderer) { renderer.render(scene, camera); counters.drawCalls = renderer.info.render.calls; }
+        counters.renders++;
+        placeLabels(moved);
+      } else counters.framesWhileIdle++;
       if (settlePending) {
-        var wait = (camera ? lastMove + LB.settle - now : 0);
-        if (glide || moved) { /* wait for rest */ } else if (wait <= 0) { settle(); if (camera) { renderer.render(scene, camera); counters.drawCalls = renderer.info.render.calls; } if (userMoved && camera) rememberView(); }
+        var wait = lastMove + LB.settle - now;
+        if (glide || moved) { /* wait for rest */ } else if (wait <= 0) { settle(); if (renderer) { renderer.render(scene, camera); counters.drawCalls = renderer.info.render.calls; } if (userMoved && camera) rememberView(); }
         else if (!settleTimer) settleTimer = setTimeout(function () { settleTimer = 0; wake(); }, wait + 1);
       }
       if (busy || moved || glide) wake(); else last = 0;
@@ -808,43 +1181,47 @@
     }
 
     /* ================================================================ size */
-    function sizeRenderer() {
-      if (!camera) return;
+    function sizeView() {
       var W = stage.clientWidth, H = stage.clientHeight; if (!W || !H) return;
-      renderer.setSize(W, H, false);
-      var aspect = W / H; camera.left = -aspect; camera.right = aspect; camera.top = 1; camera.bottom = -1; camera.updateProjectionMatrix();
+      if (renderer) {
+        renderer.setSize(W, H, false);
+        var aspect = W / H; camera.left = -aspect; camera.right = aspect; camera.top = 1; camera.bottom = -1; camera.updateProjectionMatrix();
+      } else flatSvg.setAttribute('viewBox', '0 0 ' + W + ' ' + H);
       handle.resize(W, H);
+      if (!camera) applyView(flat);
     }
     var sized = false;
     new ResizeObserver(function () {
-      if (!camera) return;
-      sizeRenderer();
+      sizeView();
       if (!sized) return;
-      if (!userMoved) setCamera(fitView(viewAngles()), false); else { needsRender = true; settlePending = true; wake(); }
+      if (!userMoved) setCamera(fitAll(), false); else { needsRender = true; settlePending = true; wake(); }
     }).observe(stage);
 
     /* ================================================================ start */
     app.classList.toggle('is-panel-hidden', !st.panel);
-    makeLabels(); renderChrome(); renderInspector();
-    if (camera) { sizeRenderer(); sized = true; handle.setFocus(null, true); setCamera(fitView(viewAngles()), false); }
+    makeLabels(); makeOutline(); renderChrome(); renderInspector(); renderOutlineState();
+    sizeView(); sized = true; handle.setFocus(null, true); setCamera(fitAll(), false);
     applyParams(P, true);
     st.ready = true; wake();
 
     /* ================================================================ QA hooks: read-only, and reading never changes state */
     var r4 = function (x) { return Math.round(x * 1e4) / 1e4; };
     var round = function (p) { return p.map(r4); };
+    var boxOfPart = function (q) { return { x0: r4(q.base.x0), x1: r4(q.base.x1), y0: r4(q.base.y0), y1: r4(q.open ? q.base.y1 : q.top), z0: r4(q.base.z0), z1: r4(q.base.z1) }; };
     function seating() {
       return Object.keys(plan.parts).map(function (id) {
         var q = plan.parts[id], tr = plan.trays[q.tray], above = q.tray > 0 ? plan.trays[q.tray - 1] : null;
-        var hang = above ? lowestUnder(above) : null, ceilingY = above ? hang : null;
+        var ceilingY = above ? lowestUnder(above) : null;
         var b = q.base, w = tr.well, e = tr.extent;
         var enclosed = !q.isExternal && b.x0 >= w.x0 - 1e-6 && b.x1 <= w.x1 + 1e-6 && b.z0 >= w.z0 - 1e-6 && b.z1 <= w.z1 + 1e-6;
+        var par = q.parent ? plan.parts[q.parent] : null, inWell = !par || (b.x0 >= par.well.x0 - 1e-6 && b.x1 <= par.well.x1 + 1e-6 && b.z0 >= par.well.z0 - 1e-6 && b.z1 <= par.well.z1 + 1e-6);
         var outside = q.isExternal && b.x0 > e.x1;
         var headroom = ceilingY == null ? null : ceilingY - q.top;
-        return { id: id, layer: q.trayId, surfaceY: r4(q.floor), footY: r4(q.isExternal ? q.floor : b.y0), topY: r4(q.top), ceilingY: ceilingY == null ? null : r4(ceilingY),
-          gap: r4(tr.gap), headroom: headroom == null ? null : r4(headroom), enclosed: enclosed, outside: outside, isExternal: q.isExternal,
-          box: { x0: r4(b.x0), x1: r4(b.x1), y0: r4(b.y0), y1: r4(q.top), z0: r4(b.z0), z1: r4(b.z1) },
-          ok: Math.abs(q.floor - (q.isExternal ? q.floor : b.y0)) < 1e-6 && (headroom == null || headroom > 0) && (q.isExternal ? outside : enclosed) };
+        var foot = q.isExternal ? q.floor : b.y0;
+        return { id: id, layer: q.layer, tray: q.trayId, parent: q.parent, open: q.open, depth: q.depth, scale: r4(q.scale), x: r4(q.x), z: r4(q.z), surfaceY: r4(q.floor), footY: r4(foot), topY: r4(q.top), ceilingY: ceilingY == null ? null : r4(ceilingY),
+          gap: r4(tr.gap), headroom: headroom == null ? null : r4(headroom), enclosed: enclosed, inWell: inWell, outside: outside, isExternal: q.isExternal,
+          box: boxOfPart(q), tab: q.tab ? { x0: r4(q.tab.x0), x1: r4(q.tab.x1), y0: r4(q.tab.y0), y1: r4(q.top), z0: r4(q.tab.z0), z1: r4(q.tab.z1) } : null,
+          ok: Math.abs(q.floor - foot) < 1e-6 && (headroom == null || headroom > 0) && (q.isExternal ? outside : enclosed && inWell) };
       });
     }
     function lowestUnder(tr) { /* the underside of a tray and the wiring that hangs under it */
@@ -853,8 +1230,17 @@
       plan.joints.forEach(function (j) { if (j.where !== 'leave' && Math.abs(j.at[1] - y) < 1 && j.at[1] < tr.extent.y0) y = Math.min(y, j.at[1] - j.radius); });
       return y;
     }
+    function solidBoxes() {
+      var out = [];
+      Object.keys(plan.parts).forEach(function (id) {
+        var q = plan.parts[id], b = q.base;
+        out.push({ id: id, b: [b.x0, b.y0, b.z0, b.x1, q.open ? b.y1 : q.top, b.z1] });
+        if (q.tab) out.push({ id: id + '#tab', b: [q.tab.x0, q.tab.y0, q.tab.z0, q.tab.x1, q.top, q.tab.z1] });
+      });
+      return out;
+    }
     function links() {
-      var boxes = Object.keys(plan.parts).map(function (id) { var q = plan.parts[id]; return { id: id, b: [q.base.x0, q.base.y0, q.base.z0, q.base.x1, q.top, q.base.z1] }; });
+      var boxes = solidBoxes();
       return plan.links.map(function (l) {
         var route = l.route || [], clears = true, axis = true;
         for (var i = 1; i < route.length; i++) {
@@ -882,7 +1268,7 @@
         lengths: plan.runs.length, direct: plan.links.filter(function (l) { return l.direct; }).length,
         lit: handle ? handle.lit() : [],
         runs: plan.runs.map(function (r) { return { id: r.id, type: r.type, kind: r.kind, bus: r.bus, part: r.part, members: r.members.slice(), radius: r4(r.radius), pts: r.pts.map(round) }; }),
-        staticShown: V.staticShown, staticTotal: V.staticTotal
+        staticShown: V.staticShown, staticTotal: V.staticTotal, kinds: Object.assign({}, st.kinds)
       };
     }
     function labelMetrics() {
@@ -910,33 +1296,59 @@
           if (clear) probe = [r4(c[0]), r4(c[1])];
           return clear;
         });
-        return { id: tr.id, index: tr.index, floor: r4(tr.floor), gap: r4(tr.gap), extent: tr.extent, well: tr.well, rails: tr.rails.slice(), parts: tr.parts.slice(), externals: tr.externals.slice(), probe: probe };
+        return { id: tr.id, index: tr.index, layer: tr.layer, shelf: tr.shelf, shelves: tr.shelves, floor: r4(tr.floor), gap: r4(tr.gap), extent: tr.extent, well: tr.well,
+          rails: tr.rails.slice(), parts: tr.parts.slice(), externals: tr.externals.slice(), probe: probe };
       });
     }
     function state() {
       var step = st.tour ? stepOf(st.tour) : null;
-      return { ready: st.ready, theme: st.theme, motion: motionOn(), flow: flowOn(), flowPaused: st.flowPaused, webgl: st.webgl, renderer: camera ? 'webgl' : 'none',
+      return { ready: st.ready, theme: st.theme, motion: motionOn(), flow: flowOn(), flowPaused: st.flowPaused, webgl: st.webgl, renderer: mode,
         selection: st.sel ? { type: st.sel.type, id: st.sel.id } : null, hover: st.hover ? { type: st.hover.type, id: st.hover.id } : null,
         tour: st.tour ? { index: st.tour.t, step: st.tour.s, title: model.tours[st.tour.t].title, focus: step.focus.slice() } : null,
         focus: (function () { var f = focusOf(); return f ? { parts: Array.from(f.parts).sort(), links: Array.from(f.links).sort() } : null; })(),
-        open: st.open.slice(), panel: st.panel, allStatic: st.allStatic, view: st.view, hash: location.hash, parts: Object.keys(plan.parts).length, links: plan.links.length };
+        open: st.open.slice(), scope: scopeChain(), trace: st.trace ? { id: st.trace.id, dir: st.trace.dir } : null, kinds: Object.assign({}, st.kinds),
+        help: st.help, search: { query: search.q, results: search.results.map(function (r) { return r.id; }) },
+        panel: st.panel, allStatic: st.allStatic, view: st.view, hash: location.hash, parts: Object.keys(plan.parts).length, links: plan.links.length };
     }
     function cameraState() {
-      if (!camera) return { projection: style.camera.projection, available: false };
       var v = currentView();
+      if (!camera) return { projection: style.camera.flat.projection, available: true, zoom: r4(v.s), target: [r4(v.cx), r4(v.cy)], view: 'flat', gliding: !!glide, userMoved: userMoved, fitZoom: r4(fitFlat().s), labelScale: labelQ };
       return { projection: style.camera.projection, available: true, az: r4(v.az), el: r4(v.el), zoom: r4(v.zoom), target: round(v.target), view: st.view, gliding: !!glide, userMoved: userMoved,
         fitZoom: r4(fitView(viewAngles()).zoom), labelScale: labelQ };
     }
+    /* the outline as it stands in the page: its tree, and the order keyboard focus walks it */
     function outline() {
-      return model.layers.map(function (l) {
-        return { id: l.id, label: l.label, parts: plan.trays[l.index].parts.map(function tree(id) { var n = model.all[id]; return { id: id, label: n.label, role: n.role, children: n.children.map(tree) }; }),
-          externals: plan.trays[l.index].externals.slice() };
+      var tree = function (li) {
+        var b = li.querySelector(':scope > .r3-ol-item'), sub = li.querySelector(':scope > ul');
+        return { id: b.dataset.id, label: model.all[b.dataset.id].label, role: model.all[b.dataset.id].role, current: b.getAttribute('aria-current') === 'true',
+          open: li.querySelector(':scope > .r3-ol-open') ? li.querySelector(':scope > .r3-ol-open').getAttribute('aria-expanded') === 'true' : null,
+          children: sub ? [].map.call(sub.children, tree) : [] };
+      };
+      var layers = [].map.call(outlineNav.querySelectorAll('.r3-ol > li'), function (li, i) {
+        var items = [].map.call(li.querySelectorAll(':scope > ul > li'), tree);
+        return { id: model.layers[i].id, label: model.layers[i].label, parts: items.filter(function (x) { return !model.all[x.id].isExternal; }), externals: items.filter(function (x) { return model.all[x.id].isExternal; }).map(function (x) { return x.id; }) };
       });
+      var linksOut = [].map.call(outlineNav.querySelectorAll('.r3-ol-link'), function (b) { return b.dataset.link; });
+      var order = [].filter.call(outlineNav.querySelectorAll('button'), function (b) { return b.tabIndex >= 0; }).map(function (b) { return b.dataset.id ? 'part:' + b.dataset.id : b.dataset.open ? 'open:' + b.dataset.open : 'link:' + b.dataset.link; });
+      return { layers: layers, links: linksOut, order: order };
+    }
+    function scope() {
+      return { open: st.open.slice(), chain: scopeChain(), crumbs: [].map.call(scopeBar.querySelectorAll('.r3-crumb'), function (b) { return b.dataset.scope; }),
+        wells: plan.open.map(function (id) {
+          var q = plan.parts[id];
+          return { id: id, tray: q.trayId, parent: q.parent, well: { x0: r4(q.well.x0), x1: r4(q.well.x1), z0: r4(q.well.z0), z1: r4(q.well.z1) },
+            tab: { x0: r4(q.tab.x0), x1: r4(q.tab.x1), z0: r4(q.tab.z0), z1: r4(q.tab.z1) },
+            children: Object.keys(plan.parts).filter(function (k) { return plan.parts[k].parent === id; }).sort(function (a, b) { return plan.parts[a].x - plan.parts[b].x; }) };
+        }),
+        accents: handle.accents(), markers: handle.markers(), back: Object.keys(backs) };
     }
     var hooks = {
-      seating: seating, links: links, wiring: wiring, labelMetrics: labelMetrics, trays: trays, outline: outline, state: state, cameraState: cameraState,
+      seating: seating, links: links, wiring: wiring, labelMetrics: labelMetrics, trays: trays, outline: outline, state: state, cameraState: cameraState, scope: scope,
+      captions: function () { return plan.captions.map(function (c) { return { layer: c.layer, trays: c.trays.slice(), bracket: !!c.bracket }; }); },
       cameraWrites: function () { return cameraWrites; },
-      project: function (p) { if (!camera) return null; var o = project(p, [0, 0, 0]); return [r4(o[0]), r4(o[1])]; },
+      pickAt: function (x, y) { var hit = pickAt(x, y); return !hit ? null : hit.type === 'part' ? { type: 'part', id: hit.id } : { type: 'run', id: hit.run.id, members: hit.run.members.slice(), bus: hit.run.bus }; },
+      project: function (p) { var o = project(p, [0, 0, 0]); return [r4(o[0]), r4(o[1])]; },
+      runPath: function (id) { if (!handle.runElement) return null; var e = handle.runElement(id); return e ? { d: e.getAttribute('d'), on: e.classList.contains('is-on'), off: e.classList.contains('is-off') } : null; },
       counters: function () { return { sceneBuilds: counters.sceneBuilds, framesWhileIdle: counters.framesWhileIdle, drawCalls: counters.drawCalls, frames: counters.frames, renders: counters.renders }; },
       tuning: function () { return JSON.parse(JSON.stringify(TUNING)); },
       tokens: function () { return JSON.parse(JSON.stringify(style.tokens)); },

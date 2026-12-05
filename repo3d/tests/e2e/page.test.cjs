@@ -109,13 +109,15 @@ test('offline: no request, no console error, on every map, with and without deri
   }
 });
 
-test('without three.js or with webgl=0 the page still works and says why', async () => {
+test('without three.js or with webgl=0 the flat view takes over and says why', async () => {
   for (const [opts, hash] of [[{ noThree: true, tag: 'nothree' }, ''], [{}, 'webgl=0&select=gateway']]) {
     const t = await H.open(browser, 'saas', hash, opts);
     try {
       const st = await H.hook(t.page, 'state');
-      assert.equal(st.renderer, 'none');
-      assert.ok(await t.page.isVisible('.r3-notice'));
+      assert.equal(st.renderer, 'svg');
+      assert.ok(await t.page.isVisible('.r3-flat'));
+      assert.equal(await t.page.isVisible('canvas'), false);
+      assert.match(await t.page.textContent('.r3-flatnote'), /Flat view/);
       assert.ok((await H.hook(t.page, 'seating')).every((s) => s.ok), 'the plan is built without three.js');
       assert.ok((await H.hook(t.page, 'links')).every((l) => l.onAxis && l.clearsParts));
       assert.deepEqual(t.errors, []);
@@ -127,7 +129,7 @@ test('without three.js or with webgl=0 the page still works and says why', async
 
 test('URL state round-trips, from the hash and from the query string', async () => {
   const hash = 'theme=dark&motion=0&az=-41&el=24&open=orders&select=orders&panel=0';
-  const t = await H.open(browser, 'dense', hash);
+  const t = await H.open(browser, 'stress', hash);
   try {
     const st = await H.hook(t.page, 'state');
     assert.equal(st.theme, 'dark'); assert.equal(st.motion, false); assert.deepEqual(st.open, ['orders']);
@@ -141,7 +143,7 @@ test('URL state round-trips, from the hash and from the query string', async () 
     const link = (await H.hook(t.page, 'links'))[0].id, bus = W.buses[0].id;
     await H.setHash(t.page, 'select=link:' + encodeURIComponent(link));
     assert.deepEqual((await H.hook(t.page, 'state')).selection, { type: 'link', id: link });
-    assert.match(await t.page.textContent('.r3-inspector'), /Evidence/);
+    assert.match(await t.page.textContent('.r3-inspector'), /Evidence|Links behind this one/);
     await H.setHash(t.page, 'select=' + encodeURIComponent(bus));
     assert.deepEqual((await H.hook(t.page, 'state')).selection, { type: 'bus', id: bus });
     await H.setHash(t.page, 'tour=3');

@@ -35,7 +35,7 @@ for (const name of ['stress', 'dense']) {
         const busById = Object.fromEntries(W.buses.map((b) => [b.id, b]));
         for (const l of links) {
           if (l.direct) { assert.equal(l.bus, null); continue; }
-          const b = busById[l.bus], ia = trayIndex[seats[l.from].layer], ib = trayIndex[seats[l.to].layer];
+          const b = busById[l.bus], ia = trayIndex[seats[l.from].tray], ib = trayIndex[seats[l.to].tray];
           assert.ok(b, `${l.id} has no bus`);
           assert.equal(b.kind, l.kind);
           assert.deepEqual([trayIndex[b.upper], trayIndex[b.lower]], [Math.min(ia, ib), Math.max(ia, ib)]);

@@ -1,0 +1,198 @@
+// Drill-down (PROMPT.md sections 7.3, 8.5 and 8.9): ways in, the well, the four ways out, in both views and themes.
+'use strict';
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const H = require('./harness.cjs');
+
+let browser;
+test.before(async () => { browser = await H.launch(); });
+test.after(async () => { await browser.close(); });
+
+/* the camera itself: angles, zoom and target (what is fitted to the plan may change; the camera must not) */
+const cam = (c) => JSON.stringify([c.az, c.el, c.zoom, c.target]);
+const same = (a, b) => cam(a) === cam(b);
+const openParam = (hash) => new URLSearchParams(hash.replace(/^#/, '')).get('open');
+/* state and URL agree: the open list in the state is the open list in the hash */
+async function agree(t, want, what) {
+  const st = await H.hook(t.page, 'state');
+  assert.deepEqual(st.open, want, what + ': state');
+  assert.equal(openParam(st.hash), want.length ? want.join(',') : null, what + ': URL');
+  const sc = await H.hook(t.page, 'scope');
+  assert.deepEqual(sc.wells.map((w) => w.id).sort(), want.slice().sort(), what + ': wells drawn');
+  return st;
+}
+async function partPoint(t, id) {
+  const s = (await H.hook(t.page, 'seating')).find((x) => x.id === id);
+  return H.screenOf(t.page, [s.tab ? (s.tab.x0 + s.tab.x1) / 2 : (s.box.x0 + s.box.x1) / 2, (s.box.y0 + (s.tab ? s.tab.y1 : s.box.y1)) / 2, s.tab ? (s.tab.z0 + s.tab.z1) / 2 : (s.box.z0 + s.box.z1) / 2]);
+}
+
+for (const [rname, rhash] of H.RENDERERS) {
+  for (const theme of H.THEMES) {
+    const base = 'theme=' + theme + (rhash ? '&' + rhash : '');
+
+    test(`drill-down, four ways in, and the camera never moves: ${rname}, ${theme}`, async () => {
+      const t = await H.open(browser, 'saas', base);
+      try {
+        assert.equal((await H.hook(t.page, 'state')).renderer, rname);
+        const w0 = await H.hook(t.page, 'cameraWrites'), cam0 = await H.hook(t.page, 'cameraState');
+        const still = async (what) => {
+          assert.equal(await H.hook(t.page, 'cameraWrites'), w0, what + ' wrote to the camera');
+          assert.ok(same(await H.hook(t.page, 'cameraState'), cam0), what + ' moved the camera');
+        };
+        /* the URL */
+        await H.setHash(t.page, base + '&open=tracking');
+        await agree(t, ['tracking'], 'open= in the URL'); await still('opening from the URL');
+        await H.setHash(t.page, base);
+        await agree(t, [], 'open= removed'); await still('closing from the URL');
+        /* the inspector button */
+        await H.setHash(t.page, base + '&select=tracking');
+        await t.page.click('.r3-inspector .r3-openbtn'); await H.settled(t.page);
+        let st = await agree(t, ['tracking'], 'the inspector button');
+        assert.deepEqual(st.selection, { type: 'part', id: 'tracking' });
+        assert.deepEqual(st.scope, ['tracking']);
+        await still('the inspector button');
+        await t.page.click('.r3-inspector .r3-openbtn'); await H.settled(t.page);
+        await agree(t, [], 'the inspector button again');
+        /* Enter on the selected part */
+        await t.page.focus('.r3-canvas:not([hidden]), .r3-flat');
+        await t.page.keyboard.press('Enter'); await H.settled(t.page);
+        await agree(t, ['tracking'], 'Enter'); await still('Enter');
+        await t.page.keyboard.press('Escape'); await H.settled(t.page);
+        st = await agree(t, [], 'Esc on the opened part');
+        assert.deepEqual(st.selection, { type: 'part', id: 'tracking' }, 'back out, the part stays selected');
+        /* double-click on the part */
+        const [x, y] = await partPoint(t, 'tracking');
+        await t.page.mouse.dblclick(x, y); await H.settled(t.page);
+        await agree(t, ['tracking'], 'double-click'); await still('double-click');
+        assert.deepEqual(t.errors, []);
+      } finally { await t.close(); }
+    });
+
+    test(`drill-down, the well: children, links, accents and marker dots: ${rname}, ${theme}`, async () => {
+      const t = await H.open(browser, 'stress', base + '&open=orders-checkout');
+      try {
+        const tun = await H.hook(t.page, 'tuning'), D = tun.drill, PT = tun.parts;
+        await agree(t, ['orders', 'orders-checkout'], 'a nested part opens its parent too');
+        const sc = await H.hook(t.page, 'scope'), seats = Object.fromEntries((await H.hook(t.page, 'seating')).map((s) => [s.id, s]));
+        const outer = sc.wells.find((w) => w.id === 'orders'), inner = sc.wells.find((w) => w.id === 'orders-checkout');
+        assert.deepEqual(outer.children.slice().sort(), ['orders-cart', 'orders-checkout', 'orders-fulfilment', 'orders-refunds']);
+        assert.deepEqual(inner.children.slice().sort(), ['orders-checkout-charge', 'orders-checkout-quote']);
+        assert.equal(inner.parent, 'orders');
+        /* the inner well lies inside the outer one; the tab stands at the back left of its well */
+        assert.ok(inner.well.x0 >= outer.well.x0 && inner.well.x1 <= outer.well.x1 && inner.well.z0 >= outer.well.z0 && inner.well.z1 <= outer.well.z1);
+        for (const w of sc.wells) {
+          assert.ok(w.tab.x0 >= w.well.x0 && w.tab.x1 < (w.well.x0 + w.well.x1) / 2, `${w.id}: the tab is at the left`);
+          assert.ok(w.tab.z0 >= w.well.z0 && (w.tab.z0 + w.tab.z1) / 2 < (w.well.z0 + w.well.z1) / 2, `${w.id}: the tab is at the back`);
+          for (const c of w.children) {
+            const s = seats[c];
+            assert.ok(s.ok && s.inWell, `${c} is seated in its well`);
+            assert.ok(s.box.x0 > w.tab.x1, `${c} stands clear of the tab`);
+            const size = s.scale / (PT.size * Math.pow(D.child, s.depth) * (s.open ? D.tab : 1));
+            assert.ok(size >= PT.scale0 - 1e-3 && size <= PT.scale0 + PT.scale1 + 1e-3, `${c} is drawn at ${D.child * 100} % per level`);
+          }
+          /* closed neighbours stand one child pitch apart */
+          const xs = w.children.filter((c) => !seats[c].open).map((c) => seats[c].x);
+          const kids = w.children.map((c) => seats[c]);
+          for (let i = 1; i < kids.length; i++) if (!kids[i].open && !kids[i - 1].open) assert.ok(Math.abs(kids[i].x - kids[i - 1].x - D.pitch) < 1e-3, `${w.id}: ${kids[i - 1].id} and ${kids[i].id} are ${D.pitch} apart`);
+          assert.ok(xs.length > 0);
+        }
+        /* everything outside the wells loses its accent; what stands in them keeps it */
+        for (const [id, on] of Object.entries(sc.accents)) {
+          const s = seats[id], inside = s.open || (s.parent && seats[s.parent].open);
+          assert.equal(on, inside ? 1 : 0, `${id} accent`);
+        }
+        /* a child's links tap from its own base; the layout suite checks every route end to end */
+        const links = await H.hook(t.page, 'links');
+        const childLinks = links.filter((l) => seats[l.from].parent || seats[l.to].parent);
+        assert.ok(childLinks.length > 0, 'children carry links of their own');
+        for (const l of childLinks) {
+          const end = seats[l.from].parent ? seats[l.from] : seats[l.to], p = seats[l.from].parent ? l.route[0] : l.route[l.route.length - 1];
+          assert.ok(p[0] >= end.box.x0 - 1e-2 && p[0] <= end.box.x1 + 1e-2 && Math.abs(p[2] - end.box.z1) < 1e-2, `${l.id} taps from ${end.id}'s own base`);
+        }
+        await H.shot(t.page, `drill-nested-${rname}-${theme}`);
+        assert.deepEqual(t.errors, []);
+      } finally { await t.close(); }
+      /* closed: links to anything inside a part are merged onto it, and the inspector lists what is behind them */
+      const c = await H.open(browser, 'stress', base);
+      try {
+        const map = H.loadMap('stress'), seats = Object.fromEntries((await H.hook(c.page, 'seating')).map((s) => [s.id, s]));
+        const links = await H.hook(c.page, 'links');
+        const merged = links.find((l) => l.members.some((m) => { const [f, rest] = m.split('>'); const to = rest.split(':')[0]; return !seats[f] || !seats[to]; }));
+        assert.ok(merged, 'a link drawn to a part stands for a link to something inside it');
+        await H.setHash(c.page, base + '&select=link:' + encodeURIComponent(merged.id));
+        const text = await c.page.textContent('.r3-inspector');
+        for (const m of merged.members) { const e = map.edges.find((x) => x.from + '>' + x.to + ':' + x.kind === m); if (e && e.evidence) assert.ok(text.includes(e.evidence.path), `the inspector lists ${m}`); }
+        /* marker dots: one per child, up to six, on every closed part that can be opened */
+        const most = (await H.hook(c.page, 'tuning')).drill.markerMax;
+        const want = map.nodes.reduce((s, n) => s + Math.min((n.children || []).length, most), 0);
+        assert.equal((await H.hook(c.page, 'scope')).markers, want);
+      } finally { await c.close(); }
+    });
+
+    test(`drill-down, four ways out, each back to the parent scope: ${rname}, ${theme}`, async () => {
+      const exits = {
+        'the scope bar': async (t, parent) => t.page.click(`.r3-scope .r3-crumb[data-scope="${parent || ''}"]`),
+        'the inspector back button': async (t) => t.page.click('.r3-inspector .r3-scopeback'),
+        'the back control by the container': async (t, parent, inner) => t.page.click(`.r3-wellback[data-id="${inner}"]`),
+        /* Esc goes back one step at a time: a selection first, if there is one, then out of the part */
+        'Esc': async (t) => {
+          await t.page.focus('.r3-canvas:not([hidden]), .r3-flat');
+          const n = (await H.hook(t.page, 'state')).open.length;
+          for (let i = 0; i < 3 && (await H.hook(t.page, 'state')).open.length === n; i++) { await t.page.keyboard.press('Escape'); await H.settled(t.page); }
+        },
+        'double-click on empty space': async (t) => { const [x, y] = await H.emptySpot(t.page); await t.page.mouse.dblclick(x, y); }
+      };
+      for (const [name, exit] of Object.entries(exits)) {
+        const t = await H.open(browser, 'stress', base + '&open=orders-checkout');
+        try {
+          const w0 = await H.hook(t.page, 'cameraWrites');
+          await agree(t, ['orders', 'orders-checkout'], name + ', before');
+          await exit(t, 'orders', 'orders-checkout'); await H.settled(t.page);
+          let st = await agree(t, ['orders'], name + ', out of the nested part');
+          assert.deepEqual(st.scope, ['orders']);
+          await exit(t, null, 'orders'); await H.settled(t.page);
+          st = await agree(t, [], name + ', out to the whole map');
+          assert.deepEqual(st.scope, []);
+          assert.equal(await H.hook(t.page, 'cameraWrites'), w0, name + ' moved the camera');
+          assert.deepEqual(t.errors, []);
+        } finally { await t.close(); }
+      }
+    });
+  }
+}
+
+test('one open part per tray, and one per well: opening a rival closes the first', async () => {
+  const map = H.loadMap('stress');
+  map.nodes.find((n) => n.id === 'console').children = [{ id: 'console-a', label: 'Panels', role: 'interface' }, { id: 'console-b', label: 'Shell', role: 'tooling' }];
+  const t = await H.open(browser, 'stress', 'open=portal', { map, tag: 'stress-rivals' });
+  try {
+    await agree(t, ['portal'], 'portal');
+    await H.setHash(t.page, 'select=console');
+    await t.page.click('.r3-inspector .r3-openbtn'); await H.settled(t.page);
+    await agree(t, ['console'], 'console replaces portal on the same tray');
+    await H.setHash(t.page, 'open=console,model');
+    await agree(t, ['console', 'model'], 'two trays, two wells');
+    await H.setHash(t.page, 'open=orders-checkout,orders-refunds');
+    assert.deepEqual((await H.hook(t.page, 'state')).open, ['orders', 'orders-checkout'], 'refunds has nothing inside, checkout stays open');
+  } finally { await t.close(); }
+  const u = await H.open(browser, 'stress', 'open=orders,orders-checkout');
+  try {
+    const before = (await H.hook(u.page, 'state')).open;
+    assert.deepEqual(before, ['orders', 'orders-checkout']);
+  } finally { await u.close(); }
+});
+
+test('a tour step that names a child opens its container, and never moves the camera', async () => {
+  const map = H.loadMap('stress');
+  let ti = -1, si = -1;
+  map.tours.forEach((tour, i) => tour.steps.forEach((s, j) => { if (ti < 0 && s.focus.includes('orders-checkout')) { ti = i; si = j; } }));
+  assert.ok(ti >= 0);
+  const t = await H.open(browser, 'stress', '');
+  try {
+    const w0 = await H.hook(t.page, 'cameraWrites');
+    await H.setHash(t.page, 'tour=' + (ti ? ti + 1 + '.' : '') + (si + 1));
+    const st = await agree(t, ['orders'], 'the tour step');
+    assert.ok(st.focus.parts.includes('orders-checkout'), 'the child is lit');
+    assert.equal(await H.hook(t.page, 'cameraWrites'), w0);
+  } finally { await t.close(); }
+});

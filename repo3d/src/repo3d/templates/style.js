@@ -20,7 +20,12 @@
     stack: {
       pitch: 2.35, depth: 2.7, thick: .22, corner: .62, rimW: .26, rimH: .12, wellCorner: .34,
       floorReach: 1.1, enclose: .12, rowZ: -.14, sweeps: 6, extFirst: 1.25, extStep: 1.9, extWant: 1.4,
-      gapBase: 2.05, gapPerRail: .15, captionOff: .5, probeClear: .5, probeRim: .35
+      gapBase: 2.05, gapPerRail: .15, captionOff: .5, bracketAt: .45, probeClear: .5, probeRim: .35,
+      rowMax: 6, minRow: 5, spread: 1, riserGap: .42, riserSkew: .8, riserMargin: .45
+    },
+    drill: {
+      child: .72, pitch: 1.7, tab: .5, tabPad: .16, wellGap: .3, wellEnd: .3, wellInset: .06, nestInset: .14, lip: .05, lipW: .09,
+      wellTaps: .9, markerR: .042, markerStep: .13, markerMax: 6, markerInset: .075, markerDepth: .012
     },
     parts: {
       pedestal: .23, sink: .1, pad: .14, unknownWeight: .5, entryRoom: .26, size: 1.28, scale0: .74, scale1: .46, extScale: .7,
@@ -45,6 +50,10 @@
       gap: 7, size: 12, fullAt: 56, floor: .7, ceil: 1.2, step: .05, captionFloor: .8, far: .72, settle: 140,
       slots: [[0, 0], [0, -1.1], [-.5, .95], [.5, .95], [0, -2.2]], farSlots: 2, slotPadX: 22, slotPadY: 5,
       box: [3, 2], edge: 4, hoverSlop: 22, revealPx: 12, dim: .3, runSlop: 7
+    },
+    flat: {
+      wire: { call: 2, data: 2.6, 'static': 1.1 }, per: .35, joint: 1.3, head: 1.15, shadow: .07, blur: .07, shelfRound: .1, keyRound: .14,
+      extRound: .5, ring: .07, glyph: .5, entry: .07, markY: .1, markScale: 1, wellMin: 1, wellHead: .25, wellSink: .03, wheel: .0015, results: 8
     },
     pixelRatioCap: 2
   };
@@ -109,29 +118,107 @@
 
   function bore(kind, n) { var W = TUNING.wiring; return W.bore[kind] + W.borePer * Math.min(Math.max(0, n - 1), W.boreCap); }
 
-  /* input: { layers: [{id}], parts: [{id, tray, role, weight, hasEntry, isExternal, children}], links:
-     [{id, from, to, kind}], measure(role) -> {x0, x1, z0, z1, top} }. Parts are given in authored order. */
+  /* input: { layers: [{id}], parts: [{id, tray (the layer's index), role, weight, hasEntry, isExternal, children (a count),
+     parent (the open part it stands in, or null), open}], links: [{id, from, to, kind}], measure(role) -> {x0, x1, z0, z1, top} }.
+     Parts are given in authored order, parents before their children. */
   function plan(input) {
-    var S = TUNING.stack, PT = TUNING.parts, W = TUNING.wiring, C = TUNING.camera;
-    var measure = input.measure || measureFallback;
-    var nL = Math.max(1, input.layers.length), P = {}, own = [], ext = [];
-    var rows = input.layers.map(function () { return []; });
-    input.parts.forEach(function (p) {
-      var m = measure(p.role), s = (p.isExternal ? PT.extScale : PT.scale0 + PT.scale1 * clamp(p.weight, 0, 1)) * PT.size;
-      var q = P[p.id] = { id: p.id, tray: p.tray, role: p.role, isExternal: !!p.isExternal, hasEntry: !!p.hasEntry, scale: s,
-        children: p.children || 0, x: 0, z: S.rowZ, bb: { x0: m.x0 * s, x1: m.x1 * s, z0: m.z0 * s, z1: m.z1 * s, top: m.top * s } };
-      if (q.isExternal) ext.push(q); else { own.push(q); rows[q.tray].push(q); }
+    var S = TUNING.stack, PT = TUNING.parts, W = TUNING.wiring, C = TUNING.camera, D = TUNING.drill;
+    var measure = input.measure || measureFallback, layers = input.layers;
+    var P = {}, all = [];
+    input.parts.forEach(function (p, i) {
+      if (P[p.id]) return;
+      all.push(P[p.id] = { id: p.id, layer: p.tray, role: p.role, isExternal: !!p.isExternal, hasEntry: !!p.hasEntry, weight: p.weight,
+        children: p.children || 0, parentId: p.parent || null, open: !!p.open && !p.isExternal, auth: i, kids: [], m: measure(p.role) });
     });
-    var adj = {};
-    Object.keys(P).forEach(function (id) { adj[id] = []; });
-    input.links.forEach(function (l) { if (P[l.from] && P[l.to]) { adj[l.from].push(l.to); adj[l.to].push(l.from); } });
+    all.forEach(function (q) {
+      var par = q.parentId ? P[q.parentId] : null;
+      q.par = par && !q.isExternal && !par.isExternal ? par : null;
+      if (q.par) q.par.kids.push(q);
+    });
+    all.forEach(function (q) { var d = 0, r = q; while (r.par) { r = r.par; d++; } q.depth = d; q.root = r; });
+    var links = input.links.filter(function (l) { return P[l.from] && P[l.to] && l.from !== l.to; });
+    var adj = {}, degree = {};
+    all.forEach(function (q) { adj[q.id] = []; degree[q.id] = 0; });
+    links.forEach(function (l) {
+      var a = P[l.from].root, b = P[l.to].root;
+      degree[a.id]++; degree[b.id]++;
+      if (a !== b) { adj[a.id].push(b.id); adj[b.id].push(a.id); }
+    });
+
+    /* trays: one per layer, or shelves. A row seats at most six parts; a layer with more is drawn on two (or more)
+       trays, the parts with more links toward the surface on the upper one. */
+    var trays = [];
+    layers.forEach(function (layer, L) {
+      var tops = all.filter(function (q) { return !q.par && !q.isExternal && q.layer === L; });
+      var k = tops.length > S.rowMax ? Math.ceil(tops.length / S.rowMax) : 1, per = Math.ceil(tops.length / k);
+      var ranked = tops.slice().sort(function (a, b) { return degree[b.id] - degree[a.id] || a.auth - b.auth; });
+      for (var sh = 0; sh < k; sh++) {
+        var t = { index: trays.length, layer: L, shelf: sh, shelves: k, id: sh ? layer.id + '/' + (sh + 1) : layer.id, row: [] };
+        ranked.slice(sh * per, (sh + 1) * per).sort(function (a, b) { return a.auth - b.auth; }).forEach(function (q) { q.tray = t.index; t.row.push(q); });
+        trays.push(t);
+      }
+    });
+    var firstShelf = function (L) { for (var i = 0; i < trays.length; i++) if (trays[i].layer === L) return i; return 0; };
+    all.forEach(function (q) { if (q.par) q.tray = q.root.tray; });
+    all.forEach(function (q) { /* an outside system serves the shelf of the first part it is linked to */
+      if (!q.isExternal) return;
+      var first = adj[q.id].map(function (id) { return P[id]; }).filter(function (o) { return !o.isExternal && o.layer === q.layer; })[0];
+      q.tray = first ? first.tray : firstShelf(q.layer);
+    });
+    var nT = trays.length;
+
+    /* opened parts: one per tray, and inside a well one per well; a part is shown only if every part around it is open */
+    var openSeen = {};
+    all.slice().sort(function (a, b) { return a.depth - b.depth || a.auth - b.auth; }).forEach(function (q) {
+      q.shown = !q.par || (q.par.shown && q.par.open);
+      if (!q.shown) { q.open = false; return; }
+      q.open = q.open && q.kids.length > 0;
+      if (!q.open) return;
+      var key = q.par ? 'p' + q.par.id : 't' + q.tray;
+      if (openSeen[key]) q.open = false; else openSeen[key] = true;
+    });
+    all = all.filter(function (q) { return q.shown; });
+    all.forEach(function (q) { q.kids = q.kids.filter(function (k) { return k.shown; }); });
+    trays.forEach(function (t) { t.row = t.row.filter(function (q) { return q.shown; }); });
+    links = links.filter(function (l) { return P[l.from].shown && P[l.to].shown; });
+
+    /* sizes: sqrt(files / largest sibling), clamped; a child at 72 % of the size it would have one level up; an
+       open part keeps only a tab of its control */
+    all.forEach(function (q) {
+      var full = q.isExternal ? PT.extScale * PT.size : (PT.scale0 + PT.scale1 * clamp(q.weight, 0, 1)) * PT.size * Math.pow(D.child, q.depth);
+      var s = q.scale = q.open ? full * D.tab : full, m = q.m;
+      q.bb = { x0: m.x0 * s, x1: m.x1 * s, z0: m.z0 * s, z1: m.z1 * s, top: m.top * s };
+      q.lx0 = q.bb.x0 - PT.pad - (q.hasEntry ? PT.entryRoom : 0); q.lx1 = q.bb.x1 + PT.pad;
+      q.lz0 = q.bb.z0 - PT.pad; q.lz1 = q.bb.z1 + PT.pad;
+      q.x = 0; q.z = S.rowZ;
+    });
+    /* how much of a row a part takes: a pitch, or its well and a margin either side */
+    function wellLen(q) {
+      if (q.wl != null) return q.wl;
+      var len = q.lx1 - q.lx0 + 2 * D.tabPad + D.wellEnd;
+      q.kids.forEach(function (k) { len += slotLen(k, D.pitch); });
+      return (q.wl = len);
+    }
+    function slotLen(q, pitch) { return q.open ? wellLen(q) + 2 * D.wellGap : pitch; }
+    /* a short row spreads out over the tray (up to `spread` pitches apart) so that its parts, their labels and
+       the risers that serve them have room beside each other instead of bunching in the middle */
+    var rowPitch = function (r) { return r.length > 1 ? S.pitch * clamp((S.minRow - 1) / (r.length - 1), 1, S.spread) : S.pitch; };
+    var rowLen = function (r) { var p = rowPitch(r); return r.reduce(function (s, q) { return s + slotLen(q, p); }, 0); };
+    var rows = trays.map(function (t) { return t.row; });
+    function placeRow(r, order, shift) {
+      var x = -rowLen(r) / 2 + shift, p = rowPitch(r);
+      order.forEach(function (i) { var L = slotLen(r[i], p); r[i].x = x + L / 2; x += L; });
+    }
 
     /* rows: order each tray so parts stand above and below what they talk to. Six alternating sweeps, each
        ordering a row by the mean position of what its parts link to on other trays (ties keep the authored
-       order), then sliding the row toward that mean as far as the tray allows. */
-    var maxN = Math.max(1, Math.max.apply(null, rows.map(function (r) { return r.length; })));
-    var rowHalf = (maxN - 1) * S.pitch / 2, WX0 = rowHalf + S.floorReach;
-    rows.forEach(function (r) { r.forEach(function (q, i) { q.x = (i - (r.length - 1) / 2) * S.pitch; }); });
+       order), then sliding the row toward that mean as far as the tray allows. Every tray is at least five
+       pitches long, so the risers between trays have room beside each other. */
+    var rowHalf = 0;
+    rows.forEach(function (r) { if (r.length) rowHalf = Math.max(rowHalf, (rowLen(r) - rowPitch(r)) / 2); });
+    /* rows slide only as far as the widest row allows, so parts stay central on a tray that is long for the risers */
+    var WX0 = Math.max(rowHalf, (S.minRow - 1) * S.pitch / 2) + S.floorReach;
+    rows.forEach(function (r) { placeRow(r, r.map(function (_, i) { return i; }), 0); });
     for (var sweep = 0; sweep < S.sweeps; sweep++) {
       var ks = rows.map(function (_, k) { return k; });
       if (sweep % 2) ks.reverse();
@@ -142,67 +229,104 @@
           var sum = 0, c = 0;
           adj[q.id].forEach(function (oid) {
             var o = P[oid];
+            if (!o.shown) return;
             if (o.isExternal) { sum += WX0 + S.extWant; c++; } else if (o.tray !== k) { sum += o.x; c++; }
           });
           return c ? sum / c : q.x;
         });
         var idx = r.map(function (_, i) { return i; }).sort(function (a, b) { return want[a] - want[b] || a - b; });
-        var mean = want.reduce(function (s, w) { return s + w; }, 0) / n, slack = rowHalf - (n - 1) * S.pitch / 2;
-        var shift = clamp(mean, -slack, slack);
-        idx.forEach(function (i, slot) { r[i].x = (slot - (n - 1) / 2) * S.pitch + shift; });
+        var mean = want.reduce(function (s, w) { return s + w; }, 0) / n, slack = Math.max(0, rowHalf - (rowLen(r) - rowPitch(r)) / 2);
+        placeRow(r, idx, clamp(mean, -slack, slack));
       });
     }
 
-    /* bases: a control on its own raised key, 0.14 wider than its footprint, with room for the indicator */
+    /* wells: an opened part's base stretches along the row into a recess; its control shrinks to a tab at the back
+       left, and its children stand in the well on bases of their own, ordered like a row */
+    function placeWell(q) {
+      var L = wellLen(q), x0 = q.x - L / 2, inset = S.depth / 2 - S.rimW - D.wellInset - D.nestInset * q.depth;
+      q.well = { x0: x0, x1: x0 + L, z0: -inset, z1: inset };
+      q.tabX = x0 + D.tabPad - q.lx0; q.tabZ = q.well.z0 + D.tabPad - q.lz0;
+      var want = q.kids.map(function (k, i) {
+        var sum = 0, c = 0;
+        links.forEach(function (l) {
+          var a = P[l.from], b = P[l.to], mine = within(a, k) ? b : within(b, k) ? a : null;
+          if (mine && !within(mine, q)) { sum += mine.root.x; c++; }
+        });
+        return c ? sum / c : null;
+      });
+      var start = x0 + q.lx1 - q.lx0 + 2 * D.tabPad, x = start;
+      var guess = q.kids.map(function (k) { var L2 = slotLen(k, D.pitch), at = x + L2 / 2; x += L2; return at; });
+      var order = q.kids.map(function (_, i) { return i; }).sort(function (a, b) {
+        var wa = want[a] == null ? guess[a] : want[a], wb = want[b] == null ? guess[b] : want[b];
+        return wa - wb || a - b;
+      });
+      x = start;
+      order.forEach(function (i) {
+        var k = q.kids[i], L2 = slotLen(k, D.pitch);
+        k.x = x + L2 / 2; k.z = S.rowZ; x += L2;
+        if (k.open) placeWell(k);
+      });
+    }
+    function within(a, q) { for (var o = a; o; o = o.par) if (o === q) return true; return false; }
+    all.forEach(function (q) { if (!q.par && q.open) placeWell(q); });
+
+    /* footprints in the scene: a closed part's raised base, or an open part's well */
+    var own = all.filter(function (q) { return !q.isExternal; });
     own.forEach(function (q) {
-      q.lx0 = q.bb.x0 - PT.pad - (q.hasEntry ? PT.entryRoom : 0); q.lx1 = q.bb.x1 + PT.pad;
-      q.lz0 = q.bb.z0 - PT.pad; q.lz1 = q.bb.z1 + PT.pad;
+      if (q.open) { q.x0 = q.well.x0; q.x1 = q.well.x1; q.cx = q.x; q.zb = q.well.z0; q.zf = q.well.z1; }
+      else { q.x0 = q.x + q.lx0; q.x1 = q.x + q.lx1; q.cx = (q.x0 + q.x1) / 2; q.zb = q.z + q.lz0; q.zf = q.z + q.lz1; }
     });
+
     /* every tray has the same width: the floor reaches 1.1 beyond the outermost centres of the widest row, or
-       further if a large part with an indicator would otherwise touch the rim */
-    var WX = WX0;
-    own.forEach(function (q) { WX = Math.max(WX, -(q.x + q.lx0) + S.enclose, q.x + q.lx1 + S.enclose); });
+       further if a base or a well would touch the rim, or if the risers between trays need the room */
+    var WX = WX0, keys = {}, spans = [];
+    own.forEach(function (q) { WX = Math.max(WX, -q.x0 + S.enclose, q.x1 + S.enclose); });
+    links.forEach(function (l) {
+      var a = P[l.from].tray, b = P[l.to].tray, key = Math.min(a, b) + ':' + Math.max(a, b) + ':' + l.kind;
+      if (a !== b && !keys[key]) { keys[key] = true; spans.push([Math.min(a, b), Math.max(a, b)]); }
+    });
+    var clique = 0;
+    for (var k0 = 0; k0 < nT; k0++) clique = Math.max(clique, spans.filter(function (sp) { return sp[0] <= k0 && k0 <= sp[1]; }).length);
+    WX = Math.max(WX, clique * S.riserGap / 2 + S.riserMargin);
     var X0 = -WX - S.rimW, X1 = WX + S.rimW;
 
     /* outside systems float on round bases beside the tray they serve: the one whose partner stands furthest
        right nearest the tray */
     var near = function (q) {
       var best = -1e3;
-      adj[q.id].forEach(function (oid) { var o = P[oid]; if (!o.isExternal && o.tray === q.tray) best = Math.max(best, o.x); });
+      adj[q.id].forEach(function (oid) { var o = P[oid]; if (o.shown && !o.isExternal && o.tray === q.tray) best = Math.max(best, o.x); });
       return best;
     };
     var extCount = {};
-    ext.slice().sort(function (a, b) { return near(b) - near(a); }).forEach(function (q) {
+    all.filter(function (q) { return q.isExternal; }).sort(function (a, b) { return near(b) - near(a) || a.auth - b.auth; }).forEach(function (q) {
       var i = extCount[q.tray] || 0; extCount[q.tray] = i + 1;
       q.x = X1 + S.extFirst + i * S.extStep;
       var R = Math.max(q.bb.x1 - q.bb.x0, q.bb.z1 - q.bb.z0) / 2 + PT.extPad;
       q.lx0 = q.lz0 = -R; q.lx1 = q.lz1 = R; q.radius = R;
+      q.x0 = q.x - R; q.x1 = q.x + R; q.cx = q.x; q.zb = q.z - R; q.zf = q.z + R;
     });
-    Object.keys(P).forEach(function (id) {
-      var q = P[id]; q.x0 = q.x + q.lx0; q.x1 = q.x + q.lx1; q.cx = (q.x0 + q.x1) / 2; q.zb = q.z + q.lz0; q.zf = q.z + q.lz1;
-    });
-    var onTray = input.layers.map(function () { return []; });
-    Object.keys(P).forEach(function (id) { onTray[P[id].tray].push(P[id]); });
+    /* what stands on each tray, for deciding whether two parts are neighbours: bases, tabs and outside systems */
+    var standing = trays.map(function () { return []; });
+    all.forEach(function (q) { standing[q.tray].push(q.open ? q.tabX : q.x); });
 
-    /* links, planned before anything is placed in height, because the wiring decides how far apart the
-       trays must be. Neighbours on one tray with nothing between them are joined directly; every other
-       link joins the bus of its two trays and its kind. */
+    /* links, planned before anything is placed in height, because the wiring decides how far apart the trays
+       must be. Neighbours on one tray (and in one well) with nothing between them are joined directly; every other link joins the
+       bus of its two trays and its kind. A link to an open part leaves from the middle of its well's front edge. */
     var direct = [], buses = [], busOf = {}, laneOf = {}, linkOut = [];
-    input.links.forEach(function (l) {
+    links.forEach(function (l) {
       var A = P[l.from], B = P[l.to];
-      if (!A || !B) return;
       var rec = { id: l.id, kind: l.kind, from: l.from, to: l.to, direct: false, bus: null, lane: 0 };
       linkOut.push(rec);
-      if (A.tray === B.tray) {
+      if (A.tray === B.tray && !A.open && !B.open && (A.par || null) === (B.par || null)) {
         var lo = Math.min(A.x, B.x), hi = Math.max(A.x, B.x);
-        if (!onTray[A.tray].some(function (q) { return q.x > lo + 1e-3 && q.x < hi - 1e-3; })) {
+        if (!standing[A.tray].some(function (x) { return x > lo + 1e-3 && x < hi - 1e-3; })) {
           var pk = [l.from, l.to].sort().join('\u0000'), lane = laneOf[pk] || 0; laneOf[pk] = lane + 1;
           rec.direct = true; rec.lane = lane; direct.push({ rec: rec, A: A, B: B }); return;
         }
       }
       var st = Math.min(A.tray, B.tray), en = Math.max(A.tray, B.tray), key = st + ':' + en + ':' + l.kind, bus = busOf[key];
       if (!bus) {
-        bus = busOf[key] = { id: 'bus:' + input.layers[st].id + '~' + input.layers[en].id + '~' + l.kind, upper: input.layers[st].id, lower: input.layers[en].id,
+        bus = busOf[key] = { id: 'bus:' + trays[st].id + '~' + trays[en].id + '~' + l.kind, upper: trays[st].id, lower: trays[en].id,
           s: st, t: en, kind: l.kind, links: [], taps: {}, tapList: [] };
         buses.push(bus);
       }
@@ -223,17 +347,39 @@
       bus.slot = 0; while (used[bus.slot]) bus.slot++;
       bus.z = S.depth / 2 + W.slot0 + W.slotStep * bus.slot;
     });
-    var railsOn = input.layers.map(function () { return []; }), maxRails = 0;
+    var railsOn = trays.map(function () { return []; }), maxRails = 0;
     buses.forEach(function (bus) { railsOn[bus.s].push(bus); if (bus.t !== bus.s) railsOn[bus.t].push(bus); });
     railsOn.forEach(function (list) { list.sort(function (a, b) { return a.slot - b.slot; }); maxRails = Math.max(maxRails, list.length); });
 
+    /* risers: each wants the lower median of where its links leave their parts, each link counted at both ends.
+       Risers whose trays overlap stand at least a riser gap apart, along the row and on screen from the default
+       view, so many buses between the same trays read as a comb rather than a thicket. Longest risers first. */
+    var cosA = Math.cos(rad(C.az)), sinA = Math.sin(rad(C.az)), step = S.riserGap / 2, lim = WX - S.riserMargin;
+    var lattice = [];
+    for (var c = -Math.ceil(lim / step) - 400; c <= Math.ceil(lim / step) + 400; c++) lattice.push(c * step);
+    var risen = [];
+    buses.filter(function (b) { return b.t !== b.s; }).sort(function (a, b) { return (b.t - b.s) - (a.t - a.s) || a.slot - b.slot; }).forEach(function (bus) {
+      var xs = [];
+      bus.links.forEach(function (l) { xs.push(P[l.from].cx, P[l.to].cx); });
+      xs.sort(function (a, b) { return a - b; });
+      var ideal = clamp(xs[(xs.length - 1) >> 1], -lim, lim);
+      var free = function (x) {
+        return risen.every(function (o) {
+          if (!(o.s <= bus.t && bus.s <= o.t)) return true;
+          return Math.abs(o.x - x) >= S.riserGap - 1e-9 && Math.abs((o.x - x) * cosA - (o.z - bus.z) * sinA) >= S.riserGap * S.riserSkew - 1e-9;
+        });
+      };
+      var cand = lattice.slice().sort(function (a, b) { return (Math.abs(a) > lim + 1e-9) - (Math.abs(b) > lim + 1e-9) || Math.abs(a - ideal) - Math.abs(b - ideal) || a - b; });
+      for (var i = 0; i < cand.length; i++) if (free(cand[i])) { bus.x = cand[i]; break; }
+      if (bus.x == null) bus.x = ideal;
+      risen.push(bus);
+    });
+
     /* trays are spaced so that, from the default view, the rails under one tray clear the parts on the next */
     var G = S.depth * Math.tan(rad(C.el)) + S.gapBase + S.gapPerRail * maxRails;
-    var floorY = function (k) { return (nL - 1 - k) * G; };
+    var floorY = function (k) { return (nT - 1 - k) * G; };
     var railY = function (bus, k) { return floorY(k) - S.thick - W.rail0 - W.railStep * railsOn[k].indexOf(bus); };
-    Object.keys(P).forEach(function (id) {
-      var q = P[id]; q.floor = floorY(q.tray); q.y = q.floor + W.linkY; q.top = q.floor + PT.pedestal + q.bb.top;
-    });
+    all.forEach(function (q) { q.floor = floorY(q.tray); q.y = q.floor + W.linkY; q.top = q.floor + PT.pedestal + q.bb.top; });
 
     var runs = [], joints = [], heads = [], routes = {}, sil = [];
     var see = function (x, y, z, du) { sil.push([x, y, z, du || 0]); };
@@ -267,23 +413,18 @@
     var tapsOf = {};
     buses.forEach(function (bus) {
       var xs = bus.tapList.map(function (t) { return t.p.cx; }).sort(function (a, b) { return a - b; });
-      bus.mid = xs[(xs.length - 1) >> 1];
+      bus.mid = bus.t !== bus.s ? bus.x : xs[(xs.length - 1) >> 1];
       bus.tapList.forEach(function (t) { (tapsOf[t.part] || (tapsOf[t.part] = [])).push(t); });
     });
     Object.keys(tapsOf).sort().forEach(function (id) {
       var q = P[id], list = tapsOf[id].sort(function (a, b) { return (a.bus.mid - q.cx) - (b.bus.mid - q.cx) || a.bus.slot - b.bus.slot; });
-      var m = list.length, step = Math.min(W.tapStep, Math.max(0, q.x1 - q.x0 - W.tapInset) / Math.max(1, m));
-      list.forEach(function (t, i) { t.x = q.cx + (i - (m - 1) / 2) * step; });
+      var m = list.length, room = q.open ? D.wellTaps : q.x1 - q.x0 - W.tapInset;
+      var st = Math.min(W.tapStep, Math.max(0, room) / Math.max(1, m));
+      list.forEach(function (t, i) { t.x = q.cx + (i - (m - 1) / 2) * st; });
     });
 
     buses.forEach(function (bus) {
       var kind = bus.kind, z = bus.z, cross = bus.t !== bus.s, RR = W.turn;
-      if (cross) { /* the riser stands at the lower median of its taps, each link counted at both ends */
-        var all = [];
-        bus.links.forEach(function (l) { all.push(bus.taps[l.from].x, bus.taps[l.to].x); });
-        all.sort(function (a, b) { return a - b; });
-        bus.x = all[(all.length - 1) >> 1];
-      }
       /* taps: out of the front of the base at link height, forward to the bus, a quarter turn, plumb down */
       bus.tapList.forEach(function (tap) {
         var q = tap.p, y = q.y, ry = railY(bus, q.tray), pts = [V3(tap.x, y, q.zf), V3(tap.x, y, z - RR)];
@@ -301,16 +442,16 @@
       /* rails: one under each tray, cut at every junction so each length knows which links pass through it */
       bus.rails = [];
       (cross ? [bus.s, bus.t] : [bus.s]).forEach(function (k) {
-        var ry = railY(bus, k), spans = [], cuts = cross ? [bus.x] : [];
+        var ry = railY(bus, k), spans2 = [], cuts = cross ? [bus.x] : [];
         bus.links.forEach(function (l) {
           var a = cross ? bus.taps[P[l.from].tray === k ? l.from : l.to].x : bus.taps[l.from].x, b = cross ? bus.x : bus.taps[l.to].x;
-          spans.push({ id: l.id, lo: Math.min(a, b), hi: Math.max(a, b) }); cuts.push(a, b);
+          spans2.push({ id: l.id, lo: Math.min(a, b), hi: Math.max(a, b) }); cuts.push(a, b);
         });
         cuts = cuts.sort(function (a, b) { return a - b; }).filter(function (x, i, list) { return !i || x - list[i - 1] > 1e-3; });
-        bus.rails.push({ tray: input.layers[k].id, trayIndex: k, y: ry, x0: cuts[0], x1: cuts[cuts.length - 1] });
+        bus.rails.push({ tray: trays[k].id, trayIndex: k, y: ry, x0: cuts[0], x1: cuts[cuts.length - 1] });
         for (var i = 0; i + 1 < cuts.length; i++) {
           var x0 = cuts[i], x1 = cuts[i + 1];
-          addRun('rail', kind, [V3(x0, ry, z), V3(x1, ry, z)], spans.filter(function (q) { return q.lo <= x0 + 1e-3 && q.hi >= x1 - 1e-3; }).map(function (q) { return q.id; }),
+          addRun('rail', kind, [V3(x0, ry, z), V3(x1, ry, z)], spans2.filter(function (q) { return q.lo <= x0 + 1e-3 && q.hi >= x1 - 1e-3; }).map(function (q) { return q.id; }),
             { bus: bus.id, tray: k });
         }
       });
@@ -334,44 +475,66 @@
 
     /* trays, captions and the silhouette the camera is fitted to (captions and labels included) */
     var LA = C.labelAllow, CA = C.captionAllow;
-    var trays = input.layers.map(function (layer, k) {
+    var trayOut = trays.map(function (t, k) {
       var y = floorY(k);
       see(X0, y - S.thick, S.depth / 2); see(X1, y - S.thick, S.depth / 2); see(X0, y, -S.depth / 2); see(X1, y, -S.depth / 2);
-      see(X0 - S.captionOff, y - S.thick / 2 - CA[0], S.depth / 2, -CA[1]);
-      var parts = onTray[k].filter(function (q) { return !q.isExternal; }).sort(function (a, b) { return a.x - b.x; });
-      /* points on the bare floor, well clear of every base and the rim: where the tray shows its own colour */
-      var probes = [], lim = WX - S.probeRim;
-      for (var x = -lim; x <= lim + 1e-6; x += .05) {
+      var parts = all.filter(function (q) { return q.tray === k && !q.isExternal; });
+      /* points on the bare floor, well clear of every base, well and the rim: where the tray shows its own colour */
+      var probes = [], lim2 = WX - S.probeRim;
+      for (var x = -lim2; x <= lim2 + 1e-6; x += .05) {
         if (parts.every(function (q) { return x < q.x0 - S.probeClear || x > q.x1 + S.probeClear; })) probes.push(V3(x, y, S.rowZ));
       }
       return {
-        index: k, id: layer.id, floor: y, gap: G,
+        index: k, id: t.id, layer: layers[t.layer].id, layerIndex: t.layer, shelf: t.shelf, shelves: t.shelves, floor: y, gap: G,
         extent: { x0: X0, x1: X1, y0: y - S.thick, y1: y + S.rimH, z0: -S.depth / 2, z1: S.depth / 2 },
         well: { x0: -WX, x1: WX, z0: -S.depth / 2 + S.rimW, z1: S.depth / 2 - S.rimW },
         caption: V3(X0 - S.captionOff, y - S.thick / 2, S.depth / 2),
         rails: railsOn[k].map(function (b) { return b.id; }),
-        parts: parts.map(function (q) { return q.id; }),
-        externals: onTray[k].filter(function (q) { return q.isExternal; }).sort(function (a, b) { return a.x - b.x; }).map(function (q) { return q.id; }),
+        parts: parts.filter(function (q) { return !q.par; }).sort(function (a, b) { return a.x - b.x; }).map(function (q) { return q.id; }),
+        externals: all.filter(function (q) { return q.tray === k && q.isExternal; }).sort(function (a, b) { return a.x - b.x; }).map(function (q) { return q.id; }),
         probes: probes
       };
     });
-    var parts = {};
-    Object.keys(P).forEach(function (id) {
-      var q = P[id], baseY0 = q.isExternal ? q.floor - S.thick : q.floor;
-      see(q.cx, q.top + LA[0], q.z, -LA[1]); see(q.cx, q.top + LA[0], q.z, LA[1]); see(q.x1 + .15, q.floor, q.z);
+    /* one caption per layer, at the front left corner; a layer on shelves gets one caption bracketing both */
+    var captions = layers.map(function (layer, L) {
+      var ks = trayOut.filter(function (t) { return t.layerIndex === L; });
+      if (!ks.length) return null;
+      var top = ks[0], bot = ks[ks.length - 1], y = (top.floor + bot.floor) / 2 - S.thick / 2, xb = X0 - S.captionOff * S.bracketAt;
+      see(X0 - S.captionOff, y - CA[0], S.depth / 2, -CA[1]);
+      return { layer: layer.id, index: L, trays: ks.map(function (t) { return t.id; }), at: V3(X0 - S.captionOff, y, S.depth / 2),
+        bracket: ks.length > 1 ? [V3(xb, top.floor + S.rimH, S.depth / 2), V3(xb, bot.floor - S.thick, S.depth / 2)] : null };
+    }).filter(Boolean);
+
+    var parts = {}, PD = TUNING.drill;
+    all.forEach(function (q) {
+      var id = q.id, ext = q.isExternal, baseY0 = ext ? q.floor - S.thick : q.floor;
+      var cx = q.open ? q.tabX : q.x, cz = q.open ? q.tabZ : q.z;
+      var tabBase = { x0: cx + q.lx0, x1: cx + q.lx1, z0: cz + q.lz0, z1: cz + q.lz1, y0: q.floor, y1: q.floor + PT.pedestal };
+      var body = { x0: cx + q.bb.x0, x1: cx + q.bb.x1, z0: cz + q.bb.z0, z1: cz + q.bb.z1, y0: q.floor + PT.pedestal, y1: q.top };
+      var base = q.open ? { x0: q.x0, x1: q.x1, z0: q.zb, z1: q.zf, y0: q.floor, y1: q.floor + PD.lip } : { x0: q.x0, x1: q.x1, z0: q.zb, z1: q.zf, y0: baseY0, y1: q.floor + PT.pedestal };
+      var ax = (tabBase.x0 + tabBase.x1) / 2;
+      see(ax, q.top + LA[0], cz, -LA[1]); see(ax, q.top + LA[0], cz, LA[1]); see(q.x1 + .15, q.floor, cz);
+      var markers = [];
+      if (!q.open && !ext && q.children > 0) {
+        var nm = Math.min(q.children, PD.markerMax);
+        for (var i = 0; i < nm; i++) markers.push(V3(q.cx + (i - (nm - 1) / 2) * PD.markerStep, q.floor + PT.pedestal, q.zf - PD.markerInset));
+      }
       parts[id] = {
-        id: id, tray: q.tray, trayId: input.layers[q.tray].id, role: q.role, isExternal: q.isExternal, hasEntry: q.hasEntry, scale: q.scale,
-        x: q.x, z: q.z, floor: q.floor, linkY: q.y, top: q.top, children: q.children, round: q.isExternal,
-        base: { x0: q.x0, x1: q.x1, z0: q.zb, z1: q.zf, y0: baseY0, y1: q.floor + PT.pedestal },
-        local: { x0: q.lx0, x1: q.lx1, z0: q.lz0, z1: q.lz1 },
-        body: { x0: q.x + q.bb.x0, x1: q.x + q.bb.x1, z0: q.z + q.bb.z0, z1: q.z + q.bb.z1, y0: q.floor + PT.pedestal, y1: q.top },
-        anchor: V3(q.cx, q.top + PT.labelLift, q.z),
-        centre: V3(q.x, q.floor + (q.top - q.floor) / 2, q.z),
-        entry: q.hasEntry ? V3(q.x + q.lx0 + PT.ledInset, q.floor + PT.pedestal, q.z + q.lz1 - PT.ledInset) : null
+        id: id, tray: q.tray, trayId: trays[q.tray].id, layer: layers[trays[q.tray].layer].id, role: q.role, isExternal: ext, hasEntry: q.hasEntry, scale: q.scale,
+        x: cx, z: cz, floor: q.floor, linkY: q.y, top: q.top, children: q.children, round: ext,
+        parent: q.par ? q.par.id : null, depth: q.depth, open: q.open, well: q.open ? q.well : null,
+        base: base, tab: q.open ? tabBase : null,
+        local: { x0: q.lx0, x1: q.lx1, z0: q.lz0, z1: q.lz1 }, body: body,
+        pick: { x0: Math.min(tabBase.x0, body.x0), x1: Math.max(tabBase.x1, body.x1), z0: Math.min(tabBase.z0, body.z0), z1: Math.max(tabBase.z1, body.z1), y0: ext ? baseY0 : q.floor, y1: q.top },
+        anchor: V3(ax, q.top + PT.labelLift, cz),
+        centre: V3(cx, q.floor + (q.top - q.floor) / 2, cz),
+        entry: q.hasEntry ? V3(cx + q.lx0 + PT.ledInset, q.floor + PT.pedestal, cz + q.lz1 - PT.ledInset) : null,
+        markers: markers
       };
     });
     return {
-      gap: G, rails: maxRails, width: [X0, X1], trays: trays, parts: parts,
+      gap: G, rails: maxRails, width: [X0, X1], trays: trayOut, captions: captions, parts: parts,
+      open: all.filter(function (q) { return q.open; }).map(function (q) { return q.id; }),
       links: linkOut, routes: routes, runs: runs, joints: joints, heads: heads, silhouette: sil,
       buses: buses.map(function (b) {
         return { id: b.id, upper: b.upper, lower: b.lower, upperIndex: b.s, lowerIndex: b.t, kind: b.kind, slot: b.slot, z: b.z, riser: b.riser, rails: b.rails,
@@ -517,20 +680,27 @@
     /* painted shadows: a dark blur away from the light and a light blur toward it, on the tray under a base */
     var halos = [];
     function paintHalo(h) {
-      var g = h.canvas.getContext('2d'), sc = PT.haloRes, m = PT.haloMargin, far = 4096, o = PT.haloShift * sc, L = LIGHT[theme];
+      var g = h.canvas.getContext('2d'), sc = PT.haloRes, m = h.inset ? 0 : PT.haloMargin, far = 4096, o = PT.haloShift * sc * (h.inset ? .6 : 1), L = LIGHT[theme];
       var x = m * sc - far, y = m * sc, ww = h.w * sc, hh = h.d * sc, rr = h.r * sc;
+      var outline = function () { g.moveTo(x + rr, y); g.arcTo(x + ww, y, x + ww, y + hh, rr); g.arcTo(x + ww, y + hh, x, y + hh, rr); g.arcTo(x, y + hh, x, y, rr); g.arcTo(x, y, x + ww, y, rr); g.closePath(); };
       g.clearRect(0, 0, h.canvas.width, h.canvas.height);
+      g.save();
+      if (h.inset) { /* pressed: the frame around the recess casts its shadow inward */
+        g.beginPath(); g.moveTo(rr, 0); g.arcTo(ww, 0, ww, hh, rr); g.arcTo(ww, hh, 0, hh, rr); g.arcTo(0, hh, 0, 0, rr); g.arcTo(0, 0, ww, 0, rr); g.closePath(); g.clip();
+      }
       [[L.haloDk, L.haloDkA, -1], [L.haloLt, L.haloLtA, 1]].forEach(function (q) {
-        g.globalAlpha = q[1]; g.shadowColor = q[0]; g.shadowBlur = PT.haloBlur * sc; g.shadowOffsetX = far + hx * o * q[2]; g.shadowOffsetY = hz * o * q[2];
-        g.beginPath(); g.moveTo(x + rr, y); g.arcTo(x + ww, y, x + ww, y + hh, rr); g.arcTo(x + ww, y + hh, x, y + hh, rr); g.arcTo(x, y + hh, x, y, rr); g.arcTo(x, y, x + ww, y, rr); g.closePath(); g.fill();
+        g.globalAlpha = q[1]; g.shadowColor = q[0]; g.shadowBlur = PT.haloBlur * sc * (h.inset ? .7 : 1); g.shadowOffsetX = far + hx * o * q[2]; g.shadowOffsetY = hz * o * q[2];
+        g.beginPath();
+        if (h.inset) { g.rect(x - ww, y - hh, 3 * ww, 3 * hh); outline(); g.fill('evenodd'); } else { outline(); g.fill(); }
       });
+      g.restore();
       h.tex.needsUpdate = true;
     }
-    function halo(w, d, r) {
-      var m = PT.haloMargin, sc = PT.haloRes, c = document.createElement('canvas');
+    function halo(w, d, r, inset) {
+      var m = inset ? 0 : PT.haloMargin, sc = PT.haloRes, c = document.createElement('canvas');
       c.width = Math.ceil((w + 2 * m) * sc); c.height = Math.ceil((d + 2 * m) * sc);
       var tex = new T.CanvasTexture(c); tex.colorSpace = T.SRGBColorSpace;
-      var h = { canvas: c, tex: tex, w: w, d: d, r: r }; halos.push(h); paintHalo(h);
+      var h = { canvas: c, tex: tex, w: w, d: d, r: r, inset: !!inset }; halos.push(h); paintHalo(h);
       var mat = new T.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }); disposables.push(mat, tex);
       var pl2 = new T.Mesh(new T.PlaneGeometry(w + 2 * m, d + 2 * m), mat); pl2.rotation.x = -Math.PI / 2; return pl2;
     }
@@ -548,11 +718,18 @@
       var outline = [e.x0, e.z0, e.x1, e.z1, S.corner], well = [w.x0, w.z0, w.x1, w.z1, S.wellCorner];
       plate(outline, [], y - S.thick, y, .07); plate(outline, [well], y - .1, y + S.rimH, .06);
     });
+    /* an opened part: its base stretched into a recess pressed into the tray, a low lip around a shaded floor */
+    Object.keys(pl.parts).forEach(function (id) {
+      var q = pl.parts[id], w = q.well, D = TUNING.drill; if (!w) return;
+      plate([w.x0, w.z0, w.x1, w.z1, S.wellCorner], [[w.x0 + D.lipW, w.z0 + D.lipW, w.x1 - D.lipW, w.z1 - D.lipW, S.wellCorner - D.lipW]], q.floor - .02, q.floor + D.lip, .015);
+      var paint = halo(w.x1 - w.x0 - 2 * D.lipW, w.z1 - w.z0 - 2 * D.lipW, S.wellCorner - D.lipW, true);
+      paint.position.set((w.x0 + w.x1) / 2, q.floor + .003, (w.z0 + w.z1) / 2); scene.add(paint);
+    });
     var trayMesh = new T.Mesh(merge(trayGeos), matBase); scene.add(trayMesh);
     trayGeos.forEach(function (g) { g.dispose(); });
 
     /* parts: a control on its raised base; outside systems on round bases beside the tray they serve */
-    var regs = {}, pick = [];
+    var regs = {}, pick = [], dots = [];
     Object.keys(pl.parts).forEach(function (id) {
       var q = pl.parts[id], sol = solid(q.role), grp = new T.Group(), s = q.scale, ghost = q.isExternal;
       grp.position.set(q.x, q.floor, q.z); scene.add(grp);
@@ -580,11 +757,20 @@
         dot.position.set(q.entry[0] - q.x, PT.pedestal, q.entry[2] - q.z); grp.add(dot);
       }
       /* an invisible stand-in the pointer is tested against */
-      var b = q.base, proxy = new T.Mesh(new T.BoxGeometry(b.x1 - b.x0, q.top - b.y0, b.z1 - b.z0));
-      proxy.position.set((b.x0 + b.x1) / 2, (q.top + b.y0) / 2, (b.z0 + b.z1) / 2); proxy.visible = false; proxy.userData.id = id;
+      var b = q.pick, proxy = new T.Mesh(new T.BoxGeometry(b.x1 - b.x0, b.y1 - b.y0, b.z1 - b.z0));
+      proxy.position.set((b.x0 + b.x1) / 2, (b.y0 + b.y1) / 2, (b.z0 + b.z1) / 2); proxy.visible = false; proxy.userData.id = id;
       scene.add(proxy); pick.push(proxy);
-      regs[id] = { id: id, ghost: ghost, acc: accMat, led: led, ring: ring, e: 1, eT: 1, seen: -1 };
+      q.markers.forEach(function (m) {
+        var g = rcyl(TUNING.drill.markerR, .02, .006, 16); g.translate(m[0], m[1] - .02 + TUNING.drill.markerDepth, m[2]); dots.push(g);
+      });
+      regs[id] = { id: id, ghost: ghost, acc: accMat, led: led, ring: ring, e: 1, eT: 1, seen: -1, scope: true };
     });
+    /* "can be opened": a row of small pressed dots along the front of a base, one per child, all in one mesh */
+    var matDot = new T.MeshLambertMaterial({ color: tok.shadow }); disposables.push(matDot);
+    if (dots.length) { scene.add(new T.Mesh(merge(dots), matDot)); dots.forEach(function (g) { g.dispose(); }); }
+    /* while a part is open, everything outside its well loses its accent */
+    var anyOpen = pl.open.length > 0;
+    Object.keys(regs).forEach(function (id) { var q = pl.parts[id]; regs[id].scope = !anyOpen || q.open || !!(q.parent && pl.parts[q.parent] && pl.parts[q.parent].open); });
     function line(flat) {
       var g = new T.LineGeometry(); g.setPositions(flat);
       var m = new T.LineMaterial({ color: tok.accent, linewidth: PT.ringWidth, transparent: true, depthWrite: false }); disposables.push(m);
@@ -643,7 +829,7 @@
         var im = new T.InstancedMesh(geo, mat, list.length);
         list.forEach(function (it, i) { im.setMatrixAt(i, it.m); im.setColorAt(i, col(k === 'static' ? tok['static'] : tok.wire)); it.pc.inst.push({ im: im, i: i, op: op }); });
         im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; im.computeBoundingSphere();
-        scene.add(im); wireMeshes.push(im);
+        im.userData.kind = k; scene.add(im); wireMeshes.push(im);
       });
     });
 
@@ -654,7 +840,7 @@
       var segs = [], total = 0;
       for (var i = 1; i < l.route.length; i++) { var d = Math.hypot(l.route[i][0] - l.route[i - 1][0], l.route[i][1] - l.route[i - 1][1], l.route[i][2] - l.route[i - 1][2]); segs.push(d); total += d; }
       var n = clamp(Math.round(total / TUNING.flow.per), 1, TUNING.flow.max);
-      for (var j = 0; j < n; j++) flows.push({ link: l.id, pts: l.route, segs: segs, len: total, t: j / n, on: 1 });
+      for (var j = 0; j < n; j++) flows.push({ link: l.id, kind: l.kind, pts: l.route, segs: segs, len: total, t: j / n, on: 1 });
     });
     var flowMat = new T.MeshBasicMaterial({ color: tok.accent }), flowMesh = null; disposables.push(flowMat);
     if (flows.length) {
@@ -669,7 +855,7 @@
     function setFocus(f, instant) {
       focus = f && (f.parts || f.links) ? f : null; selected = f && f.selected || null;
       Object.keys(regs).forEach(function (id) {
-        var r = regs[id]; r.eT = !focus || (focus.parts && focus.parts.has(id)) ? 1 : 0; if (instant) r.e = r.eT;
+        var r = regs[id]; r.eT = r.scope && (!focus || (focus.parts && focus.parts.has(id))) ? 1 : 0; if (instant) r.e = r.eT;
         r.ring.visible = id === selected;
       });
       pieces.forEach(function (pc) {
@@ -706,7 +892,7 @@
       if (flowMesh) {
         var flowing = opt.flow, FL = TUNING.flow;
         flows.forEach(function (b, i) {
-          if (!flowing || !b.on) { flowMesh.setMatrixAt(i, mtx.makeScale(0, 0, 0)); return; }
+          if (!flowing || !b.on || !kindsOn[b.kind]) { flowMesh.setMatrixAt(i, mtx.makeScale(0, 0, 0)); return; }
           b.t = (b.t + dt * FL.speed / b.len) % 1;
           var p = pointAt(b.pts, b.segs, b.t * b.len), f = Math.min(1, b.t * FL.edge, (1 - b.t) * FL.edge);
           flowMesh.setMatrixAt(i, mtx.makeScale(f, f, f).setPosition(p[0], p[1], p[2]));
@@ -716,9 +902,14 @@
       }
       return busy;
     }
+    var kindsOn = { call: true, data: true, 'static': true };
+    function setKinds(k) {
+      kindsOn = k;
+      wireMeshes.forEach(function (im) { im.visible = !!kindsOn[im.userData.kind]; });
+    }
     function setTheme(name) {
       theme = name; tok = TOKENS[name]; lit = LIGHT[name]; loadColours();
-      matBase.color.set(tok.base);
+      matBase.color.set(tok.base); matDot.color.set(tok.shadow);
       amb.intensity = lit.amb * Math.PI; key.intensity = lit.key * Math.PI; rim.intensity = lit.rim * Math.PI;
       halos.forEach(paintHalo); flowMat.color.set(tok.accent);
       Object.keys(regs).forEach(function (id) { var r = regs[id]; r.ring.material.color.set(tok.accent); applyPart(r); });
@@ -730,10 +921,132 @@
       disposables.forEach(function (d) { if (d.dispose) d.dispose(); });
     }
     return {
-      pickables: pick, setFocus: setFocus, tick: tick, setTheme: setTheme, resize: resize, dispose: dispose,
-      lit: function () { return pieces.filter(function (pc) { return pc.run && pc.hT === 1; }).map(function (pc) { return pc.run; }); },
+      kind: 'webgl', pickables: pick, setFocus: setFocus, tick: tick, setTheme: setTheme, resize: resize, dispose: dispose, setKinds: setKinds,
+      lit: function () { return pieces.filter(function (pc) { return pc.run && pc.hT === 1 && kindsOn[pc.kind]; }).map(function (pc) { return pc.run; }); },
+      accents: function () { var o = {}; Object.keys(regs).forEach(function (id) { if (!regs[id].ghost) o[id] = regs[id].eT; }); return o; },
+      markers: function () { return dots.length; },
       flowing: function () { return flows.length > 0; },
       baseColour: function () { return tok.base; }
+    };
+  }
+
+  /* ================================================================ the flat view: the same plan as a front elevation in SVG
+
+     Used without WebGL. Each tray is a shelf, each part a flat raised key carrying its role glyph, rails hang
+     under each shelf, risers stand between them and taps drop from the keys. Every position comes from the plan,
+     so a link lights the same path here as in the 3D view. Built with createElementNS only; colours are the
+     style's CSS variables, so a theme switch costs nothing. */
+  var SVGNS = 'http://www.w3.org/2000/svg';
+  function drawFlat(ctx, pl) {
+    var root = ctx.root, FL = TUNING.flat, PT = TUNING.parts, D = TUNING.drill, S = TUNING.stack;
+    var mk = function (tag, attrs, parent) {
+      var e = document.createElementNS(SVGNS, tag);
+      Object.keys(attrs || {}).forEach(function (k) { if (attrs[k] != null) e.setAttribute(k, attrs[k]); });
+      if (parent) parent.append(e);
+      return e;
+    };
+    var f2 = function (x) { return Math.round(x * 1000) / 1000; };
+    var defs = mk('defs', null, root);
+    /* raised: a dark shadow away from the light and a light one toward it; pressed: the same, inside */
+    var up = mk('filter', { id: 'r3f-up', x: '-40%', y: '-40%', width: '180%', height: '180%' }, defs);
+    mk('feDropShadow', { dx: FL.shadow, dy: -FL.shadow, stdDeviation: FL.blur, 'class': 'r3f-dk' }, up);
+    mk('feDropShadow', { dx: -FL.shadow, dy: FL.shadow, stdDeviation: FL.blur, 'class': 'r3f-lt' }, up);
+    var down = mk('filter', { id: 'r3f-in', x: '-20%', y: '-20%', width: '140%', height: '140%' }, defs);
+    mk('feComponentTransfer', { 'in': 'SourceAlpha', result: 'inv' }, down).append(mk('feFuncA', { type: 'table', tableValues: '1 0' }));
+    [['dk', 1, 'a'], ['lt', -1, 'b']].forEach(function (q) {
+      mk('feOffset', { 'in': 'inv', dx: q[1] * FL.shadow * .7, dy: -q[1] * FL.shadow * .7, result: 'o' + q[2] }, down);
+      mk('feGaussianBlur', { 'in': 'o' + q[2], stdDeviation: FL.blur * .7, result: 'g' + q[2] }, down);
+      mk('feFlood', { 'class': 'r3f-' + q[0] + 'f', result: 'c' + q[2] }, down);
+      mk('feComposite', { 'in': 'c' + q[2], in2: 'g' + q[2], operator: 'in', result: 's' + q[2] }, down);
+      mk('feComposite', { 'in': 's' + q[2], in2: 'SourceAlpha', operator: 'in', result: 'i' + q[2] }, down);
+    });
+    var merge2 = mk('feMerge', null, down);
+    ['SourceGraphic', 'ia', 'ib'].forEach(function (n) { mk('feMergeNode', { 'in': n }, merge2); });
+
+    var gShelf = mk('g', { 'class': 'r3f-shelves' }, root), gWell = mk('g', { 'class': 'r3f-wells' }, root);
+    var gKey = mk('g', { 'class': 'r3f-keys' }, root), gWire = mk('g', { 'class': 'r3f-wires' }, root);
+    var rrect = function (x0, y0, x1, y1, r, attrs, parent) {
+      return mk('rect', Object.assign({ x: f2(x0), y: f2(y0), width: f2(Math.max(0, x1 - x0)), height: f2(Math.max(0, y1 - y0)), rx: f2(r) }, attrs), parent);
+    };
+    pl.trays.forEach(function (tr) {
+      var e = tr.extent;
+      rrect(e.x0, e.y0, e.x1, e.y1, FL.shelfRound, { 'class': 'r3f-shelf', filter: 'url(#r3f-up)' }, gShelf);
+    });
+
+    /* wells first, deepest last, then the keys standing in them */
+    var ids = Object.keys(pl.parts).sort(function (a, b) { return pl.parts[a].depth - pl.parts[b].depth || (a < b ? -1 : 1); });
+    var keys = {};
+    ids.forEach(function (id) {
+      var q = pl.parts[id]; if (!q.open) return;
+      var top = q.floor + FL.wellMin;
+      ids.forEach(function (k) { var c = pl.parts[k]; for (var o = c; o && o.parent; o = pl.parts[o.parent]) if (o.parent === id) { top = Math.max(top, c.top + FL.wellHead); break; } });
+      rrect(q.base.x0, q.floor - FL.wellSink, q.base.x1, top, FL.keyRound, { 'class': 'r3f-well', filter: 'url(#r3f-in)', 'data-id': id }, gWell);
+    });
+    ids.forEach(function (id) {
+      var q = pl.parts[id], b = q.tab || q.base, g = mk('g', { 'class': 'r3f-part' + (q.isExternal ? ' is-ext' : ''), 'data-id': id }, gKey);
+      var y0 = q.isExternal ? q.floor : q.floor, y1 = q.top;
+      rrect(b.x0, y0, b.x1, y1, q.isExternal ? Math.min(FL.extRound, (b.x1 - b.x0) / 2) : FL.keyRound, { 'class': 'r3f-key', filter: q.isExternal ? null : 'url(#r3f-up)' }, g);
+      var ring = rrect(b.x0 - FL.ring, y0 - FL.ring, b.x1 + FL.ring, y1 + FL.ring, FL.keyRound + FL.ring, { 'class': 'r3f-ring' }, g);
+      var cx = (q.body.x0 + q.body.x1) / 2, cy = (y0 + PT.pedestal + y1) / 2, k = Math.min(b.x1 - b.x0, y1 - y0) * FL.glyph / 16;
+      var gl = mk('g', { 'class': 'r3f-glyph', transform: 'translate(' + f2(cx) + ' ' + f2(cy) + ') scale(' + f2(k) + ' ' + f2(-k) + ') translate(-8 -8)' }, g);
+      mk('path', { d: GLYPH[roleOf(q.role)] }, gl);
+      if (q.entry) mk('circle', { 'class': 'r3f-entry', cx: f2(q.entry[0]), cy: f2(q.floor + PT.pedestal / 2), r: FL.entry }, g);
+      q.markers.forEach(function (m) { mk('circle', { 'class': 'r3f-mark', cx: f2(m[0]), cy: f2(q.floor + FL.markY), r: D.markerR * FL.markScale }, g); });
+      keys[id] = { g: g, ring: ring, scope: true, e: 1 };
+    });
+    var anyOpen = pl.open.length > 0;
+    Object.keys(keys).forEach(function (id) { var q = pl.parts[id]; keys[id].scope = !anyOpen || q.open || !!(q.parent && pl.parts[q.parent] && pl.parts[q.parent].open); });
+
+    /* wiring: one path per run, then joints and arrowheads, each knowing which links pass through it */
+    var pieces = [];
+    var poly = function (pts) {
+      var out = [];
+      pts.forEach(function (p) { var o = out[out.length - 1]; if (!o || Math.abs(o[0] - p[0]) + Math.abs(o[1] - p[1]) > 1e-4) out.push([p[0], p[1]]); });
+      return out;
+    };
+    pl.runs.forEach(function (r) {
+      var pts = poly(r.pts); if (pts.length < 2) return;
+      var w = FL.wire[r.kind] + FL.per * Math.min(r.members.length - 1, TUNING.wiring.boreCap);
+      var e = mk('path', { 'class': 'r3f-run k-' + r.kind, 'data-run': r.id, d: 'M' + pts.map(function (p) { return f2(p[0]) + ' ' + f2(p[1]); }).join('L'),
+        'stroke-width': w, 'vector-effect': 'non-scaling-stroke' }, gWire);
+      pieces.push({ el: e, members: r.members, run: r.id, kind: r.kind, on: false });
+    });
+    pl.joints.forEach(function (j) {
+      var e = mk('path', { 'class': 'r3f-joint k-' + j.kind, d: 'M' + f2(j.at[0]) + ' ' + f2(j.at[1]) + 'h0', 'stroke-width': f2(FL.joint * j.radius / TUNING.wiring.bore[j.kind] * FL.wire[j.kind] / 2), 'vector-effect': 'non-scaling-stroke' }, gWire);
+      pieces.push({ el: e, members: j.members, run: null, kind: j.kind, on: false });
+    });
+    pl.heads.forEach(function (hd) {
+      var dx = Math.abs(hd.dir[0]) > .5 ? hd.dir[0] : 0, dy = dx ? 0 : 1, L = hd.length * FL.head, R = hd.radius * FL.head;
+      var tx = hd.tip[0], ty = hd.tip[1], bx = tx - dx * L, by = ty - dy * L;
+      var e = mk('path', { 'class': 'r3f-head k-' + hd.kind, d: 'M' + f2(tx) + ' ' + f2(ty) + 'L' + f2(bx - dy * R) + ' ' + f2(by + dx * R) + 'L' + f2(bx + dy * R) + ' ' + f2(by - dx * R) + 'Z' }, gWire);
+      pieces.push({ el: e, members: hd.members, run: null, kind: hd.kind, on: false });
+    });
+
+    var kindsOn = { call: true, data: true, 'static': true };
+    function setFocus(f) {
+      var focus = f && (f.parts || f.links) ? f : null, selected = f && f.selected || null;
+      Object.keys(keys).forEach(function (id) {
+        var k = keys[id]; k.e = k.scope && (!focus || (focus.parts && focus.parts.has(id))) ? 1 : 0;
+        k.g.classList.toggle('is-dim', !k.e); k.ring.classList.toggle('is-on', id === selected);
+      });
+      pieces.forEach(function (pc) {
+        pc.on = !!(focus && focus.links && pc.members.some(function (m) { return focus.links.has(m); }));
+        pc.el.classList.toggle('is-on', pc.on); pc.el.classList.toggle('is-off', !!focus && !pc.on);
+      });
+    }
+    function setKinds(k) {
+      kindsOn = k;
+      ['call', 'data', 'static'].forEach(function (kind) { root.classList.toggle('r3f-no-' + kind, !kindsOn[kind]); });
+    }
+    return {
+      kind: 'svg', pickables: [], setFocus: setFocus, setKinds: setKinds,
+      tick: function () { return false; }, setTheme: function () {}, resize: function () {},
+      dispose: function () { root.replaceChildren(); },
+      lit: function () { return pieces.filter(function (pc) { return pc.run && pc.on && kindsOn[pc.kind]; }).map(function (pc) { return pc.run; }); },
+      accents: function () { var o = {}; Object.keys(keys).forEach(function (id) { if (!pl.parts[id].isExternal) o[id] = keys[id].e; }); return o; },
+      markers: function () { return root.querySelectorAll('.r3f-mark').length; },
+      runElement: function (id) { return root.querySelector('[data-run="' + id + '"]'); },
+      flowing: function () { return false; }, baseColour: function () { return TOKENS[ctx.theme].base; }
     };
   }
 
@@ -755,10 +1068,11 @@
     camera: {
       projection: TUNING.camera.projection,
       views: { 'default': { az: TUNING.camera.az, el: TUNING.camera.el }, second: { az: TUNING.camera.secondAz, el: TUNING.camera.secondEl } },
-      viewNames: { 'default': 'Stack', second: 'Front' }
+      viewNames: { 'default': 'Stack', second: 'Front' },
+      flat: { projection: 'front elevation', name: 'Flat' }
     },
     footprint: FOOTPRINT,
     measure: measure, measureFallback: measureFallback,
-    plan: plan, draw: draw
+    plan: plan, draw: draw, drawFlat: drawFlat
   });
 })();

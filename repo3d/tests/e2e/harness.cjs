@@ -9,8 +9,10 @@ const { assemble } = require('./assemble.cjs');
 const OUT = path.join(__dirname, 'out');
 const PAGES = path.join(OUT, 'pages');
 const SHOTS = path.join(OUT, 'shots');
-const MAPS = ['saas', 'compiler', 'ml', 'firmware', 'dense', 'stress', 'minimal'];
+const MAPS = ['saas', 'compiler', 'ml', 'firmware', 'dense', 'stress', 'minimal', 'shelves'];
 const THEMES = ['light', 'dark'];
+/* the 3D view, and the flat view that takes over without WebGL; the second element joins the URL state */
+const RENDERERS = [['webgl', ''], ['svg', 'webgl=0']];
 
 function loadMap(name) { return JSON.parse(fs.readFileSync(path.join(__dirname, 'maps', name + '.json'), 'utf8')); }
 
@@ -70,20 +72,26 @@ async function shot(page, name) {
   await page.screenshot({ path: path.join(SHOTS, name + '.png') });
 }
 
-/* the middle of the canvas area that has nothing on it: used to start drags and clicks on empty space */
+/* a point of the scene with nothing on it (no part, label or run under it): used to start drags and clicks on empty space */
 async function emptySpot(page) {
   return page.evaluate(() => {
     const st = document.querySelector('.r3-stage').getBoundingClientRect();
+    const surface = document.querySelector('canvas:not([hidden])') || document.querySelector('.r3-flat');
+    const sr = surface.getBoundingClientRect();
     for (let y = st.bottom - 90; y > st.top + 120; y -= 17) {
       for (let x = st.right - 60; x > st.left + 40; x -= 23) {
         const el = document.elementFromPoint(x, y);
-        if (el && el.tagName === 'CANVAS') return [x, y];
+        if (el === surface && !window.__r3d.pickAt(x - sr.left, y - sr.top)) return [x, y];
       }
     }
     return [st.left + st.width * 0.85, st.top + st.height * 0.6];
   });
 }
+/* where a point of the scene is on the page */
+async function screenOf(page, p) {
+  return page.evaluate((q) => { const r = (document.querySelector('canvas:not([hidden])') || document.querySelector('.r3-flat')).getBoundingClientRect(); const o = window.__r3d.project(q); return [r.left + o[0], r.top + o[1]]; }, p);
+}
 
 function boxesOverlap(a, b) { return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]; }
 
-module.exports = { MAPS, THEMES, loadMap, pageFor, launch, open, settled, hook, setHash, shot, emptySpot, boxesOverlap, OUT };
+module.exports = { MAPS, THEMES, RENDERERS, loadMap, pageFor, launch, open, settled, hook, setHash, shot, emptySpot, screenOf, boxesOverlap, OUT };
