@@ -1,0 +1,697 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "lumen",
+    "root": ".",
+    "archetype": "Research codebase",
+    "tagline": "Vision-language pretraining experiments",
+    "purpose": "Config-driven training code. An experiment is a YAML file; the CLI composes it, the trainer runs it on a cluster, and evaluation reads checkpoints back.",
+    "lang": "en",
+    "revision": "e19f03b",
+    "stats": {
+      "files": 486,
+      "lines": 61000,
+      "test_files": 87,
+      "languages": [
+        {
+          "name": "Python",
+          "share": 0.78
+        },
+        {
+          "name": "YAML",
+          "share": 0.13
+        },
+        {
+          "name": "Jupyter",
+          "share": 0.06
+        },
+        {
+          "name": "Shell",
+          "share": 0.03
+        }
+      ]
+    }
+  },
+  "layers": [
+    {
+      "id": "experiments",
+      "label": "Experiments",
+      "hint": "Where a run is defined and inspected"
+    },
+    {
+      "id": "training",
+      "label": "Training",
+      "hint": "The loop and what it optimises"
+    },
+    {
+      "id": "data",
+      "label": "Data",
+      "hint": "Batches in, tensors out"
+    },
+    {
+      "id": "platform",
+      "label": "Platform",
+      "hint": "Compute and artefacts"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "cli",
+      "label": "train / eval CLI",
+      "role": "interface",
+      "layer": "experiments",
+      "summary": "Entry scripts that compose a config and start a run locally or on the cluster.",
+      "paths": [
+        "lumen/cli/"
+      ],
+      "responsibilities": [
+        "Entry scripts that compose a config and start a run locally or on the cluster"
+      ],
+      "entry_points": [
+        {
+          "path": "lumen/cli/train.py",
+          "line": 31,
+          "match": "train",
+          "label": "lumen-train"
+        },
+        {
+          "path": "lumen/cli/eval.py",
+          "line": 24,
+          "match": "eval",
+          "label": "lumen-eval"
+        }
+      ],
+      "stats": {
+        "files": 14,
+        "lines": 1900,
+        "test_files": 3,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "configs",
+      "label": "Experiment configs",
+      "role": "contract",
+      "layer": "experiments",
+      "summary": "Hydra YAML tree: model, data, optimiser and sweep definitions.",
+      "paths": [
+        "configs/"
+      ],
+      "responsibilities": [
+        "Hydra YAML tree"
+      ],
+      "key_files": [
+        {
+          "path": "configs/experiment/vitb_clip.yaml",
+          "why": "Start here to understand experiment configs"
+        }
+      ],
+      "stats": {
+        "files": 97,
+        "lines": 4100,
+        "test_files": 19,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "notebooks",
+      "label": "Analysis notebooks",
+      "role": "interface",
+      "layer": "experiments",
+      "summary": "Retrieval error analysis and embedding visualisations.",
+      "paths": [
+        "notebooks/"
+      ],
+      "responsibilities": [
+        "Retrieval error analysis and embedding visualisations"
+      ],
+      "stats": {
+        "files": 23,
+        "lines": 3600,
+        "test_files": 5,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "trainer",
+      "label": "Training loop",
+      "role": "pipeline",
+      "layer": "training",
+      "summary": "Distributed loop: gradient accumulation, mixed precision, resume.",
+      "paths": [
+        "lumen/engine/"
+      ],
+      "responsibilities": [
+        "Distributed loop"
+      ],
+      "key_files": [
+        {
+          "path": "lumen/engine/trainer.py",
+          "why": "Start here to understand training loop"
+        }
+      ],
+      "stats": {
+        "files": 38,
+        "lines": 7200,
+        "test_files": 8,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "models",
+      "label": "Model zoo",
+      "role": "library",
+      "layer": "training",
+      "summary": "Vision towers, text towers and projection heads behind one registry.",
+      "paths": [
+        "lumen/models/"
+      ],
+      "responsibilities": [
+        "Vision towers, text towers and projection heads behind one registry"
+      ],
+      "key_files": [
+        {
+          "path": "lumen/models/registry.py",
+          "why": "Start here to understand model zoo"
+        }
+      ],
+      "children": [
+        {
+          "id": "models-vision-towers",
+          "label": "Vision towers",
+          "role": "library",
+          "summary": "Vision towers, part of Model zoo.",
+          "paths": [
+            "lumen/models/vision-towers/"
+          ],
+          "stats": {
+            "files": 28,
+            "lines": 5100,
+            "test_files": 1,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "models-text-towers",
+          "label": "Text towers",
+          "role": "library",
+          "summary": "Text towers, part of Model zoo.",
+          "paths": [
+            "lumen/models/text-towers/"
+          ],
+          "stats": {
+            "files": 28,
+            "lines": 5100,
+            "test_files": 1,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "models-heads",
+          "label": "Heads",
+          "role": "library",
+          "summary": "Heads, part of Model zoo.",
+          "paths": [
+            "lumen/models/heads/"
+          ],
+          "stats": {
+            "files": 28,
+            "lines": 5100,
+            "test_files": 1,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 84,
+        "lines": 15300,
+        "test_files": 17,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "losses",
+      "label": "Losses",
+      "role": "library",
+      "layer": "training",
+      "summary": "Contrastive, captioning and distillation objectives; LR schedules.",
+      "paths": [
+        "lumen/losses/"
+      ],
+      "responsibilities": [
+        "Contrastive, captioning and distillation objectives"
+      ],
+      "stats": {
+        "files": 21,
+        "lines": 2800,
+        "test_files": 4,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "eval",
+      "label": "Evaluation suite",
+      "role": "pipeline",
+      "layer": "training",
+      "summary": "Zero-shot classification and retrieval benchmarks.",
+      "paths": [
+        "lumen/eval/"
+      ],
+      "responsibilities": [
+        "Zero-shot classification and retrieval benchmarks"
+      ],
+      "stats": {
+        "files": 46,
+        "lines": 6900,
+        "test_files": 9,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "datasets",
+      "label": "Dataset adapters",
+      "role": "library",
+      "layer": "data",
+      "summary": "Webdataset readers, tokenisation and collation.",
+      "paths": [
+        "lumen/data/"
+      ],
+      "responsibilities": [
+        "Webdataset readers, tokenisation and collation"
+      ],
+      "key_files": [
+        {
+          "path": "lumen/data/webdataset.py",
+          "why": "Start here to understand dataset adapters"
+        }
+      ],
+      "stats": {
+        "files": 59,
+        "lines": 8400,
+        "test_files": 12,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "augment",
+      "label": "Augmentation",
+      "role": "pipeline",
+      "layer": "data",
+      "summary": "GPU image transforms and caption sampling.",
+      "paths": [
+        "lumen/data/transforms/"
+      ],
+      "responsibilities": [
+        "GPU image transforms and caption sampling"
+      ],
+      "stats": {
+        "files": 18,
+        "lines": 2200,
+        "test_files": 4,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "shards",
+      "label": "Shard cache",
+      "role": "storage",
+      "layer": "data",
+      "summary": "Local NVMe cache of tar shards with an LRU index.",
+      "paths": [
+        "lumen/data/cache/"
+      ],
+      "responsibilities": [
+        "Local NVMe cache of tar shards with an LRU index"
+      ],
+      "stats": {
+        "files": 9,
+        "lines": 1100,
+        "test_files": 2,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "launcher",
+      "label": "Cluster launcher",
+      "role": "platform",
+      "layer": "platform",
+      "summary": "Renders job specs and submits them; handles pre-emption.",
+      "paths": [
+        "lumen/launch/",
+        "scripts/slurm/"
+      ],
+      "responsibilities": [
+        "Renders job specs and submits them"
+      ],
+      "stats": {
+        "files": 27,
+        "lines": 2900,
+        "test_files": 5,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "ckpt",
+      "label": "Checkpoint store",
+      "role": "storage",
+      "layer": "platform",
+      "summary": "Atomic save, resume and best-k retention on shared storage.",
+      "paths": [
+        "lumen/checkpoint/"
+      ],
+      "responsibilities": [
+        "Atomic save, resume and best-k retention on shared storage"
+      ],
+      "stats": {
+        "files": 11,
+        "lines": 1400,
+        "test_files": 2,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1
+          }
+        ]
+      }
+    }
+  ],
+  "externals": [
+    {
+      "id": "gpu",
+      "label": "GPU scheduler",
+      "role": "platform",
+      "summary": "Slurm partition with pre-emptible nodes.",
+      "location": "outside the repository"
+    },
+    {
+      "id": "tracker",
+      "label": "Run tracker",
+      "role": "service",
+      "summary": "Hosted metrics and artefact dashboard.",
+      "location": "outside the repository"
+    },
+    {
+      "id": "hub",
+      "label": "Dataset hub",
+      "role": "storage",
+      "summary": "Remote bucket of image-text shards.",
+      "location": "outside the repository"
+    }
+  ],
+  "edges": [
+    {
+      "from": "cli",
+      "to": "trainer",
+      "kind": "call",
+      "label": "fit(cfg)",
+      "evidence": {
+        "path": "lumen/cli/train.py",
+        "line": 58,
+        "match": "fit"
+      }
+    },
+    {
+      "from": "cli",
+      "to": "eval",
+      "kind": "call",
+      "label": "run(cfg)",
+      "evidence": {
+        "path": "lumen/cli/eval.py",
+        "line": 41,
+        "match": "run"
+      }
+    },
+    {
+      "from": "cli",
+      "to": "launcher",
+      "kind": "call",
+      "label": "--cluster",
+      "evidence": {
+        "path": "lumen/cli/train.py",
+        "line": 44,
+        "match": "cluster"
+      }
+    },
+    {
+      "from": "configs",
+      "to": "cli",
+      "kind": "data",
+      "label": "composed config",
+      "evidence": {
+        "path": "lumen/cli/train.py",
+        "line": 31,
+        "match": "composed"
+      }
+    },
+    {
+      "from": "notebooks",
+      "to": "ckpt",
+      "kind": "data",
+      "label": "load weights",
+      "evidence": {
+        "path": "lumen/checkpoint/io.py",
+        "line": 72,
+        "match": "load"
+      }
+    },
+    {
+      "from": "trainer",
+      "to": "models",
+      "kind": "call",
+      "label": "forward",
+      "evidence": {
+        "path": "lumen/engine/trainer.py",
+        "line": 143,
+        "match": "forward"
+      }
+    },
+    {
+      "from": "trainer",
+      "to": "losses",
+      "kind": "call",
+      "label": "loss(batch)",
+      "evidence": {
+        "path": "lumen/engine/trainer.py",
+        "line": 151,
+        "match": "loss"
+      }
+    },
+    {
+      "from": "datasets",
+      "to": "trainer",
+      "kind": "data",
+      "label": "batches",
+      "evidence": {
+        "path": "lumen/engine/trainer.py",
+        "line": 118,
+        "match": "batches"
+      }
+    },
+    {
+      "from": "trainer",
+      "to": "ckpt",
+      "kind": "data",
+      "label": "save / resume",
+      "evidence": {
+        "path": "lumen/engine/trainer.py",
+        "line": 207,
+        "match": "save"
+      }
+    },
+    {
+      "from": "trainer",
+      "to": "tracker",
+      "kind": "call",
+      "label": "log scalars",
+      "evidence": {
+        "path": "lumen/engine/logging.py",
+        "line": 36,
+        "match": "log"
+      }
+    },
+    {
+      "from": "eval",
+      "to": "models",
+      "kind": "call",
+      "label": "encode",
+      "evidence": {
+        "path": "lumen/eval/zeroshot.py",
+        "line": 62,
+        "match": "encode"
+      }
+    },
+    {
+      "from": "datasets",
+      "to": "eval",
+      "kind": "data",
+      "label": "benchmarks",
+      "evidence": {
+        "path": "lumen/eval/retrieval.py",
+        "line": 29,
+        "match": "benchmarks"
+      }
+    },
+    {
+      "from": "datasets",
+      "to": "augment",
+      "kind": "call",
+      "label": "transform",
+      "evidence": {
+        "path": "lumen/data/webdataset.py",
+        "line": 94,
+        "match": "transform"
+      }
+    },
+    {
+      "from": "shards",
+      "to": "datasets",
+      "kind": "data",
+      "label": "tar shards",
+      "evidence": {
+        "path": "lumen/data/webdataset.py",
+        "line": 47,
+        "match": "tar"
+      }
+    },
+    {
+      "from": "hub",
+      "to": "shards",
+      "kind": "data",
+      "label": "download",
+      "evidence": {
+        "path": "lumen/data/cache/fetch.py",
+        "line": 18,
+        "match": "download"
+      }
+    },
+    {
+      "from": "launcher",
+      "to": "gpu",
+      "kind": "call",
+      "label": "sbatch",
+      "evidence": {
+        "path": "lumen/launch/slurm.py",
+        "line": 66,
+        "match": "sbatch"
+      }
+    }
+  ],
+  "tours": [
+    {
+      "title": "What happens when you start a run",
+      "steps": [
+        {
+          "title": "A run is a config",
+          "body": "The CLI composes a YAML experiment and either runs it here or hands it to the launcher.",
+          "focus": [
+            "configs",
+            "cli",
+            "launcher",
+            "gpu"
+          ]
+        },
+        {
+          "title": "Data arrives as shards",
+          "body": "Shards are pulled from the hub into a local cache, decoded by dataset adapters and augmented on the GPU.",
+          "focus": [
+            "hub",
+            "shards",
+            "datasets",
+            "augment"
+          ]
+        },
+        {
+          "title": "The loop",
+          "body": "The trainer pulls batches, runs a model from the zoo, applies a loss, and logs to the tracker.",
+          "focus": [
+            "datasets",
+            "trainer",
+            "models",
+            "losses",
+            "tracker"
+          ]
+        },
+        {
+          "title": "Checkpoints close the circle",
+          "body": "Evaluation and notebooks read the same checkpoints the trainer writes.",
+          "focus": [
+            "trainer",
+            "ckpt",
+            "eval",
+            "notebooks"
+          ]
+        }
+      ]
+    }
+  ]
+}

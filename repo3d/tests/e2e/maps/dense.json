@@ -1,0 +1,1242 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "meridian",
+    "root": ".",
+    "archetype": "Commerce platform",
+    "tagline": "One monorepo behind four storefronts",
+    "purpose": "Four client apps share an edge tier, five domain services and one event log. Almost everything talks to almost everything one layer down, which makes it a good test of how a view copes with many links.",
+    "lang": "en",
+    "revision": "c07f1b9",
+    "stats": {
+      "files": 5230,
+      "lines": 684000,
+      "test_files": 941,
+      "languages": [
+        {
+          "name": "TypeScript",
+          "share": 0.52
+        },
+        {
+          "name": "Kotlin",
+          "share": 0.27
+        },
+        {
+          "name": "Python",
+          "share": 0.11
+        },
+        {
+          "name": "SQL",
+          "share": 0.1
+        }
+      ]
+    }
+  },
+  "layers": [
+    {
+      "id": "apps",
+      "label": "Apps",
+      "hint": "Four ways in"
+    },
+    {
+      "id": "edge",
+      "label": "Edge",
+      "hint": "Public APIs"
+    },
+    {
+      "id": "services",
+      "label": "Services",
+      "hint": "Business capabilities"
+    },
+    {
+      "id": "shared",
+      "label": "Shared",
+      "hint": "Code every service imports"
+    },
+    {
+      "id": "data",
+      "label": "Data",
+      "hint": "Stores and the jobs between them"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "store",
+      "label": "Storefront",
+      "role": "interface",
+      "layer": "apps",
+      "summary": "Server-rendered shop: browse, cart, checkout.",
+      "paths": [
+        "apps/storefront/"
+      ],
+      "responsibilities": [
+        "Server-rendered shop"
+      ],
+      "entry_points": [
+        {
+          "path": "apps/storefront/src/server.ts",
+          "line": 22,
+          "match": "server",
+          "label": "SSR server"
+        }
+      ],
+      "key_files": [
+        {
+          "path": "apps/storefront/src/routes/checkout.tsx",
+          "why": "Start here to understand storefront"
+        }
+      ],
+      "stats": {
+        "files": 640,
+        "lines": 88000,
+        "test_files": 128,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "admin",
+      "label": "Admin console",
+      "role": "interface",
+      "layer": "apps",
+      "summary": "Back office for catalogue, orders and refunds.",
+      "paths": [
+        "apps/admin/"
+      ],
+      "responsibilities": [
+        "Back office for catalogue, orders and refunds"
+      ],
+      "entry_points": [
+        {
+          "path": "apps/admin/src/main.tsx",
+          "line": 11,
+          "match": "main",
+          "label": "SPA bootstrap"
+        }
+      ],
+      "stats": {
+        "files": 510,
+        "lines": 64000,
+        "test_files": 102,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "mobile",
+      "label": "Mobile app",
+      "role": "interface",
+      "layer": "apps",
+      "summary": "React Native shop with offline cart.",
+      "paths": [
+        "apps/mobile/"
+      ],
+      "responsibilities": [
+        "React Native shop with offline cart"
+      ],
+      "entry_points": [
+        {
+          "path": "apps/mobile/index.js",
+          "line": 5,
+          "match": "index",
+          "label": "App registry"
+        }
+      ],
+      "stats": {
+        "files": 430,
+        "lines": 52000,
+        "test_files": 86,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "partner",
+      "label": "Partner portal",
+      "role": "interface",
+      "layer": "apps",
+      "summary": "Self-service for marketplace sellers and their webhooks.",
+      "paths": [
+        "apps/partner/"
+      ],
+      "responsibilities": [
+        "Self-service for marketplace sellers and their webhooks"
+      ],
+      "entry_points": [
+        {
+          "path": "apps/partner/src/main.tsx",
+          "line": 9,
+          "match": "main",
+          "label": "SPA bootstrap"
+        }
+      ],
+      "stats": {
+        "files": 190,
+        "lines": 21000,
+        "test_files": 38,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "graph",
+      "label": "GraphQL gateway",
+      "role": "service",
+      "layer": "edge",
+      "summary": "One schema over every service; batching and per-field auth.",
+      "paths": [
+        "edge/graph/"
+      ],
+      "responsibilities": [
+        "One schema over every service"
+      ],
+      "entry_points": [
+        {
+          "path": "edge/graph/src/index.ts",
+          "line": 31,
+          "match": "index",
+          "label": "HTTP server"
+        }
+      ],
+      "key_files": [
+        {
+          "path": "edge/graph/src/schema/index.ts",
+          "why": "Start here to understand graphql gateway"
+        }
+      ],
+      "stats": {
+        "files": 380,
+        "lines": 47000,
+        "test_files": 76,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "auth",
+      "label": "Auth",
+      "role": "service",
+      "layer": "edge",
+      "summary": "Sessions, tokens and seller API keys.",
+      "paths": [
+        "edge/auth/"
+      ],
+      "responsibilities": [
+        "Sessions, tokens and seller API keys"
+      ],
+      "entry_points": [
+        {
+          "path": "edge/auth/src/Main.kt",
+          "line": 14,
+          "match": "Main",
+          "label": "HTTP server"
+        }
+      ],
+      "stats": {
+        "files": 150,
+        "lines": 19000,
+        "test_files": 30,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "search",
+      "label": "Search API",
+      "role": "service",
+      "layer": "edge",
+      "summary": "Query parsing, facets and ranking over the product index.",
+      "paths": [
+        "edge/search/"
+      ],
+      "responsibilities": [
+        "Query parsing, facets and ranking over the product index"
+      ],
+      "entry_points": [
+        {
+          "path": "edge/search/app.py",
+          "line": 18,
+          "match": "app",
+          "label": "ASGI app"
+        }
+      ],
+      "stats": {
+        "files": 120,
+        "lines": 15000,
+        "test_files": 24,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "hooks",
+      "label": "Webhooks",
+      "role": "service",
+      "layer": "edge",
+      "summary": "Delivers order events to sellers with retries and signatures.",
+      "paths": [
+        "edge/webhooks/"
+      ],
+      "responsibilities": [
+        "Delivers order events to sellers with retries and signatures"
+      ],
+      "entry_points": [
+        {
+          "path": "edge/webhooks/src/Worker.kt",
+          "line": 20,
+          "match": "Worker",
+          "label": "Queue worker"
+        }
+      ],
+      "stats": {
+        "files": 70,
+        "lines": 8200,
+        "test_files": 14,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "catalog",
+      "label": "Catalog",
+      "role": "service",
+      "layer": "services",
+      "summary": "Products, variants, media and categories.",
+      "paths": [
+        "services/catalog/"
+      ],
+      "responsibilities": [
+        "Products, variants, media and categories"
+      ],
+      "key_files": [
+        {
+          "path": "services/catalog/src/domain/Product.kt",
+          "why": "Start here to understand catalog"
+        }
+      ],
+      "stats": {
+        "files": 420,
+        "lines": 58000,
+        "test_files": 84,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "orders",
+      "label": "Orders",
+      "role": "service",
+      "layer": "services",
+      "summary": "Cart to fulfilment: the order state machine.",
+      "paths": [
+        "services/orders/"
+      ],
+      "responsibilities": [
+        "Cart to fulfilment"
+      ],
+      "key_files": [
+        {
+          "path": "services/orders/src/domain/OrderState.kt",
+          "why": "Start here to understand orders"
+        }
+      ],
+      "stats": {
+        "files": 560,
+        "lines": 79000,
+        "test_files": 112,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "pay",
+      "label": "Payments",
+      "role": "service",
+      "layer": "services",
+      "summary": "Authorise, capture, refund; reconciles with the card network.",
+      "paths": [
+        "services/payments/"
+      ],
+      "responsibilities": [
+        "Authorise, capture, refund"
+      ],
+      "stats": {
+        "files": 310,
+        "lines": 43000,
+        "test_files": 62,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "stock",
+      "label": "Inventory",
+      "role": "service",
+      "layer": "services",
+      "summary": "Stock levels, reservations and shipment booking.",
+      "paths": [
+        "services/inventory/"
+      ],
+      "responsibilities": [
+        "Stock levels, reservations and shipment booking"
+      ],
+      "stats": {
+        "files": 260,
+        "lines": 34000,
+        "test_files": 52,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "price",
+      "label": "Pricing",
+      "role": "service",
+      "layer": "services",
+      "summary": "Price lists, promotions and tax.",
+      "paths": [
+        "services/pricing/"
+      ],
+      "responsibilities": [
+        "Price lists, promotions and tax"
+      ],
+      "stats": {
+        "files": 210,
+        "lines": 29000,
+        "test_files": 42,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "kit",
+      "label": "Domain kit",
+      "role": "library",
+      "layer": "shared",
+      "summary": "Money, identifiers, result types and the outbox helper.",
+      "paths": [
+        "shared/kit/"
+      ],
+      "responsibilities": [
+        "Money, identifiers, result types and the outbox helper"
+      ],
+      "key_files": [
+        {
+          "path": "shared/kit/src/Money.kt",
+          "why": "Start here to understand domain kit"
+        }
+      ],
+      "stats": {
+        "files": 180,
+        "lines": 16000,
+        "test_files": 36,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "events",
+      "label": "Event schemas",
+      "role": "contract",
+      "layer": "shared",
+      "summary": "Avro schemas for everything written to the event log.",
+      "paths": [
+        "shared/events/"
+      ],
+      "responsibilities": [
+        "Avro schemas for everything written to the event log"
+      ],
+      "key_files": [
+        {
+          "path": "shared/events/order/OrderPlaced.avsc",
+          "why": "Start here to understand event schemas"
+        }
+      ],
+      "stats": {
+        "files": 95,
+        "lines": 6100,
+        "test_files": 19,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "flags",
+      "label": "Feature flags",
+      "role": "library",
+      "layer": "shared",
+      "summary": "Typed flag client with local evaluation.",
+      "paths": [
+        "shared/flags/"
+      ],
+      "responsibilities": [
+        "Typed flag client with local evaluation"
+      ],
+      "stats": {
+        "files": 40,
+        "lines": 3900,
+        "test_files": 8,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "orderdb",
+      "label": "Order DB",
+      "role": "storage",
+      "layer": "data",
+      "summary": "Postgres: orders, payments, ledger entries.",
+      "paths": [
+        "data/orderdb/"
+      ],
+      "responsibilities": [
+        "Postgres"
+      ],
+      "key_files": [
+        {
+          "path": "data/orderdb/migrations/0001_init.sql",
+          "why": "Start here to understand order db"
+        }
+      ],
+      "stats": {
+        "files": 210,
+        "lines": 14000,
+        "test_files": 42,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "catdb",
+      "label": "Catalog DB",
+      "role": "storage",
+      "layer": "data",
+      "summary": "Postgres: products, stock and price lists.",
+      "paths": [
+        "data/catalogdb/"
+      ],
+      "responsibilities": [
+        "Postgres"
+      ],
+      "stats": {
+        "files": 160,
+        "lines": 11000,
+        "test_files": 32,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "log",
+      "label": "Event log",
+      "role": "storage",
+      "layer": "data",
+      "summary": "Kafka topics; the only way services hear about each other.",
+      "paths": [
+        "data/topics/"
+      ],
+      "responsibilities": [
+        "Kafka topics"
+      ],
+      "stats": {
+        "files": 60,
+        "lines": 2800,
+        "test_files": 12,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "index",
+      "label": "Search index",
+      "role": "storage",
+      "layer": "data",
+      "summary": "OpenSearch mappings and analysers for products.",
+      "paths": [
+        "data/search/"
+      ],
+      "responsibilities": [
+        "OpenSearch mappings and analysers for products"
+      ],
+      "stats": {
+        "files": 45,
+        "lines": 3100,
+        "test_files": 9,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "sync",
+      "label": "Index sync",
+      "role": "pipeline",
+      "layer": "data",
+      "summary": "Streams catalogue and stock changes into the search index.",
+      "paths": [
+        "jobs/index-sync/"
+      ],
+      "responsibilities": [
+        "Streams catalogue and stock changes into the search index"
+      ],
+      "entry_points": [
+        {
+          "path": "jobs/index-sync/main.py",
+          "line": 27,
+          "match": "main",
+          "label": "Stream job"
+        }
+      ],
+      "stats": {
+        "files": 85,
+        "lines": 9400,
+        "test_files": 17,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    }
+  ],
+  "externals": [
+    {
+      "id": "idp",
+      "label": "Identity provider",
+      "role": "service",
+      "summary": "Social and enterprise sign-in.",
+      "location": "outside the repository"
+    },
+    {
+      "id": "cards",
+      "label": "Card network",
+      "role": "service",
+      "summary": "Authorisations, captures and chargebacks.",
+      "location": "outside the repository"
+    },
+    {
+      "id": "carriers",
+      "label": "Carrier APIs",
+      "role": "service",
+      "summary": "Shipment booking and tracking.",
+      "location": "outside the repository"
+    }
+  ],
+  "edges": [
+    {
+      "from": "store",
+      "to": "graph",
+      "kind": "call",
+      "label": "GraphQL",
+      "evidence": {
+        "path": "apps/storefront/src/api/client.ts",
+        "line": 40,
+        "match": "GraphQL"
+      }
+    },
+    {
+      "from": "store",
+      "to": "search",
+      "kind": "call",
+      "label": "search",
+      "evidence": {
+        "path": "apps/storefront/src/api/search.ts",
+        "line": 12,
+        "match": "search"
+      }
+    },
+    {
+      "from": "store",
+      "to": "auth",
+      "kind": "call",
+      "label": "session",
+      "evidence": {
+        "path": "apps/storefront/src/auth/session.ts",
+        "line": 28,
+        "match": "session"
+      }
+    },
+    {
+      "from": "admin",
+      "to": "graph",
+      "kind": "call",
+      "label": "GraphQL",
+      "evidence": {
+        "path": "apps/admin/src/api/client.ts",
+        "line": 33,
+        "match": "GraphQL"
+      }
+    },
+    {
+      "from": "admin",
+      "to": "auth",
+      "kind": "call",
+      "label": "staff sign-in",
+      "evidence": {
+        "path": "apps/admin/src/auth/login.ts",
+        "line": 19,
+        "match": "staff"
+      }
+    },
+    {
+      "from": "mobile",
+      "to": "graph",
+      "kind": "call",
+      "label": "GraphQL",
+      "evidence": {
+        "path": "apps/mobile/src/api/client.ts",
+        "line": 37,
+        "match": "GraphQL"
+      }
+    },
+    {
+      "from": "mobile",
+      "to": "auth",
+      "kind": "call",
+      "label": "session",
+      "evidence": {
+        "path": "apps/mobile/src/auth/session.ts",
+        "line": 24,
+        "match": "session"
+      }
+    },
+    {
+      "from": "mobile",
+      "to": "search",
+      "kind": "call",
+      "label": "search",
+      "evidence": {
+        "path": "apps/mobile/src/api/search.ts",
+        "line": 15,
+        "match": "search"
+      }
+    },
+    {
+      "from": "partner",
+      "to": "graph",
+      "kind": "call",
+      "label": "GraphQL",
+      "evidence": {
+        "path": "apps/partner/src/api/client.ts",
+        "line": 29,
+        "match": "GraphQL"
+      }
+    },
+    {
+      "from": "partner",
+      "to": "auth",
+      "kind": "call",
+      "label": "API keys",
+      "evidence": {
+        "path": "apps/partner/src/keys/api.ts",
+        "line": 17,
+        "match": "API"
+      }
+    },
+    {
+      "from": "partner",
+      "to": "hooks",
+      "kind": "call",
+      "label": "subscriptions",
+      "evidence": {
+        "path": "apps/partner/src/hooks/api.ts",
+        "line": 21,
+        "match": "subscriptions"
+      }
+    },
+    {
+      "from": "graph",
+      "to": "auth",
+      "kind": "call",
+      "label": "verify token",
+      "evidence": {
+        "path": "edge/graph/src/auth/verify.ts",
+        "line": 16,
+        "match": "verify"
+      }
+    },
+    {
+      "from": "auth",
+      "to": "idp",
+      "kind": "call",
+      "label": "OIDC",
+      "evidence": {
+        "path": "edge/auth/src/oidc/Client.kt",
+        "line": 44,
+        "match": "OIDC"
+      }
+    },
+    {
+      "from": "graph",
+      "to": "catalog",
+      "kind": "call",
+      "label": "gRPC",
+      "evidence": {
+        "path": "edge/graph/src/sources/catalog.ts",
+        "line": 23,
+        "match": "gRPC"
+      }
+    },
+    {
+      "from": "graph",
+      "to": "orders",
+      "kind": "call",
+      "label": "gRPC",
+      "evidence": {
+        "path": "edge/graph/src/sources/orders.ts",
+        "line": 26,
+        "match": "gRPC"
+      }
+    },
+    {
+      "from": "graph",
+      "to": "price",
+      "kind": "call",
+      "label": "gRPC",
+      "evidence": {
+        "path": "edge/graph/src/sources/pricing.ts",
+        "line": 19,
+        "match": "gRPC"
+      }
+    },
+    {
+      "from": "graph",
+      "to": "stock",
+      "kind": "call",
+      "label": "gRPC",
+      "evidence": {
+        "path": "edge/graph/src/sources/inventory.ts",
+        "line": 21,
+        "match": "gRPC"
+      }
+    },
+    {
+      "from": "search",
+      "to": "catalog",
+      "kind": "call",
+      "label": "hydrate",
+      "evidence": {
+        "path": "edge/search/hydrate.py",
+        "line": 34,
+        "match": "hydrate"
+      }
+    },
+    {
+      "from": "hooks",
+      "to": "orders",
+      "kind": "call",
+      "label": "order lookup",
+      "evidence": {
+        "path": "edge/webhooks/src/OrderClient.kt",
+        "line": 18,
+        "match": "order"
+      }
+    },
+    {
+      "from": "orders",
+      "to": "pay",
+      "kind": "call",
+      "label": "authorise",
+      "evidence": {
+        "path": "services/orders/src/checkout/Pay.kt",
+        "line": 52,
+        "match": "authorise"
+      }
+    },
+    {
+      "from": "orders",
+      "to": "stock",
+      "kind": "call",
+      "label": "reserve",
+      "evidence": {
+        "path": "services/orders/src/checkout/Reserve.kt",
+        "line": 38,
+        "match": "reserve"
+      }
+    },
+    {
+      "from": "orders",
+      "to": "price",
+      "kind": "call",
+      "label": "quote",
+      "evidence": {
+        "path": "services/orders/src/checkout/Quote.kt",
+        "line": 27,
+        "match": "quote"
+      }
+    },
+    {
+      "from": "catalog",
+      "to": "price",
+      "kind": "call",
+      "label": "list price",
+      "evidence": {
+        "path": "services/catalog/src/price/Client.kt",
+        "line": 22,
+        "match": "list"
+      }
+    },
+    {
+      "from": "pay",
+      "to": "cards",
+      "kind": "call",
+      "label": "authorise",
+      "evidence": {
+        "path": "services/payments/src/psp/Client.kt",
+        "line": 61,
+        "match": "authorise"
+      }
+    },
+    {
+      "from": "stock",
+      "to": "carriers",
+      "kind": "call",
+      "label": "book shipment",
+      "evidence": {
+        "path": "services/inventory/src/ship/Carrier.kt",
+        "line": 35,
+        "match": "book"
+      }
+    },
+    {
+      "from": "catalog",
+      "to": "catdb",
+      "kind": "data",
+      "label": "products",
+      "evidence": {
+        "path": "services/catalog/src/store/ProductRepo.kt",
+        "line": 29,
+        "match": "products"
+      }
+    },
+    {
+      "from": "stock",
+      "to": "catdb",
+      "kind": "data",
+      "label": "stock levels",
+      "evidence": {
+        "path": "services/inventory/src/store/StockRepo.kt",
+        "line": 31,
+        "match": "stock"
+      }
+    },
+    {
+      "from": "price",
+      "to": "catdb",
+      "kind": "data",
+      "label": "price lists",
+      "evidence": {
+        "path": "services/pricing/src/store/PriceRepo.kt",
+        "line": 26,
+        "match": "price"
+      }
+    },
+    {
+      "from": "orders",
+      "to": "orderdb",
+      "kind": "data",
+      "label": "orders",
+      "evidence": {
+        "path": "services/orders/src/store/OrderRepo.kt",
+        "line": 33,
+        "match": "orders"
+      }
+    },
+    {
+      "from": "pay",
+      "to": "orderdb",
+      "kind": "data",
+      "label": "ledger",
+      "evidence": {
+        "path": "services/payments/src/store/LedgerRepo.kt",
+        "line": 37,
+        "match": "ledger"
+      }
+    },
+    {
+      "from": "orders",
+      "to": "log",
+      "kind": "data",
+      "label": "order.*",
+      "evidence": {
+        "path": "services/orders/src/outbox/Publish.kt",
+        "line": 24,
+        "match": "order.*"
+      }
+    },
+    {
+      "from": "pay",
+      "to": "log",
+      "kind": "data",
+      "label": "payment.*",
+      "evidence": {
+        "path": "services/payments/src/outbox/Publish.kt",
+        "line": 22,
+        "match": "payment.*"
+      }
+    },
+    {
+      "from": "stock",
+      "to": "log",
+      "kind": "data",
+      "label": "stock.*",
+      "evidence": {
+        "path": "services/inventory/src/outbox/Publish.kt",
+        "line": 20,
+        "match": "stock.*"
+      }
+    },
+    {
+      "from": "catalog",
+      "to": "log",
+      "kind": "data",
+      "label": "product.*",
+      "evidence": {
+        "path": "services/catalog/src/outbox/Publish.kt",
+        "line": 21,
+        "match": "product.*"
+      }
+    },
+    {
+      "from": "log",
+      "to": "hooks",
+      "kind": "data",
+      "label": "order.*",
+      "evidence": {
+        "path": "edge/webhooks/src/Consume.kt",
+        "line": 30,
+        "match": "order.*"
+      }
+    },
+    {
+      "from": "log",
+      "to": "sync",
+      "kind": "data",
+      "label": "product.*, stock.*",
+      "evidence": {
+        "path": "jobs/index-sync/consume.py",
+        "line": 41,
+        "match": "product.*"
+      }
+    },
+    {
+      "from": "sync",
+      "to": "index",
+      "kind": "data",
+      "label": "documents",
+      "evidence": {
+        "path": "jobs/index-sync/sink.py",
+        "line": 36,
+        "match": "documents"
+      }
+    },
+    {
+      "from": "search",
+      "to": "index",
+      "kind": "data",
+      "label": "queries",
+      "evidence": {
+        "path": "edge/search/index.py",
+        "line": 25,
+        "match": "queries"
+      }
+    },
+    {
+      "from": "catalog",
+      "to": "kit",
+      "kind": "static",
+      "weight": 64
+    },
+    {
+      "from": "graph",
+      "to": "flags",
+      "kind": "static",
+      "weight": 14
+    },
+    {
+      "from": "hooks",
+      "to": "events",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "orders",
+      "to": "events",
+      "kind": "static",
+      "weight": 19
+    },
+    {
+      "from": "orders",
+      "to": "kit",
+      "kind": "static",
+      "weight": 88
+    },
+    {
+      "from": "pay",
+      "to": "events",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "pay",
+      "to": "kit",
+      "kind": "static",
+      "weight": 51
+    },
+    {
+      "from": "price",
+      "to": "flags",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "price",
+      "to": "kit",
+      "kind": "static",
+      "weight": 42
+    },
+    {
+      "from": "stock",
+      "to": "kit",
+      "kind": "static",
+      "weight": 37
+    },
+    {
+      "from": "store",
+      "to": "flags",
+      "kind": "static",
+      "weight": 23
+    }
+  ],
+  "tours": [
+    {
+      "title": "What one checkout touches",
+      "steps": [
+        {
+          "title": "Every app uses the same door",
+          "body": "All four apps call the GraphQL gateway and Auth. Only the storefront and the mobile app talk to Search directly.",
+          "focus": [
+            "store",
+            "admin",
+            "mobile",
+            "partner",
+            "graph",
+            "auth"
+          ]
+        },
+        {
+          "title": "Orders drives the checkout",
+          "body": "The gateway hands the cart to Orders, which asks Pricing for a quote, Inventory for a reservation and Payments for an authorisation.",
+          "focus": [
+            "graph",
+            "orders",
+            "price",
+            "stock",
+            "pay"
+          ]
+        },
+        {
+          "title": "Two databases, one log",
+          "body": "Orders and Payments write to the order database; every service also publishes what happened to the event log.",
+          "focus": [
+            "orders",
+            "pay",
+            "orderdb",
+            "log"
+          ]
+        },
+        {
+          "title": "Everyone else listens",
+          "body": "Webhooks and Index sync consume the log. Search reads the index that the sync job keeps fresh.",
+          "focus": [
+            "log",
+            "hooks",
+            "sync",
+            "index",
+            "search"
+          ]
+        }
+      ]
+    }
+  ]
+}

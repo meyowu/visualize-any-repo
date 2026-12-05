@@ -1,0 +1,89 @@
+// Shared harness for the browser suite: builds pages with the dev assembler, opens them in headless
+// Chromium with WebGL on SwiftShader, and records every network request and console error.
+'use strict';
+const fs = require('node:fs');
+const path = require('node:path');
+const { chromium } = require('playwright');
+const { assemble } = require('./assemble.cjs');
+
+const OUT = path.join(__dirname, 'out');
+const PAGES = path.join(OUT, 'pages');
+const SHOTS = path.join(OUT, 'shots');
+const MAPS = ['saas', 'compiler', 'ml', 'firmware', 'dense', 'stress', 'minimal'];
+const THEMES = ['light', 'dark'];
+
+function loadMap(name) { return JSON.parse(fs.readFileSync(path.join(__dirname, 'maps', name + '.json'), 'utf8')); }
+
+/* write a page for a map (optionally changed first) and return its file path */
+function pageFor(name, opts = {}) {
+  fs.mkdirSync(PAGES, { recursive: true });
+  const map = opts.map || loadMap(name);
+  const file = path.join(PAGES, (opts.tag || name) + '.html');
+  fs.writeFileSync(file, assemble(map, { noThree: !!opts.noThree }));
+  return file;
+}
+
+async function launch() {
+  return chromium.launch({ args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+}
+
+/* open a page; `hash` is the URL state; resolves once the studio is ready and its labels have settled */
+async function open(browser, name, hash = '', opts = {}) {
+  const file = opts.file || pageFor(name, opts);
+  const context = await browser.newContext({
+    viewport: opts.viewport || { width: 1440, height: 900 },
+    colorScheme: opts.colorScheme || 'light',
+    reducedMotion: opts.reducedMotion || 'no-preference'
+  });
+  const page = await context.newPage();
+  const url = 'file://' + file;
+  const requests = [];
+  const errors = [];
+  page.on('request', (r) => { if (r.url().split(/[?#]/)[0] !== url) requests.push(r.url()); });
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  await page.goto(url + (opts.query ? '?' + opts.query : '') + (hash ? '#' + hash : ''));
+  await page.waitForFunction(() => window.__r3d && window.__r3d.state().ready, null, { timeout: 20000 });
+  await settled(page);
+  return { page, context, requests, errors, close: () => context.close() };
+}
+
+/* wait until the camera rests and the labels have been solved */
+async function settled(page, extra = 60) {
+  await page.waitForFunction(() => {
+    const r = window.__r3d;
+    return r && !r.labelMetrics().settlePending && !r.cameraState().gliding;
+  }, null, { timeout: 15000, polling: 50 });
+  await page.waitForTimeout(extra);
+}
+
+const hook = (page, name, ...args) => page.evaluate(([n, a]) => window.__r3d[n](...a), [name, args]);
+
+async function setHash(page, hash) {
+  await page.evaluate((h) => { location.hash = h; }, hash);
+  await page.waitForTimeout(80);
+  await settled(page);
+}
+
+async function shot(page, name) {
+  fs.mkdirSync(SHOTS, { recursive: true });
+  await page.screenshot({ path: path.join(SHOTS, name + '.png') });
+}
+
+/* the middle of the canvas area that has nothing on it: used to start drags and clicks on empty space */
+async function emptySpot(page) {
+  return page.evaluate(() => {
+    const st = document.querySelector('.r3-stage').getBoundingClientRect();
+    for (let y = st.bottom - 90; y > st.top + 120; y -= 17) {
+      for (let x = st.right - 60; x > st.left + 40; x -= 23) {
+        const el = document.elementFromPoint(x, y);
+        if (el && el.tagName === 'CANVAS') return [x, y];
+      }
+    }
+    return [st.left + st.width * 0.85, st.top + st.height * 0.6];
+  });
+}
+
+function boxesOverlap(a, b) { return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]; }
+
+module.exports = { MAPS, THEMES, loadMap, pageFor, launch, open, settled, hook, setHash, shot, emptySpot, boxesOverlap, OUT };

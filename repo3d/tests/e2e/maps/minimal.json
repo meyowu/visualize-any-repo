@@ -1,0 +1,67 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "tiny",
+    "root": ".",
+    "archetype": "Library or SDK",
+    "tagline": "One file, one job",
+    "purpose": "A three-file library with one public entry point.",
+    "lang": "en"
+  },
+  "layers": [
+    {
+      "id": "core",
+      "label": "Core",
+      "hint": "Everything"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "lib",
+      "label": "tiny",
+      "role": "library",
+      "layer": "core",
+      "summary": "The whole library.",
+      "paths": [
+        "tiny/"
+      ],
+      "entry_points": [
+        {
+          "path": "tiny/__init__.py",
+          "line": 1,
+          "match": "def run",
+          "label": "Public API"
+        }
+      ],
+      "key_files": [
+        {
+          "path": "tiny/__init__.py",
+          "why": "All of it"
+        }
+      ]
+    }
+  ],
+  "externals": [],
+  "edges": [],
+  "tours": [
+    {
+      "title": "The whole thing",
+      "steps": [
+        {
+          "title": "One part",
+          "body": "There is only one part.",
+          "focus": [
+            "lib"
+          ]
+        },
+        {
+          "title": "Its entry point",
+          "body": "Start at run().",
+          "focus": [
+            "lib"
+          ]
+        }
+      ]
+    }
+  ]
+}

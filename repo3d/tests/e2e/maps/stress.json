@@ -1,0 +1,1609 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "stressor",
+    "root": ".",
+    "archetype": "Service system",
+    "tagline": "Every budget at its maximum",
+    "purpose": "A synthetic map with six layers, twelve top-level parts, eight outside systems and sixty authored links spread over every pair of layers, to prove that the wiring stays tidy when everything is at its limit.",
+    "lang": "en",
+    "revision": "0000000",
+    "stats": {
+      "files": 2230,
+      "lines": 267600,
+      "test_files": 446,
+      "languages": [
+        {
+          "name": "Go",
+          "share": 0.7
+        },
+        {
+          "name": "SQL",
+          "share": 0.3
+        }
+      ]
+    }
+  },
+  "layers": [
+    {
+      "id": "surface",
+      "label": "Surface",
+      "hint": "Where people and systems enter"
+    },
+    {
+      "id": "gateway",
+      "label": "Gateways",
+      "hint": "Protocols and adapters"
+    },
+    {
+      "id": "services",
+      "label": "Services",
+      "hint": "Long-running processes"
+    },
+    {
+      "id": "domain",
+      "label": "Domain",
+      "hint": "Rules and contracts"
+    },
+    {
+      "id": "infra",
+      "label": "Infrastructure",
+      "hint": "Queues, caches and jobs"
+    },
+    {
+      "id": "platform",
+      "label": "Platform",
+      "hint": "What everything runs on"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "portal",
+      "label": "Customer portal",
+      "role": "service",
+      "layer": "surface",
+      "summary": "Stress part 1: Customer portal with a summary long enough to wrap in the inspector panel.",
+      "responsibilities": [
+        "Owns customer portal",
+        "Talks to its neighbours"
+      ],
+      "paths": [
+        "src/portal/"
+      ],
+      "stats": {
+        "files": 420,
+        "lines": 50400,
+        "test_files": 84,
+        "languages": [
+          {
+            "name": "Go",
+            "share": 0.7
+          },
+          {
+            "name": "SQL",
+            "share": 0.3
+          }
+        ]
+      },
+      "entry_points": [
+        {
+          "path": "src/portal/main.ts",
+          "line": 12,
+          "match": "createApp",
+          "label": "Web bootstrap"
+        }
+      ],
+      "key_files": [
+        {
+          "path": "src/portal/README.md",
+          "why": "Overview of Customer portal"
+        }
+      ],
+      "children": [
+        {
+          "id": "portal-pages",
+          "label": "Pages",
+          "role": "interface",
+          "summary": "pages inside Customer portal.",
+          "paths": [
+            "src/portal/pages/"
+          ],
+          "stats": {
+            "files": 10,
+            "lines": 1200,
+            "test_files": 2,
+            "languages": [
+              {
+                "name": "Go",
+                "share": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "portal-widgets",
+          "label": "Widgets",
+          "role": "interface",
+          "summary": "widgets inside Customer portal.",
+          "paths": [
+            "src/portal/widgets/"
+          ],
+          "stats": {
+            "files": 10,
+            "lines": 1200,
+            "test_files": 2,
+            "languages": [
+              {
+                "name": "Go",
+                "share": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "portal-state",
+          "label": "State",
+          "role": "interface",
+          "summary": "state inside Customer portal.",
+          "paths": [
+            "src/portal/state/"
+          ],
+          "stats": {
+            "files": 10,
+            "lines": 1200,
+            "test_files": 2,
+            "languages": [
+              {
+                "name": "Go",
+                "share": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "console",
+      "label": "Operator console",
+      "role": "pipeline",
+      "layer": "surface",
+      "summary": "Stress part 2: Operator console with a summary long enough to wrap in the inspector panel.",
+      "responsibilities": [
+        "Owns operator console",
+        "Talks to its neighbours"
+      ],
+      "paths": [
+        "src/console/"
+      ],
+      "stats": {
+        "files": 180,
+        "lines": 21600,
+        "test_files": 36,
+        "languages": [
+          {
+            "name": "Go",
+            "share": 0.7
+          },
+          {
+            "name": "SQL",
+            "share": 0.3
+          }
+        ]
+      },
+      "key_files": [
+        {
+          "path": "src/console/README.md",
+          "why": "Overview of Operator console"
+        }
+      ]
+    },
+    {
+      "id": "apigw",
+      "label": "Public API gateway",
+      "role": "platform",
+      "layer": "gateway",
+      "summary": "Stress part 3: Public API gateway with a summary long enough to wrap in the inspector panel.",
+      "responsibilities": [
+        "Owns public api gateway",
+        "Talks to its neighbours"
+      ],
+      "paths": [
+        "src/apigw/"
+      ],
+      "stats": {
+        "files": 260,
+        "lines": 31200,
+        "test_files": 52,
+        "languages": [
+          {
+            "name": "Go",
+            "share": 0.7
+          },
+          {
+            "name": "SQL",
+            "share": 0.3
+          }
+        ]
+      },
+      "entry_points": [
+        {
+          "path": "src/apigw/cmd/main.go",
+          "line": 30,
+          "match": "ListenAndServe",
+          "label": "HTTP server"
+        }
+      ],
+      "key_files": [
+        {
+          "path": "src/apigw/README.md",
+          "why": "Overview of Public API gateway"
+        }
+      ]
+    },
+    {
+      "id": "config",
+      "label": "設定サービス",
+      "role": "library",
+      "layer": "gateway",
+      "summary": "Stress part 4: 設定サービス with a summary long enough to wrap in the inspector panel.",
+      "responsibilities": [
+        "Owns 設定サービス",
+        "Talks to its neighbours"
+      ],
+      "paths": [
+        "src/config/"
+      ],
+      "stats": {
+        "files": 60,
+        "lines": 7200,
+        "test_files": 12,
+        "languages": [
+          {
+            "name": "Go",
+            "share": 0.7
+          },
+          {
+            "name": "SQL",
+            "share": 0.3
+          }
+        ]
+      },
+      "key_files": [
+        {
+          "path": "src/config/README.md",
+          "why": "Overview of 設定サービス"
+        }
+      ]
+    },
+    {
+      "id": "notify",
+      "label": "Notification dispatcher",
+      "role": "storage",
+      "layer": "services",
+      "summary": "Stress part 5: Notification dispatcher with a summary long enough to wrap in the inspector panel.",
+      "responsibilities": [
+        "Owns notification dispatcher",
+        "Talks to its neighbours"
+      ],
+      "paths": [
+        "src/notify/"
+      ],
+      "stats": {
+        "files": 140,
+        "lines": 16800,
+        "test_files": 28,
+        "languages": [
+          {
+            "name": "Go",
+            "share": 0.7
+          },
+          {
+            "name": "SQL",
+            "share": 0.3
+          }
+        ]
+      },
+      "key_files": [
+        {
+          "path": "src/notify/README.md",
+          "why": "Overview of Notification dispatcher"
+        }
+      ]
+    },
+    {
+      "id": "orders",
+      "label": "Order service",
+      "role": "interface",
+      "layer": "services",
+      "summary": "Stress part 6: Order service with a summary long enough to wrap in the inspector panel.",
+      "responsibilities": [
+        "Owns order service",
+        "Talks to its neighbours"
+      ],
+      "paths": [
+        "src/orders/"
+      ],
+      "stats": {
+        "files": 520,
+        "lines": 62400,
+        "test_files": 104,
+        "languages": [
+          {
+            "name": "Go",
+            "share": 0.7
+          },
+          {
+            "name": "SQL",
+            "share": 0.3
+          }
+        ]
+      },
+      "entry_points": [
+        {
+          "path": "src/orders/cmd/main.go",
+          "line": 22,
+          "match": "grpc.NewServer",
+          "label": "gRPC server"
+        }
+      ],
+      "key_files": [
+        {
+          "path": "src/orders/README.md",
+          "why": "Overview of Order service"
+        }
+      ],
+      "children": [
+        {
+          "id": "orders-cart",
+          "label": "Cart",
+          "role": "library",
+          "summary": "cart inside Order service.",
+          "paths": [
+            "src/orders/cart/"
+          ],
+          "stats": {
+            "files": 10,
+            "lines": 1200,
+            "test_files": 2,
+            "languages": [
+              {
+                "name": "Go",
+                "share": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "orders-checkout",
+          "label": "Checkout",
+          "role": "library",
+          "summary": "checkout inside Order service.",
+          "paths": [
+            "src/orders/checkout/"
+          ],
+          "stats": {
+            "files": 10,
+            "lines": 1200,
+            "test_files": 2,
+            "languages": [
+              {
+                "name": "Go",
+                "share": 1
+              }
+            ]
+          },
+          "children": [
+            {
+              "id": "orders-checkout-quote",
+              "label": "Quote",
+              "role": "library",
+              "summary": "quote inside Checkout.",
+              "paths": [
+                "src/orders/checkout/quote/"
+              ],
+              "stats": {
+                "files": 10,
+                "lines": 1200,
+                "test_files": 2,
+                "languages": [
+                  {
+                    "name": "Go",
+                    "share": 1
+                  }
+                ]
+              }
+            },
+            {
+              "id": "orders-checkout-charge",
+              "label": "Charge",
+              "role": "library",
+              "summary": "charge inside Checkout.",
+              "paths": [
+                "src/orders/checkout/charge/"
+              ],
+              "stats": {
+                "files": 10,
+                "lines": 1200,
+                "test_files": 2,
+                "languages": [
+                  {
+                    "name": "Go",
+                    "share": 1
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "id": "orders-refunds",
+          "label": "Refunds",
+          "role": "library",
+          "summary": "refunds inside Order service.",
+          "paths": [
+            "src/orders/refunds/"
+          ],
+          "stats": {
+            "files": 10,
+            "lines": 1200,
+            "test_files": 2,
+            "languages": [
+              {
+                "name": "Go",
+                "share": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "orders-fulfilment",
+          "label": "Fulfilment",
+          "role": "library",
+          "summary": "fulfilment inside Order service.",
+          "paths": [
+            "src/orders/fulfilment/"
+          ],
+          "stats": {
+            "files": 10,
+            "lines": 1200,
+            "test_files": 2,
+            "languages": [
+              {
+                "name": "Go",
+                "share": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "model",
+      "label": "Domain model",
+      "role": "contract",
+      "layer": "domain",
+      "summary": "Stress part 7: Domain model with a summary long enough to wrap in the inspector panel.",
+      "responsibilities": [
+        "Owns domain model",
+        "Talks to its neighbours"
+      ],
+      "paths": [
+        "src/model/"
+      ],
+      "stats": {
+        "files": 300,
+        "lines": 36000,
+        "test_files": 60,
+        "languages": [
+          {
+            "name": "Go",
+            "share": 0.7
+          },
+          {
+            "name": "SQL",
+            "share": 0.3
+          }
+        ]
+      },
+      "key_files": [
+        {
+          "path": "src/model/README.md",
+          "why": "Overview of Domain model"
+        }
+      ],
+      "children": [
+        {
+          "id": "model-entities",
+          "label": "Entities",
+          "role": "library",
+          "summary": "entities inside Domain model.",
+          "paths": [
+            "src/model/entities/"
+          ],
+          "stats": {
+            "files": 10,
+            "lines": 1200,
+            "test_files": 2,
+            "languages": [
+              {
+                "name": "Go",
+                "share": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "model-policies",
+          "label": "Policies",
+          "role": "library",
+          "summary": "policies inside Domain model.",
+          "paths": [
+            "src/model/policies/"
+          ],
+          "stats": {
+            "files": 10,
+            "lines": 1200,
+            "test_files": 2,
+            "languages": [
+              {
+                "name": "Go",
+                "share": 1
+              }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "wire",
+      "label": "Wire contracts",
+      "role": "tooling",
+      "layer": "domain",
+      "summary": "Stress part 8: Wire contracts with a summary long enough to wrap in the inspector panel.",
+      "responsibilities": [
+        "Owns wire contracts",
+        "Talks to its neighbours"
+      ],
+      "paths": [
+        "src/wire/"
+      ],
+      "stats": {
+        "files": 45,
+        "lines": 5400,
+        "test_files": 9,
+        "languages": [
+          {
+            "name": "Go",
+            "share": 0.7
+          },
+          {
+            "name": "SQL",
+            "share": 0.3
+          }
+        ]
+      },
+      "key_files": [
+        {
+          "path": "src/wire/README.md",
+          "why": "Overview of Wire contracts"
+        }
+      ]
+    },
+    {
+      "id": "sched",
+      "label": "Batch scheduler",
+      "role": "service",
+      "layer": "infra",
+      "summary": "Stress part 9: Batch scheduler with a summary long enough to wrap in the inspector panel.",
+      "responsibilities": [
+        "Owns batch scheduler",
+        "Talks to its neighbours"
+      ],
+      "paths": [
+        "src/sched/"
+      ],
+      "stats": {
+        "files": 90,
+        "lines": 10800,
+        "test_files": 18,
+        "languages": [
+          {
+            "name": "Go",
+            "share": 0.7
+          },
+          {
+            "name": "SQL",
+            "share": 0.3
+          }
+        ]
+      },
+      "entry_points": [
+        {
+          "path": "src/sched/main.py",
+          "line": 9,
+          "match": "def main",
+          "label": "Cron entry"
+        }
+      ],
+      "key_files": [
+        {
+          "path": "src/sched/README.md",
+          "why": "Overview of Batch scheduler"
+        }
+      ]
+    },
+    {
+      "id": "objects",
+      "label": "Object storage layer",
+      "role": "pipeline",
+      "layer": "infra",
+      "summary": "Stress part 10: Object storage layer with a summary long enough to wrap in the inspector panel.",
+      "responsibilities": [
+        "Owns object storage layer",
+        "Talks to its neighbours"
+      ],
+      "paths": [
+        "src/objects/"
+      ],
+      "stats": {
+        "files": 75,
+        "lines": 9000,
+        "test_files": 15,
+        "languages": [
+          {
+            "name": "Go",
+            "share": 0.7
+          },
+          {
+            "name": "SQL",
+            "share": 0.3
+          }
+        ]
+      },
+      "key_files": [
+        {
+          "path": "src/objects/README.md",
+          "why": "Overview of Object storage layer"
+        }
+      ]
+    },
+    {
+      "id": "k8s",
+      "label": "Kubernetes manifests",
+      "role": "platform",
+      "layer": "platform",
+      "summary": "Stress part 11: Kubernetes manifests with a summary long enough to wrap in the inspector panel.",
+      "responsibilities": [
+        "Owns kubernetes manifests",
+        "Talks to its neighbours"
+      ],
+      "paths": [
+        "src/k8s/"
+      ],
+      "stats": {
+        "files": 30,
+        "lines": 3600,
+        "test_files": 6,
+        "languages": [
+          {
+            "name": "Go",
+            "share": 0.7
+          },
+          {
+            "name": "SQL",
+            "share": 0.3
+          }
+        ]
+      },
+      "key_files": [
+        {
+          "path": "src/k8s/README.md",
+          "why": "Overview of Kubernetes manifests"
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "label": "Build and release tools",
+      "role": "library",
+      "layer": "platform",
+      "summary": "Stress part 12: Build and release tools with a summary long enough to wrap in the inspector panel.",
+      "responsibilities": [
+        "Owns build and release tools",
+        "Talks to its neighbours"
+      ],
+      "paths": [
+        "src/release/"
+      ],
+      "stats": {
+        "files": 110,
+        "lines": 13200,
+        "test_files": 22,
+        "languages": [
+          {
+            "name": "Go",
+            "share": 0.7
+          },
+          {
+            "name": "SQL",
+            "share": 0.3
+          }
+        ]
+      },
+      "entry_points": [
+        {
+          "path": "src/release/cli.sh",
+          "line": 3,
+          "match": "release",
+          "label": "Release CLI"
+        }
+      ],
+      "key_files": [
+        {
+          "path": "src/release/README.md",
+          "why": "Overview of Build and release tools"
+        }
+      ]
+    }
+  ],
+  "externals": [
+    {
+      "id": "x0",
+      "label": "Payments API",
+      "role": "interface",
+      "summary": "Payments API, outside the repository.",
+      "location": "external"
+    },
+    {
+      "id": "x1",
+      "label": "Identity provider",
+      "role": "storage",
+      "summary": "Identity provider, outside the repository.",
+      "location": "external"
+    },
+    {
+      "id": "x2",
+      "label": "Email relay",
+      "role": "library",
+      "summary": "Email relay, outside the repository.",
+      "location": "external"
+    },
+    {
+      "id": "x3",
+      "label": "Search cluster",
+      "role": "platform",
+      "summary": "Search cluster, outside the repository.",
+      "location": "external"
+    },
+    {
+      "id": "x4",
+      "label": "Metrics backend",
+      "role": "pipeline",
+      "summary": "Metrics backend, outside the repository.",
+      "location": "external"
+    },
+    {
+      "id": "x5",
+      "label": "Object store",
+      "role": "service",
+      "summary": "Object store, outside the repository.",
+      "location": "external"
+    },
+    {
+      "id": "x6",
+      "label": "CDN",
+      "role": "tooling",
+      "summary": "CDN, outside the repository.",
+      "location": "external"
+    },
+    {
+      "id": "x7",
+      "label": "Partner feeds",
+      "role": "contract",
+      "summary": "Partner feeds, outside the repository.",
+      "location": "external"
+    }
+  ],
+  "edges": [
+    {
+      "from": "portal",
+      "to": "console",
+      "kind": "call",
+      "label": "calls console",
+      "evidence": {
+        "path": "src/portal/link_0.go",
+        "line": 10,
+        "match": "client"
+      }
+    },
+    {
+      "from": "portal",
+      "to": "config",
+      "kind": "data",
+      "label": "feeds config",
+      "evidence": {
+        "path": "src/portal/link_1.go",
+        "line": 11,
+        "match": "client"
+      }
+    },
+    {
+      "from": "portal",
+      "to": "orders",
+      "kind": "call",
+      "label": "calls orders",
+      "evidence": {
+        "path": "src/portal/link_2.go",
+        "line": 12,
+        "match": "client"
+      }
+    },
+    {
+      "from": "portal",
+      "to": "wire",
+      "kind": "data",
+      "label": "feeds wire",
+      "evidence": {
+        "path": "src/portal/link_3.go",
+        "line": 13,
+        "match": "client"
+      }
+    },
+    {
+      "from": "portal",
+      "to": "objects",
+      "kind": "call",
+      "label": "calls objects",
+      "evidence": {
+        "path": "src/portal/link_4.go",
+        "line": 14,
+        "match": "client"
+      }
+    },
+    {
+      "from": "portal",
+      "to": "release",
+      "kind": "data",
+      "label": "feeds release",
+      "evidence": {
+        "path": "src/portal/link_5.go",
+        "line": 15,
+        "match": "client"
+      }
+    },
+    {
+      "from": "apigw",
+      "to": "config",
+      "kind": "call",
+      "label": "calls config",
+      "evidence": {
+        "path": "src/apigw/link_6.go",
+        "line": 16,
+        "match": "client"
+      }
+    },
+    {
+      "from": "apigw",
+      "to": "orders",
+      "kind": "data",
+      "label": "feeds orders",
+      "evidence": {
+        "path": "src/apigw/link_7.go",
+        "line": 17,
+        "match": "client"
+      }
+    },
+    {
+      "from": "apigw",
+      "to": "wire",
+      "kind": "call",
+      "label": "calls wire",
+      "evidence": {
+        "path": "src/apigw/link_8.go",
+        "line": 18,
+        "match": "client"
+      }
+    },
+    {
+      "from": "apigw",
+      "to": "objects",
+      "kind": "data",
+      "label": "feeds objects",
+      "evidence": {
+        "path": "src/apigw/link_9.go",
+        "line": 19,
+        "match": "client"
+      }
+    },
+    {
+      "from": "apigw",
+      "to": "release",
+      "kind": "call",
+      "label": "calls release",
+      "evidence": {
+        "path": "src/apigw/link_10.go",
+        "line": 20,
+        "match": "client"
+      }
+    },
+    {
+      "from": "notify",
+      "to": "orders",
+      "kind": "call",
+      "label": "calls orders",
+      "evidence": {
+        "path": "src/notify/link_11.go",
+        "line": 21,
+        "match": "client"
+      }
+    },
+    {
+      "from": "notify",
+      "to": "wire",
+      "kind": "data",
+      "label": "feeds wire",
+      "evidence": {
+        "path": "src/notify/link_12.go",
+        "line": 22,
+        "match": "client"
+      }
+    },
+    {
+      "from": "notify",
+      "to": "objects",
+      "kind": "call",
+      "label": "calls objects",
+      "evidence": {
+        "path": "src/notify/link_13.go",
+        "line": 23,
+        "match": "client"
+      }
+    },
+    {
+      "from": "notify",
+      "to": "release",
+      "kind": "data",
+      "label": "feeds release",
+      "evidence": {
+        "path": "src/notify/link_14.go",
+        "line": 24,
+        "match": "client"
+      }
+    },
+    {
+      "from": "model",
+      "to": "wire",
+      "kind": "call",
+      "label": "calls wire",
+      "evidence": {
+        "path": "src/model/link_15.go",
+        "line": 25,
+        "match": "client"
+      }
+    },
+    {
+      "from": "model",
+      "to": "objects",
+      "kind": "data",
+      "label": "feeds objects",
+      "evidence": {
+        "path": "src/model/link_16.go",
+        "line": 26,
+        "match": "client"
+      }
+    },
+    {
+      "from": "model",
+      "to": "release",
+      "kind": "call",
+      "label": "calls release",
+      "evidence": {
+        "path": "src/model/link_17.go",
+        "line": 27,
+        "match": "client"
+      }
+    },
+    {
+      "from": "sched",
+      "to": "objects",
+      "kind": "call",
+      "label": "calls objects",
+      "evidence": {
+        "path": "src/sched/link_18.go",
+        "line": 28,
+        "match": "client"
+      }
+    },
+    {
+      "from": "sched",
+      "to": "release",
+      "kind": "data",
+      "label": "feeds release",
+      "evidence": {
+        "path": "src/sched/link_19.go",
+        "line": 29,
+        "match": "client"
+      }
+    },
+    {
+      "from": "k8s",
+      "to": "release",
+      "kind": "call",
+      "label": "calls release",
+      "evidence": {
+        "path": "src/k8s/link_20.go",
+        "line": 30,
+        "match": "client"
+      }
+    },
+    {
+      "from": "console",
+      "to": "portal",
+      "kind": "data",
+      "label": "feeds portal",
+      "evidence": {
+        "path": "src/console/link_21.go",
+        "line": 31,
+        "match": "client"
+      }
+    },
+    {
+      "from": "console",
+      "to": "apigw",
+      "kind": "call",
+      "label": "calls apigw",
+      "evidence": {
+        "path": "src/console/link_22.go",
+        "line": 32,
+        "match": "client"
+      }
+    },
+    {
+      "from": "console",
+      "to": "notify",
+      "kind": "data",
+      "label": "feeds notify",
+      "evidence": {
+        "path": "src/console/link_23.go",
+        "line": 33,
+        "match": "client"
+      }
+    },
+    {
+      "from": "console",
+      "to": "model",
+      "kind": "call",
+      "label": "calls model",
+      "evidence": {
+        "path": "src/console/link_24.go",
+        "line": 34,
+        "match": "client"
+      }
+    },
+    {
+      "from": "console",
+      "to": "sched",
+      "kind": "data",
+      "label": "feeds sched",
+      "evidence": {
+        "path": "src/console/link_25.go",
+        "line": 35,
+        "match": "client"
+      }
+    },
+    {
+      "from": "console",
+      "to": "k8s",
+      "kind": "call",
+      "label": "calls k8s",
+      "evidence": {
+        "path": "src/console/link_26.go",
+        "line": 36,
+        "match": "client"
+      }
+    },
+    {
+      "from": "config",
+      "to": "apigw",
+      "kind": "data",
+      "label": "feeds apigw",
+      "evidence": {
+        "path": "src/config/link_27.go",
+        "line": 37,
+        "match": "client"
+      }
+    },
+    {
+      "from": "config",
+      "to": "notify",
+      "kind": "call",
+      "label": "calls notify",
+      "evidence": {
+        "path": "src/config/link_28.go",
+        "line": 38,
+        "match": "client"
+      }
+    },
+    {
+      "from": "config",
+      "to": "model",
+      "kind": "data",
+      "label": "feeds model",
+      "evidence": {
+        "path": "src/config/link_29.go",
+        "line": 39,
+        "match": "client"
+      }
+    },
+    {
+      "from": "config",
+      "to": "sched",
+      "kind": "call",
+      "label": "calls sched",
+      "evidence": {
+        "path": "src/config/link_30.go",
+        "line": 40,
+        "match": "client"
+      }
+    },
+    {
+      "from": "config",
+      "to": "k8s",
+      "kind": "data",
+      "label": "feeds k8s",
+      "evidence": {
+        "path": "src/config/link_31.go",
+        "line": 41,
+        "match": "client"
+      }
+    },
+    {
+      "from": "orders",
+      "to": "notify",
+      "kind": "data",
+      "label": "feeds notify",
+      "evidence": {
+        "path": "src/orders/link_32.go",
+        "line": 42,
+        "match": "client"
+      }
+    },
+    {
+      "from": "orders",
+      "to": "model",
+      "kind": "call",
+      "label": "calls model",
+      "evidence": {
+        "path": "src/orders/link_33.go",
+        "line": 43,
+        "match": "client"
+      }
+    },
+    {
+      "from": "orders",
+      "to": "sched",
+      "kind": "data",
+      "label": "feeds sched",
+      "evidence": {
+        "path": "src/orders/link_34.go",
+        "line": 44,
+        "match": "client"
+      }
+    },
+    {
+      "from": "orders",
+      "to": "k8s",
+      "kind": "call",
+      "label": "calls k8s",
+      "evidence": {
+        "path": "src/orders/link_35.go",
+        "line": 45,
+        "match": "client"
+      }
+    },
+    {
+      "from": "wire",
+      "to": "model",
+      "kind": "data",
+      "label": "feeds model",
+      "evidence": {
+        "path": "src/wire/link_36.go",
+        "line": 46,
+        "match": "client"
+      }
+    },
+    {
+      "from": "wire",
+      "to": "sched",
+      "kind": "call",
+      "label": "calls sched",
+      "evidence": {
+        "path": "src/wire/link_37.go",
+        "line": 47,
+        "match": "client"
+      }
+    },
+    {
+      "from": "wire",
+      "to": "k8s",
+      "kind": "data",
+      "label": "feeds k8s",
+      "evidence": {
+        "path": "src/wire/link_38.go",
+        "line": 48,
+        "match": "client"
+      }
+    },
+    {
+      "from": "objects",
+      "to": "sched",
+      "kind": "data",
+      "label": "feeds sched",
+      "evidence": {
+        "path": "src/objects/link_39.go",
+        "line": 49,
+        "match": "client"
+      }
+    },
+    {
+      "from": "objects",
+      "to": "k8s",
+      "kind": "call",
+      "label": "calls k8s",
+      "evidence": {
+        "path": "src/objects/link_40.go",
+        "line": 50,
+        "match": "client"
+      }
+    },
+    {
+      "from": "release",
+      "to": "k8s",
+      "kind": "data",
+      "label": "feeds k8s",
+      "evidence": {
+        "path": "src/release/link_41.go",
+        "line": 51,
+        "match": "client"
+      }
+    },
+    {
+      "from": "console",
+      "to": "portal",
+      "kind": "call",
+      "label": "calls portal",
+      "evidence": {
+        "path": "src/console/link_42.go",
+        "line": 52,
+        "match": "client"
+      }
+    },
+    {
+      "from": "config",
+      "to": "portal",
+      "kind": "data",
+      "label": "feeds portal",
+      "evidence": {
+        "path": "src/config/link_43.go",
+        "line": 53,
+        "match": "client"
+      }
+    },
+    {
+      "from": "orders",
+      "to": "portal",
+      "kind": "call",
+      "label": "calls portal",
+      "evidence": {
+        "path": "src/orders/link_44.go",
+        "line": 54,
+        "match": "client"
+      }
+    },
+    {
+      "from": "wire",
+      "to": "portal",
+      "kind": "data",
+      "label": "feeds portal",
+      "evidence": {
+        "path": "src/wire/link_45.go",
+        "line": 55,
+        "match": "client"
+      }
+    },
+    {
+      "from": "objects",
+      "to": "portal",
+      "kind": "call",
+      "label": "calls portal",
+      "evidence": {
+        "path": "src/objects/link_46.go",
+        "line": 56,
+        "match": "client"
+      }
+    },
+    {
+      "from": "release",
+      "to": "portal",
+      "kind": "data",
+      "label": "feeds portal",
+      "evidence": {
+        "path": "src/release/link_47.go",
+        "line": 57,
+        "match": "client"
+      }
+    },
+    {
+      "from": "config",
+      "to": "apigw",
+      "kind": "call",
+      "label": "calls apigw",
+      "evidence": {
+        "path": "src/config/link_48.go",
+        "line": 58,
+        "match": "client"
+      }
+    },
+    {
+      "from": "apigw",
+      "to": "orders-checkout",
+      "kind": "call",
+      "label": "calls orders-checkout",
+      "evidence": {
+        "path": "src/apigw/link_49.go",
+        "line": 59,
+        "match": "client"
+      }
+    },
+    {
+      "from": "notify",
+      "to": "orders-refunds",
+      "kind": "data",
+      "label": "feeds orders-refunds",
+      "evidence": {
+        "path": "src/notify/link_50.go",
+        "line": 60,
+        "match": "client"
+      }
+    },
+    {
+      "from": "orders-checkout-charge",
+      "to": "model-entities",
+      "kind": "call",
+      "label": "calls model-entities",
+      "evidence": {
+        "path": "src/orders/link_51.go",
+        "line": 61,
+        "match": "client"
+      }
+    },
+    {
+      "from": "x0",
+      "to": "console",
+      "kind": "data",
+      "label": "feeds console",
+      "evidence": {
+        "path": "src/x0/link_52.go",
+        "line": 62,
+        "match": "client"
+      }
+    },
+    {
+      "from": "model",
+      "to": "x1",
+      "kind": "call",
+      "label": "calls x1",
+      "evidence": {
+        "path": "src/model/link_53.go",
+        "line": 63,
+        "match": "client"
+      }
+    },
+    {
+      "from": "x2",
+      "to": "release",
+      "kind": "data",
+      "label": "feeds release",
+      "evidence": {
+        "path": "src/x2/link_54.go",
+        "line": 64,
+        "match": "client"
+      }
+    },
+    {
+      "from": "notify",
+      "to": "x3",
+      "kind": "call",
+      "label": "calls x3",
+      "evidence": {
+        "path": "src/notify/link_55.go",
+        "line": 65,
+        "match": "client"
+      }
+    },
+    {
+      "from": "x4",
+      "to": "objects",
+      "kind": "data",
+      "label": "feeds objects",
+      "evidence": {
+        "path": "src/x4/link_56.go",
+        "line": 66,
+        "match": "client"
+      }
+    },
+    {
+      "from": "apigw",
+      "to": "x5",
+      "kind": "call",
+      "label": "calls x5",
+      "evidence": {
+        "path": "src/apigw/link_57.go",
+        "line": 67,
+        "match": "client"
+      }
+    },
+    {
+      "from": "x6",
+      "to": "wire",
+      "kind": "data",
+      "label": "feeds wire",
+      "evidence": {
+        "path": "src/x6/link_58.go",
+        "line": 68,
+        "match": "client"
+      }
+    },
+    {
+      "from": "portal",
+      "to": "x7",
+      "kind": "call",
+      "label": "calls x7",
+      "evidence": {
+        "path": "src/portal/link_59.go",
+        "line": 69,
+        "match": "client"
+      }
+    },
+    {
+      "from": "apigw",
+      "to": "wire",
+      "kind": "static",
+      "weight": 38
+    },
+    {
+      "from": "config",
+      "to": "sched",
+      "kind": "static",
+      "weight": 18
+    },
+    {
+      "from": "console",
+      "to": "model",
+      "kind": "static",
+      "weight": 18
+    },
+    {
+      "from": "console",
+      "to": "release",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "model",
+      "to": "release",
+      "kind": "static",
+      "weight": 38
+    },
+    {
+      "from": "notify",
+      "to": "objects",
+      "kind": "static",
+      "weight": 38
+    },
+    {
+      "from": "orders",
+      "to": "k8s",
+      "kind": "static",
+      "weight": 18
+    },
+    {
+      "from": "portal",
+      "to": "k8s",
+      "kind": "static",
+      "weight": 33
+    },
+    {
+      "from": "portal",
+      "to": "orders",
+      "kind": "static",
+      "weight": 38
+    }
+  ],
+  "tours": [
+    {
+      "title": "A request end to end",
+      "steps": [
+        {
+          "title": "In through the portal",
+          "body": "The portal and the console are the two surfaces.",
+          "focus": [
+            "portal",
+            "console"
+          ]
+        },
+        {
+          "title": "The gateway",
+          "body": "Every request passes the gateway.",
+          "focus": [
+            "apigw",
+            "config"
+          ]
+        },
+        {
+          "title": "Orders",
+          "body": "Orders owns the checkout.",
+          "focus": [
+            "orders",
+            "orders-checkout",
+            "model"
+          ]
+        },
+        {
+          "title": "Storage",
+          "body": "State ends up in object storage.",
+          "focus": [
+            "objects",
+            "x5",
+            "sched"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "How it ships",
+      "steps": [
+        {
+          "title": "Release tools",
+          "body": "Release builds and pushes images.",
+          "focus": [
+            "release",
+            "k8s"
+          ]
+        },
+        {
+          "title": "Runtime",
+          "body": "Kubernetes runs everything.",
+          "focus": [
+            "k8s",
+            "sched",
+            "objects",
+            "notify"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Where to make a first change",
+      "steps": [
+        {
+          "title": "Domain model",
+          "body": "Rules live in the domain model.",
+          "focus": [
+            "model"
+          ]
+        },
+        {
+          "title": "Contracts",
+          "body": "Change the wire contracts with care.",
+          "focus": [
+            "wire",
+            "model",
+            "apigw",
+            "orders"
+          ]
+        }
+      ]
+    }
+  ]
+}

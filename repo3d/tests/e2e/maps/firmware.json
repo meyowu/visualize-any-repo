@@ -1,0 +1,714 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "kestrel",
+    "root": ".",
+    "archetype": "Embedded firmware",
+    "tagline": "Flight controller for small multirotors",
+    "purpose": "A 1 kHz control loop on a Cortex-M7. Drivers publish sensor topics on a message bus; the estimator and controllers subscribe; outputs go to the motors. Nothing above the HAL touches a register.",
+    "lang": "en",
+    "revision": "3c7d5aa",
+    "stats": {
+      "files": 612,
+      "lines": 98000,
+      "test_files": 110,
+      "languages": [
+        {
+          "name": "C++",
+          "share": 0.58
+        },
+        {
+          "name": "C",
+          "share": 0.31
+        },
+        {
+          "name": "CMake",
+          "share": 0.06
+        },
+        {
+          "name": "Python",
+          "share": 0.05
+        }
+      ]
+    }
+  },
+  "layers": [
+    {
+      "id": "app",
+      "label": "Application",
+      "hint": "What the vehicle is trying to do"
+    },
+    {
+      "id": "control",
+      "label": "Control",
+      "hint": "Estimate state, close the loop"
+    },
+    {
+      "id": "middleware",
+      "label": "Middleware",
+      "hint": "How modules talk"
+    },
+    {
+      "id": "drivers",
+      "label": "Drivers",
+      "hint": "One per device class"
+    },
+    {
+      "id": "platform",
+      "label": "Platform",
+      "hint": "Board and kernel"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "modes",
+      "label": "Flight modes",
+      "role": "library",
+      "layer": "app",
+      "summary": "Stabilise, altitude hold, position hold, return-to-home and their transitions.",
+      "paths": [
+        "src/modules/modes/"
+      ],
+      "responsibilities": [
+        "Stabilise, altitude hold, position hold, return-to-home and their transitions"
+      ],
+      "key_files": [
+        {
+          "path": "src/modules/modes/mode_manager.cpp",
+          "why": "Start here to understand flight modes"
+        }
+      ],
+      "stats": {
+        "files": 46,
+        "lines": 8100,
+        "test_files": 9,
+        "languages": [
+          {
+            "name": "C++",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "mission",
+      "label": "Mission planner",
+      "role": "library",
+      "layer": "app",
+      "summary": "Waypoint sequencing, geofence and failsafe triggers.",
+      "paths": [
+        "src/modules/mission/"
+      ],
+      "responsibilities": [
+        "Waypoint sequencing, geofence and failsafe triggers"
+      ],
+      "stats": {
+        "files": 33,
+        "lines": 5600,
+        "test_files": 7,
+        "languages": [
+          {
+            "name": "C++",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "telemetry",
+      "label": "Telemetry link",
+      "role": "service",
+      "layer": "app",
+      "summary": "MAVLink streams and command handling over the radio UART.",
+      "paths": [
+        "src/modules/telemetry/"
+      ],
+      "responsibilities": [
+        "MAVLink streams and command handling over the radio UART"
+      ],
+      "entry_points": [
+        {
+          "path": "src/modules/telemetry/telemetry_main.cpp",
+          "line": 64,
+          "match": "main",
+          "label": "Task entry"
+        }
+      ],
+      "stats": {
+        "files": 52,
+        "lines": 9300,
+        "test_files": 10,
+        "languages": [
+          {
+            "name": "C++",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "ekf",
+      "label": "State estimator",
+      "role": "library",
+      "layer": "control",
+      "summary": "24-state EKF fusing IMU, GPS, barometer and magnetometer.",
+      "paths": [
+        "src/lib/ekf/"
+      ],
+      "responsibilities": [
+        "24-state EKF fusing IMU, GPS, barometer and magnetometer"
+      ],
+      "key_files": [
+        {
+          "path": "src/lib/ekf/ekf_predict.cpp",
+          "why": "Start here to understand state estimator"
+        }
+      ],
+      "stats": {
+        "files": 71,
+        "lines": 16400,
+        "test_files": 14,
+        "languages": [
+          {
+            "name": "C++",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "attitude",
+      "label": "Attitude control",
+      "role": "library",
+      "layer": "control",
+      "summary": "Cascaded rate and angle loops at 1 kHz.",
+      "paths": [
+        "src/modules/att_control/"
+      ],
+      "responsibilities": [
+        "Cascaded rate and angle loops at 1 kHz"
+      ],
+      "entry_points": [
+        {
+          "path": "src/modules/att_control/att_control_main.cpp",
+          "line": 51,
+          "match": "main",
+          "label": "Rate loop task"
+        }
+      ],
+      "stats": {
+        "files": 28,
+        "lines": 4200,
+        "test_files": 6,
+        "languages": [
+          {
+            "name": "C++",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "mixer",
+      "label": "Motor mixer",
+      "role": "library",
+      "layer": "control",
+      "summary": "Maps torque and thrust commands to per-motor outputs with saturation handling.",
+      "paths": [
+        "src/lib/mixer/"
+      ],
+      "responsibilities": [
+        "Maps torque and thrust commands to per-motor outputs with saturation handling"
+      ],
+      "stats": {
+        "files": 17,
+        "lines": 2300,
+        "test_files": 3,
+        "languages": [
+          {
+            "name": "C++",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "bus",
+      "label": "Message bus",
+      "role": "contract",
+      "layer": "middleware",
+      "summary": "Typed publish/subscribe topics; the only way modules exchange data.",
+      "paths": [
+        "src/lib/bus/",
+        "msg/"
+      ],
+      "responsibilities": [
+        "Typed publish/subscribe topics"
+      ],
+      "key_files": [
+        {
+          "path": "msg/vehicle_state.msg",
+          "why": "Start here to understand message bus"
+        },
+        {
+          "path": "src/lib/bus/topic.hpp",
+          "why": "Start here to understand message bus"
+        }
+      ],
+      "stats": {
+        "files": 94,
+        "lines": 7800,
+        "test_files": 19,
+        "languages": [
+          {
+            "name": "C++",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "params",
+      "label": "Parameter store",
+      "role": "storage",
+      "layer": "middleware",
+      "summary": "Tunable gains and limits persisted to flash with wear levelling.",
+      "paths": [
+        "src/lib/params/"
+      ],
+      "responsibilities": [
+        "Tunable gains and limits persisted to flash with wear levelling"
+      ],
+      "stats": {
+        "files": 22,
+        "lines": 3100,
+        "test_files": 4,
+        "languages": [
+          {
+            "name": "C++",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "sensors",
+      "label": "Sensor drivers",
+      "role": "library",
+      "layer": "drivers",
+      "summary": "IMU, barometer, magnetometer, GPS and RC receiver.",
+      "paths": [
+        "src/drivers/imu/",
+        "src/drivers/gps/",
+        "src/drivers/baro/",
+        "src/drivers/rc/"
+      ],
+      "responsibilities": [
+        "IMU, barometer, magnetometer, GPS and RC receiver"
+      ],
+      "children": [
+        {
+          "id": "sensors-imu",
+          "label": "IMU",
+          "role": "library",
+          "summary": "IMU, part of Sensor drivers.",
+          "paths": [
+            "src/drivers/imu/imu/"
+          ],
+          "stats": {
+            "files": 21,
+            "lines": 3425,
+            "test_files": 1,
+            "languages": [
+              {
+                "name": "C++",
+                "share": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "sensors-gps",
+          "label": "GPS",
+          "role": "library",
+          "summary": "GPS, part of Sensor drivers.",
+          "paths": [
+            "src/drivers/imu/gps/"
+          ],
+          "stats": {
+            "files": 21,
+            "lines": 3425,
+            "test_files": 1,
+            "languages": [
+              {
+                "name": "C++",
+                "share": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "sensors-baro",
+          "label": "Baro",
+          "role": "library",
+          "summary": "Baro, part of Sensor drivers.",
+          "paths": [
+            "src/drivers/imu/baro/"
+          ],
+          "stats": {
+            "files": 21,
+            "lines": 3425,
+            "test_files": 1,
+            "languages": [
+              {
+                "name": "C++",
+                "share": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "sensors-rc-input",
+          "label": "RC input",
+          "role": "library",
+          "summary": "RC input, part of Sensor drivers.",
+          "paths": [
+            "src/drivers/imu/rc-input/"
+          ],
+          "stats": {
+            "files": 21,
+            "lines": 3425,
+            "test_files": 1,
+            "languages": [
+              {
+                "name": "C++",
+                "share": 1
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 83,
+        "lines": 13700,
+        "test_files": 17,
+        "languages": [
+          {
+            "name": "C++",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "outputs",
+      "label": "Actuator output",
+      "role": "library",
+      "layer": "drivers",
+      "summary": "DShot and PWM generation for ESCs and servos.",
+      "paths": [
+        "src/drivers/dshot/",
+        "src/drivers/pwm/"
+      ],
+      "responsibilities": [
+        "DShot and PWM generation for ESCs and servos"
+      ],
+      "stats": {
+        "files": 24,
+        "lines": 3400,
+        "test_files": 5,
+        "languages": [
+          {
+            "name": "C++",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "hal",
+      "label": "Board HAL",
+      "role": "platform",
+      "layer": "platform",
+      "summary": "SPI, UART, timers and DMA for each supported board.",
+      "paths": [
+        "boards/",
+        "src/hal/"
+      ],
+      "responsibilities": [
+        "SPI, UART, timers and DMA for each supported board"
+      ],
+      "key_files": [
+        {
+          "path": "src/hal/spi.hpp",
+          "why": "Start here to understand board hal"
+        },
+        {
+          "path": "boards/kestrel_h7/board_config.h",
+          "why": "Start here to understand board hal"
+        }
+      ],
+      "stats": {
+        "files": 108,
+        "lines": 17900,
+        "test_files": 22,
+        "languages": [
+          {
+            "name": "C++",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rtos",
+      "label": "RTOS port",
+      "role": "platform",
+      "layer": "platform",
+      "summary": "Kernel configuration, startup code, task and work-queue wrappers.",
+      "paths": [
+        "platform/rtos/"
+      ],
+      "responsibilities": [
+        "Kernel configuration, startup code, task and work-queue wrappers"
+      ],
+      "entry_points": [
+        {
+          "path": "platform/rtos/startup.c",
+          "line": 112,
+          "match": "startup",
+          "label": "Reset handler"
+        }
+      ],
+      "stats": {
+        "files": 34,
+        "lines": 6200,
+        "test_files": 7,
+        "languages": [
+          {
+            "name": "C++",
+            "share": 1
+          }
+        ]
+      }
+    }
+  ],
+  "externals": [
+    {
+      "id": "gcs",
+      "label": "Ground station",
+      "role": "interface",
+      "summary": "Operator laptop or tablet over the telemetry radio.",
+      "location": "outside the repository"
+    },
+    {
+      "id": "airframe",
+      "label": "Motors & ESCs",
+      "role": "platform",
+      "summary": "The physical vehicle.",
+      "location": "outside the repository"
+    }
+  ],
+  "edges": [
+    {
+      "from": "sensors",
+      "to": "bus",
+      "kind": "data",
+      "label": "sensor_* topics",
+      "evidence": {
+        "path": "src/drivers/imu/icm42688.cpp",
+        "line": 203,
+        "match": "sensor_*"
+      }
+    },
+    {
+      "from": "bus",
+      "to": "ekf",
+      "kind": "data",
+      "label": "sensor_combined",
+      "evidence": {
+        "path": "src/lib/ekf/ekf_main.cpp",
+        "line": 88,
+        "match": "sensor_combined"
+      }
+    },
+    {
+      "from": "ekf",
+      "to": "attitude",
+      "kind": "data",
+      "label": "attitude, rates",
+      "evidence": {
+        "path": "src/modules/att_control/att_control_main.cpp",
+        "line": 97,
+        "match": "attitude"
+      }
+    },
+    {
+      "from": "modes",
+      "to": "attitude",
+      "kind": "call",
+      "label": "setpoints",
+      "evidence": {
+        "path": "src/modules/modes/mode_manager.cpp",
+        "line": 141,
+        "match": "setpoints"
+      }
+    },
+    {
+      "from": "mission",
+      "to": "modes",
+      "kind": "call",
+      "label": "next waypoint",
+      "evidence": {
+        "path": "src/modules/mission/navigator.cpp",
+        "line": 76,
+        "match": "next"
+      }
+    },
+    {
+      "from": "attitude",
+      "to": "mixer",
+      "kind": "call",
+      "label": "torque cmd",
+      "evidence": {
+        "path": "src/modules/att_control/att_control_main.cpp",
+        "line": 164,
+        "match": "torque"
+      }
+    },
+    {
+      "from": "mixer",
+      "to": "outputs",
+      "kind": "call",
+      "label": "motor outputs",
+      "evidence": {
+        "path": "src/lib/mixer/mixer.cpp",
+        "line": 58,
+        "match": "motor"
+      }
+    },
+    {
+      "from": "outputs",
+      "to": "airframe",
+      "kind": "data",
+      "label": "DShot",
+      "evidence": {
+        "path": "src/drivers/dshot/dshot.cpp",
+        "line": 91,
+        "match": "DShot"
+      }
+    },
+    {
+      "from": "bus",
+      "to": "telemetry",
+      "kind": "data",
+      "label": "vehicle_state",
+      "evidence": {
+        "path": "src/modules/telemetry/streams.cpp",
+        "line": 45,
+        "match": "vehicle_state"
+      }
+    },
+    {
+      "from": "telemetry",
+      "to": "gcs",
+      "kind": "data",
+      "label": "MAVLink",
+      "evidence": {
+        "path": "src/modules/telemetry/telemetry_main.cpp",
+        "line": 118,
+        "match": "MAVLink"
+      }
+    },
+    {
+      "from": "modes",
+      "to": "params",
+      "kind": "data",
+      "label": "gains, limits",
+      "evidence": {
+        "path": "src/modules/modes/mode_manager.cpp",
+        "line": 39,
+        "match": "gains"
+      }
+    },
+    {
+      "from": "sensors",
+      "to": "hal",
+      "kind": "call",
+      "label": "SPI / UART",
+      "evidence": {
+        "path": "src/drivers/imu/icm42688.cpp",
+        "line": 57,
+        "match": "SPI"
+      }
+    },
+    {
+      "from": "outputs",
+      "to": "hal",
+      "kind": "call",
+      "label": "timers, DMA",
+      "evidence": {
+        "path": "src/drivers/dshot/dshot.cpp",
+        "line": 33,
+        "match": "timers"
+      }
+    },
+    {
+      "from": "hal",
+      "to": "rtos",
+      "kind": "static",
+      "weight": 29
+    },
+    {
+      "from": "params",
+      "to": "hal",
+      "kind": "static",
+      "weight": 6
+    }
+  ],
+  "tours": [
+    {
+      "title": "One pass around the control loop",
+      "steps": [
+        {
+          "title": "Sensors publish",
+          "body": "Drivers read devices through the HAL and publish typed topics. They know nothing about who listens.",
+          "focus": [
+            "hal",
+            "sensors",
+            "bus"
+          ]
+        },
+        {
+          "title": "Estimate, then control",
+          "body": "The estimator fuses sensor topics into a state. Attitude control closes the loop against setpoints from the active flight mode.",
+          "focus": [
+            "bus",
+            "ekf",
+            "attitude",
+            "modes"
+          ]
+        },
+        {
+          "title": "Out to the motors",
+          "body": "The mixer turns torque commands into per-motor values; the output driver encodes them as DShot.",
+          "focus": [
+            "attitude",
+            "mixer",
+            "outputs",
+            "airframe"
+          ]
+        },
+        {
+          "title": "The link home",
+          "body": "Telemetry subscribes to vehicle state and streams it to the ground station; commands come back the same way.",
+          "focus": [
+            "bus",
+            "telemetry",
+            "gcs"
+          ]
+        }
+      ]
+    }
+  ]
+}

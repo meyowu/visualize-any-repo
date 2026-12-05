@@ -1,0 +1,778 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "quill",
+    "root": ".",
+    "archetype": "Language toolchain",
+    "tagline": "A small systems language and its compiler",
+    "purpose": "Source text flows one way: parse, check, lower to QIR, optimise, emit. Three drivers share that pipeline: the batch compiler, a language server and a browser playground.",
+    "lang": "en",
+    "revision": "7be02d4",
+    "stats": {
+      "files": 938,
+      "lines": 143000,
+      "test_files": 169,
+      "languages": [
+        {
+          "name": "Rust",
+          "share": 0.81
+        },
+        {
+          "name": "Quill",
+          "share": 0.14
+        },
+        {
+          "name": "TypeScript",
+          "share": 0.05
+        }
+      ]
+    }
+  },
+  "layers": [
+    {
+      "id": "drivers",
+      "label": "Drivers",
+      "hint": "Ways to run the compiler"
+    },
+    {
+      "id": "front",
+      "label": "Front end",
+      "hint": "Text to typed tree"
+    },
+    {
+      "id": "middle",
+      "label": "Middle end",
+      "hint": "IR and optimisation"
+    },
+    {
+      "id": "back",
+      "label": "Back end",
+      "hint": "IR to machine code"
+    },
+    {
+      "id": "runtime",
+      "label": "Runtime",
+      "hint": "What compiled code links against"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "quillc",
+      "label": "quillc",
+      "role": "interface",
+      "layer": "drivers",
+      "summary": "Batch compiler CLI: argument parsing, pipeline orchestration, diagnostics rendering.",
+      "paths": [
+        "crates/quillc/"
+      ],
+      "responsibilities": [
+        "Batch compiler CLI"
+      ],
+      "entry_points": [
+        {
+          "path": "crates/quillc/src/main.rs",
+          "line": 18,
+          "match": "main",
+          "label": "CLI main"
+        }
+      ],
+      "stats": {
+        "files": 41,
+        "lines": 6200,
+        "test_files": 8,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "lsp",
+      "label": "Language server",
+      "role": "service",
+      "layer": "drivers",
+      "summary": "Long-lived process: incremental re-parse, hover, go-to-definition.",
+      "paths": [
+        "crates/quill-lsp/"
+      ],
+      "responsibilities": [
+        "Long-lived process"
+      ],
+      "entry_points": [
+        {
+          "path": "crates/quill-lsp/src/main.rs",
+          "line": 27,
+          "match": "main",
+          "label": "stdio server"
+        }
+      ],
+      "stats": {
+        "files": 63,
+        "lines": 9400,
+        "test_files": 13,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "play",
+      "label": "Playground",
+      "role": "interface",
+      "layer": "drivers",
+      "summary": "Browser editor that compiles to WebAssembly in a worker.",
+      "paths": [
+        "playground/"
+      ],
+      "responsibilities": [
+        "Browser editor that compiles to WebAssembly in a worker"
+      ],
+      "entry_points": [
+        {
+          "path": "playground/src/main.ts",
+          "line": 9,
+          "match": "main",
+          "label": "Page bootstrap"
+        }
+      ],
+      "stats": {
+        "files": 52,
+        "lines": 5100,
+        "test_files": 10,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "parser",
+      "label": "Lexer & parser",
+      "role": "library",
+      "layer": "front",
+      "summary": "Hand-written lexer and a Pratt parser with error recovery.",
+      "paths": [
+        "crates/quill-syntax/"
+      ],
+      "responsibilities": [
+        "Hand-written lexer and a Pratt parser with error recovery"
+      ],
+      "key_files": [
+        {
+          "path": "crates/quill-syntax/src/parser/expr.rs",
+          "why": "Start here to understand lexer & parser"
+        }
+      ],
+      "children": [
+        {
+          "id": "parser-lexer",
+          "label": "Lexer",
+          "role": "library",
+          "summary": "Lexer, part of Lexer & parser.",
+          "paths": [
+            "crates/quill-syntax/lexer/"
+          ],
+          "stats": {
+            "files": 29,
+            "lines": 5267,
+            "test_files": 1,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "parser-parser",
+          "label": "Parser",
+          "role": "library",
+          "summary": "Parser, part of Lexer & parser.",
+          "paths": [
+            "crates/quill-syntax/parser/"
+          ],
+          "stats": {
+            "files": 29,
+            "lines": 5267,
+            "test_files": 1,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "parser-recovery",
+          "label": "Recovery",
+          "role": "library",
+          "summary": "Recovery, part of Lexer & parser.",
+          "paths": [
+            "crates/quill-syntax/recovery/"
+          ],
+          "stats": {
+            "files": 29,
+            "lines": 5267,
+            "test_files": 1,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 88,
+        "lines": 15800,
+        "test_files": 18,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "sema",
+      "label": "Type checker",
+      "role": "library",
+      "layer": "front",
+      "summary": "Name resolution, bidirectional type inference, borrow rules.",
+      "paths": [
+        "crates/quill-sema/"
+      ],
+      "responsibilities": [
+        "Name resolution, bidirectional type inference, borrow rules"
+      ],
+      "key_files": [
+        {
+          "path": "crates/quill-sema/src/infer/unify.rs",
+          "why": "Start here to understand type checker"
+        }
+      ],
+      "children": [
+        {
+          "id": "sema-resolve",
+          "label": "Resolve",
+          "role": "library",
+          "summary": "Resolve, part of Type checker.",
+          "paths": [
+            "crates/quill-sema/resolve/"
+          ],
+          "stats": {
+            "files": 49,
+            "lines": 9933,
+            "test_files": 1,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "sema-infer",
+          "label": "Infer",
+          "role": "library",
+          "summary": "Infer, part of Type checker.",
+          "paths": [
+            "crates/quill-sema/infer/"
+          ],
+          "stats": {
+            "files": 49,
+            "lines": 9933,
+            "test_files": 1,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "sema-borrow-check",
+          "label": "Borrow check",
+          "role": "library",
+          "summary": "Borrow check, part of Type checker.",
+          "paths": [
+            "crates/quill-sema/borrow-check/"
+          ],
+          "stats": {
+            "files": 49,
+            "lines": 9933,
+            "test_files": 1,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 147,
+        "lines": 29800,
+        "test_files": 29,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "ast",
+      "label": "AST",
+      "role": "contract",
+      "layer": "front",
+      "summary": "Syntax tree node types and source spans shared by every front-end pass.",
+      "paths": [
+        "crates/quill-ast/"
+      ],
+      "responsibilities": [
+        "Syntax tree node types and source spans shared by every front-end pass"
+      ],
+      "key_files": [
+        {
+          "path": "crates/quill-ast/src/node.rs",
+          "why": "Start here to understand ast"
+        }
+      ],
+      "stats": {
+        "files": 34,
+        "lines": 4700,
+        "test_files": 7,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "qir",
+      "label": "QIR",
+      "role": "contract",
+      "layer": "middle",
+      "summary": "SSA intermediate representation, its verifier and text format.",
+      "paths": [
+        "crates/quill-ir/"
+      ],
+      "responsibilities": [
+        "SSA intermediate representation, its verifier and text format"
+      ],
+      "key_files": [
+        {
+          "path": "crates/quill-ir/src/verify.rs",
+          "why": "Start here to understand qir"
+        }
+      ],
+      "stats": {
+        "files": 71,
+        "lines": 11900,
+        "test_files": 14,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "passes",
+      "label": "Optimiser",
+      "role": "pipeline",
+      "layer": "middle",
+      "summary": "Ordered pass pipeline: inlining, SROA, GVN, dead-code elimination.",
+      "paths": [
+        "crates/quill-opt/"
+      ],
+      "responsibilities": [
+        "Ordered pass pipeline"
+      ],
+      "key_files": [
+        {
+          "path": "crates/quill-opt/src/pipeline.rs",
+          "why": "Start here to understand optimiser"
+        }
+      ],
+      "stats": {
+        "files": 96,
+        "lines": 18300,
+        "test_files": 19,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "native",
+      "label": "Native emitter",
+      "role": "library",
+      "layer": "back",
+      "summary": "Instruction selection and register allocation for x86-64 and arm64.",
+      "paths": [
+        "crates/quill-codegen/"
+      ],
+      "responsibilities": [
+        "Instruction selection and register allocation for x86-64 and arm64"
+      ],
+      "key_files": [
+        {
+          "path": "crates/quill-codegen/src/regalloc/linear.rs",
+          "why": "Start here to understand native emitter"
+        }
+      ],
+      "stats": {
+        "files": 132,
+        "lines": 24600,
+        "test_files": 26,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "wasm",
+      "label": "Wasm emitter",
+      "role": "library",
+      "layer": "back",
+      "summary": "Lowers QIR to WebAssembly modules.",
+      "paths": [
+        "crates/quill-wasm/"
+      ],
+      "responsibilities": [
+        "Lowers QIR to WebAssembly modules"
+      ],
+      "stats": {
+        "files": 47,
+        "lines": 7300,
+        "test_files": 9,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "link",
+      "label": "Link driver",
+      "role": "tooling",
+      "layer": "back",
+      "summary": "Collects objects and invokes the system linker with the right flags.",
+      "paths": [
+        "crates/quill-link/"
+      ],
+      "responsibilities": [
+        "Collects objects and invokes the system linker with the right flags"
+      ],
+      "stats": {
+        "files": 19,
+        "lines": 2100,
+        "test_files": 4,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "rt",
+      "label": "Runtime & std",
+      "role": "library",
+      "layer": "runtime",
+      "summary": "Allocator, panic machinery and the standard library, written in Quill.",
+      "paths": [
+        "runtime/",
+        "std/"
+      ],
+      "responsibilities": [
+        "Allocator, panic machinery and the standard library, written in Quill"
+      ],
+      "key_files": [
+        {
+          "path": "runtime/alloc.ql",
+          "why": "Start here to understand runtime & std"
+        },
+        {
+          "path": "std/prelude.ql",
+          "why": "Start here to understand runtime & std"
+        }
+      ],
+      "stats": {
+        "files": 148,
+        "lines": 20100,
+        "test_files": 30,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 1
+          }
+        ]
+      }
+    }
+  ],
+  "externals": [
+    {
+      "id": "editors",
+      "label": "Editors",
+      "role": "interface",
+      "summary": "Any LSP client.",
+      "location": "outside the repository"
+    },
+    {
+      "id": "ld",
+      "label": "System linker",
+      "role": "tooling",
+      "summary": "ld, lld or link.exe.",
+      "location": "outside the repository"
+    }
+  ],
+  "edges": [
+    {
+      "from": "quillc",
+      "to": "parser",
+      "kind": "call",
+      "label": "parse_file()",
+      "evidence": {
+        "path": "crates/quillc/src/pipeline.rs",
+        "line": 44,
+        "match": "parse_file"
+      }
+    },
+    {
+      "from": "quillc",
+      "to": "passes",
+      "kind": "call",
+      "label": "run pipeline",
+      "evidence": {
+        "path": "crates/quillc/src/pipeline.rs",
+        "line": 71,
+        "match": "run"
+      }
+    },
+    {
+      "from": "quillc",
+      "to": "link",
+      "kind": "call",
+      "label": "link()",
+      "evidence": {
+        "path": "crates/quillc/src/pipeline.rs",
+        "line": 96,
+        "match": "link"
+      }
+    },
+    {
+      "from": "editors",
+      "to": "lsp",
+      "kind": "call",
+      "label": "LSP / stdio",
+      "evidence": {
+        "path": "crates/quill-lsp/src/main.rs",
+        "line": 27,
+        "match": "LSP"
+      }
+    },
+    {
+      "from": "lsp",
+      "to": "parser",
+      "kind": "call",
+      "label": "reparse",
+      "evidence": {
+        "path": "crates/quill-lsp/src/db.rs",
+        "line": 58,
+        "match": "reparse"
+      }
+    },
+    {
+      "from": "lsp",
+      "to": "sema",
+      "kind": "call",
+      "label": "diagnostics",
+      "evidence": {
+        "path": "crates/quill-lsp/src/db.rs",
+        "line": 83,
+        "match": "diagnostics"
+      }
+    },
+    {
+      "from": "play",
+      "to": "wasm",
+      "kind": "call",
+      "label": "compile in worker",
+      "evidence": {
+        "path": "playground/src/worker.ts",
+        "line": 22,
+        "match": "compile"
+      }
+    },
+    {
+      "from": "parser",
+      "to": "sema",
+      "kind": "data",
+      "label": "AST",
+      "evidence": {
+        "path": "crates/quill-sema/src/lib.rs",
+        "line": 31,
+        "match": "AST"
+      }
+    },
+    {
+      "from": "sema",
+      "to": "qir",
+      "kind": "data",
+      "label": "lowered QIR",
+      "evidence": {
+        "path": "crates/quill-sema/src/lower/mod.rs",
+        "line": 15,
+        "match": "lowered"
+      }
+    },
+    {
+      "from": "qir",
+      "to": "passes",
+      "kind": "data",
+      "label": "module",
+      "evidence": {
+        "path": "crates/quill-opt/src/pipeline.rs",
+        "line": 12,
+        "match": "module"
+      }
+    },
+    {
+      "from": "passes",
+      "to": "native",
+      "kind": "data",
+      "label": "optimised QIR",
+      "evidence": {
+        "path": "crates/quill-codegen/src/lib.rs",
+        "line": 40,
+        "match": "optimised"
+      }
+    },
+    {
+      "from": "passes",
+      "to": "wasm",
+      "kind": "data",
+      "label": "optimised QIR",
+      "evidence": {
+        "path": "crates/quill-wasm/src/lib.rs",
+        "line": 22,
+        "match": "optimised"
+      }
+    },
+    {
+      "from": "native",
+      "to": "link",
+      "kind": "data",
+      "label": "object files",
+      "evidence": {
+        "path": "crates/quill-link/src/lib.rs",
+        "line": 33,
+        "match": "object"
+      }
+    },
+    {
+      "from": "link",
+      "to": "ld",
+      "kind": "call",
+      "label": "spawn",
+      "evidence": {
+        "path": "crates/quill-link/src/invoke.rs",
+        "line": 47,
+        "match": "spawn"
+      }
+    },
+    {
+      "from": "native",
+      "to": "rt",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "parser",
+      "to": "ast",
+      "kind": "static",
+      "weight": 36
+    },
+    {
+      "from": "sema",
+      "to": "ast",
+      "kind": "static",
+      "weight": 52
+    }
+  ],
+  "tours": [
+    {
+      "title": "From source text to an executable",
+      "steps": [
+        {
+          "title": "One pipeline, three drivers",
+          "body": "quillc, the language server and the playground are thin. Each one calls into the same crates below.",
+          "focus": [
+            "quillc",
+            "lsp",
+            "play"
+          ]
+        },
+        {
+          "title": "Text becomes a typed tree",
+          "body": "The parser produces an AST; the type checker resolves names and infers types over it.",
+          "focus": [
+            "parser",
+            "ast",
+            "sema"
+          ]
+        },
+        {
+          "title": "QIR is the waist",
+          "body": "Everything above lowers into QIR and everything below reads it. Change QIR and you touch both sides.",
+          "focus": [
+            "sema",
+            "qir",
+            "passes"
+          ]
+        },
+        {
+          "title": "Two targets",
+          "body": "The optimiser hands the same module to the native and Wasm emitters. Native output goes through the link driver.",
+          "focus": [
+            "passes",
+            "native",
+            "wasm",
+            "link",
+            "ld"
+          ]
+        }
+      ]
+    }
+  ]
+}

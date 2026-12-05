@@ -1,0 +1,829 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "harbor",
+    "root": ".",
+    "archetype": "Service system",
+    "tagline": "Freight tracking for mid-size shippers",
+    "purpose": "A monorepo for a multi-tenant SaaS: two clients talk to a gateway, which fans out to tracking, billing and notification services over gRPC. Carrier feeds arrive through a batch ingest job.",
+    "lang": "en",
+    "revision": "a41c9e2",
+    "stats": {
+      "files": 1704,
+      "lines": 212000,
+      "test_files": 307,
+      "languages": [
+        {
+          "name": "TypeScript",
+          "share": 0.46
+        },
+        {
+          "name": "Go",
+          "share": 0.38
+        },
+        {
+          "name": "SQL",
+          "share": 0.09
+        },
+        {
+          "name": "Protobuf",
+          "share": 0.07
+        }
+      ]
+    }
+  },
+  "layers": [
+    {
+      "id": "experience",
+      "label": "Experience",
+      "hint": "What people touch"
+    },
+    {
+      "id": "services",
+      "label": "Services",
+      "hint": "Long-running processes"
+    },
+    {
+      "id": "domain",
+      "label": "Domain",
+      "hint": "Shared rules and contracts"
+    },
+    {
+      "id": "data",
+      "label": "Data",
+      "hint": "State at rest and batch jobs"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "web",
+      "label": "Web app",
+      "role": "interface",
+      "layer": "experience",
+      "summary": "React dashboard: live shipment map, exception inbox, invoices.",
+      "paths": [
+        "apps/web/"
+      ],
+      "responsibilities": [
+        "React dashboard"
+      ],
+      "entry_points": [
+        {
+          "path": "apps/web/src/main.tsx",
+          "line": 14,
+          "match": "main",
+          "label": "SPA bootstrap"
+        }
+      ],
+      "key_files": [
+        {
+          "path": "apps/web/src/routes.tsx",
+          "why": "Start here to understand web app"
+        },
+        {
+          "path": "apps/web/src/api/client.gen.ts",
+          "why": "Start here to understand web app"
+        }
+      ],
+      "children": [
+        {
+          "id": "web-shipment-map",
+          "label": "Shipment map",
+          "role": "interface",
+          "summary": "Shipment map, part of Web app.",
+          "paths": [
+            "apps/web/shipment-map/"
+          ],
+          "stats": {
+            "files": 137,
+            "lines": 17000,
+            "test_files": 1,
+            "languages": [
+              {
+                "name": "TypeScript",
+                "share": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "web-inbox",
+          "label": "Inbox",
+          "role": "interface",
+          "summary": "Inbox, part of Web app.",
+          "paths": [
+            "apps/web/inbox/"
+          ],
+          "stats": {
+            "files": 137,
+            "lines": 17000,
+            "test_files": 1,
+            "languages": [
+              {
+                "name": "TypeScript",
+                "share": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "web-invoices",
+          "label": "Invoices",
+          "role": "interface",
+          "summary": "Invoices, part of Web app.",
+          "paths": [
+            "apps/web/invoices/"
+          ],
+          "stats": {
+            "files": 137,
+            "lines": 17000,
+            "test_files": 1,
+            "languages": [
+              {
+                "name": "TypeScript",
+                "share": 1
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 412,
+        "lines": 51000,
+        "test_files": 82,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "mobile",
+      "label": "Driver app",
+      "role": "interface",
+      "layer": "experience",
+      "summary": "React Native app drivers use to confirm pickups and deliveries.",
+      "paths": [
+        "apps/mobile/"
+      ],
+      "responsibilities": [
+        "React Native app drivers use to confirm pickups and deliveries"
+      ],
+      "entry_points": [
+        {
+          "path": "apps/mobile/index.js",
+          "line": 3,
+          "match": "index",
+          "label": "App registry"
+        }
+      ],
+      "key_files": [
+        {
+          "path": "apps/mobile/src/sync/queue.ts",
+          "why": "Start here to understand driver app"
+        }
+      ],
+      "stats": {
+        "files": 268,
+        "lines": 30500,
+        "test_files": 54,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "ctl",
+      "label": "harborctl",
+      "role": "tooling",
+      "layer": "experience",
+      "summary": "Operator CLI: tenant setup, backfills, feature flags.",
+      "paths": [
+        "tools/harborctl/"
+      ],
+      "responsibilities": [
+        "Operator CLI"
+      ],
+      "entry_points": [
+        {
+          "path": "tools/harborctl/main.go",
+          "line": 21,
+          "match": "main",
+          "label": "CLI root"
+        }
+      ],
+      "stats": {
+        "files": 37,
+        "lines": 4200,
+        "test_files": 7,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "gateway",
+      "label": "API gateway",
+      "role": "service",
+      "layer": "services",
+      "summary": "Terminates REST and SSE, authenticates tenants, routes to internal gRPC.",
+      "paths": [
+        "services/gateway/"
+      ],
+      "responsibilities": [
+        "Terminates REST and SSE, authenticates tenants, routes to internal gRPC"
+      ],
+      "entry_points": [
+        {
+          "path": "services/gateway/cmd/server/main.go",
+          "line": 42,
+          "match": "main",
+          "label": "HTTP server"
+        }
+      ],
+      "key_files": [
+        {
+          "path": "services/gateway/internal/routes/routes.go",
+          "why": "Start here to understand api gateway"
+        }
+      ],
+      "stats": {
+        "files": 96,
+        "lines": 12800,
+        "test_files": 19,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "tracking",
+      "label": "Tracking",
+      "role": "service",
+      "layer": "services",
+      "summary": "Owns shipments and legs; turns raw pings into ETAs and exceptions.",
+      "paths": [
+        "services/tracking/"
+      ],
+      "responsibilities": [
+        "Owns shipments and legs"
+      ],
+      "entry_points": [
+        {
+          "path": "services/tracking/cmd/trackingd/main.go",
+          "line": 30,
+          "match": "main",
+          "label": "gRPC server"
+        }
+      ],
+      "key_files": [
+        {
+          "path": "services/tracking/internal/eta/model.go",
+          "why": "Start here to understand tracking"
+        }
+      ],
+      "children": [
+        {
+          "id": "tracking-eta-model",
+          "label": "ETA model",
+          "role": "service",
+          "summary": "ETA model, part of Tracking.",
+          "paths": [
+            "services/tracking/eta-model/"
+          ],
+          "stats": {
+            "files": 61,
+            "lines": 9133,
+            "test_files": 1,
+            "languages": [
+              {
+                "name": "TypeScript",
+                "share": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "tracking-geofencing",
+          "label": "Geofencing",
+          "role": "service",
+          "summary": "Geofencing, part of Tracking.",
+          "paths": [
+            "services/tracking/geofencing/"
+          ],
+          "stats": {
+            "files": 61,
+            "lines": 9133,
+            "test_files": 1,
+            "languages": [
+              {
+                "name": "TypeScript",
+                "share": 1
+              }
+            ]
+          }
+        },
+        {
+          "id": "tracking-exceptions",
+          "label": "Exceptions",
+          "role": "service",
+          "summary": "Exceptions, part of Tracking.",
+          "paths": [
+            "services/tracking/exceptions/"
+          ],
+          "stats": {
+            "files": 61,
+            "lines": 9133,
+            "test_files": 1,
+            "languages": [
+              {
+                "name": "TypeScript",
+                "share": 1
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 184,
+        "lines": 27400,
+        "test_files": 37,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "billing",
+      "label": "Billing",
+      "role": "service",
+      "layer": "services",
+      "summary": "Usage metering, invoices and payment reconciliation.",
+      "paths": [
+        "services/billing/"
+      ],
+      "responsibilities": [
+        "Usage metering, invoices and payment reconciliation"
+      ],
+      "entry_points": [
+        {
+          "path": "services/billing/cmd/billingd/main.go",
+          "line": 28,
+          "match": "main",
+          "label": "gRPC server"
+        }
+      ],
+      "stats": {
+        "files": 121,
+        "lines": 16900,
+        "test_files": 24,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "notifier",
+      "label": "Notifier",
+      "role": "service",
+      "layer": "services",
+      "summary": "Consumes shipment events and sends email, SMS and push.",
+      "paths": [
+        "services/notifier/"
+      ],
+      "responsibilities": [
+        "Consumes shipment events and sends email, SMS and push"
+      ],
+      "entry_points": [
+        {
+          "path": "services/notifier/cmd/worker/main.go",
+          "line": 19,
+          "match": "main",
+          "label": "Queue worker"
+        }
+      ],
+      "stats": {
+        "files": 58,
+        "lines": 6100,
+        "test_files": 12,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "core",
+      "label": "Core domain",
+      "role": "library",
+      "layer": "domain",
+      "summary": "Shipment state machine, units, tenancy rules. No I/O.",
+      "paths": [
+        "packages/core/"
+      ],
+      "responsibilities": [
+        "Shipment state machine, units, tenancy rules"
+      ],
+      "key_files": [
+        {
+          "path": "packages/core/shipment/state.go",
+          "why": "Start here to understand core domain"
+        },
+        {
+          "path": "packages/core/tenant/policy.go",
+          "why": "Start here to understand core domain"
+        }
+      ],
+      "stats": {
+        "files": 233,
+        "lines": 31200,
+        "test_files": 47,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "schema",
+      "label": "API schema",
+      "role": "contract",
+      "layer": "domain",
+      "summary": "Protobuf definitions; Go servers and the TypeScript client are generated from here.",
+      "paths": [
+        "proto/"
+      ],
+      "responsibilities": [
+        "Protobuf definitions"
+      ],
+      "key_files": [
+        {
+          "path": "proto/harbor/tracking/v1/tracking.proto",
+          "why": "Start here to understand api schema"
+        }
+      ],
+      "stats": {
+        "files": 64,
+        "lines": 5300,
+        "test_files": 13,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "ingest",
+      "label": "Carrier ingest",
+      "role": "pipeline",
+      "layer": "data",
+      "summary": "Hourly batch: pulls AIS and EDI feeds, normalises, writes raw pings.",
+      "paths": [
+        "jobs/ingest/"
+      ],
+      "responsibilities": [
+        "Hourly batch"
+      ],
+      "entry_points": [
+        {
+          "path": "jobs/ingest/cmd/ingest/main.go",
+          "line": 25,
+          "match": "main",
+          "label": "Cron job"
+        }
+      ],
+      "stats": {
+        "files": 77,
+        "lines": 9800,
+        "test_files": 15,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "ledger",
+      "label": "Ledger DB",
+      "role": "storage",
+      "layer": "data",
+      "summary": "Postgres schema and migrations for shipments, pings, invoices.",
+      "paths": [
+        "db/migrations/"
+      ],
+      "responsibilities": [
+        "Postgres schema and migrations for shipments, pings, invoices"
+      ],
+      "key_files": [
+        {
+          "path": "db/migrations/0001_init.sql",
+          "why": "Start here to understand ledger db"
+        }
+      ],
+      "stats": {
+        "files": 142,
+        "lines": 8900,
+        "test_files": 28,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    },
+    {
+      "id": "geocache",
+      "label": "Position cache",
+      "role": "storage",
+      "layer": "data",
+      "summary": "Redis keys for last-known position per shipment.",
+      "paths": [
+        "services/tracking/internal/cache/"
+      ],
+      "responsibilities": [
+        "Redis keys for last-known position per shipment"
+      ],
+      "stats": {
+        "files": 12,
+        "lines": 900,
+        "test_files": 2,
+        "languages": [
+          {
+            "name": "TypeScript",
+            "share": 1
+          }
+        ]
+      }
+    }
+  ],
+  "externals": [
+    {
+      "id": "payments",
+      "label": "Payments API",
+      "role": "service",
+      "summary": "Card charges and webhooks.",
+      "location": "outside the repository"
+    },
+    {
+      "id": "carriers",
+      "label": "Carrier feeds",
+      "role": "pipeline",
+      "summary": "AIS positions and EDI 214 status messages.",
+      "location": "outside the repository"
+    },
+    {
+      "id": "push",
+      "label": "Push & email",
+      "role": "service",
+      "summary": "Delivery providers for notifications.",
+      "location": "outside the repository"
+    }
+  ],
+  "edges": [
+    {
+      "from": "web",
+      "to": "gateway",
+      "kind": "call",
+      "label": "REST + SSE",
+      "evidence": {
+        "path": "apps/web/src/api/client.gen.ts",
+        "line": 88,
+        "match": "REST"
+      }
+    },
+    {
+      "from": "mobile",
+      "to": "gateway",
+      "kind": "call",
+      "label": "REST",
+      "evidence": {
+        "path": "apps/mobile/src/sync/queue.ts",
+        "line": 41,
+        "match": "REST"
+      }
+    },
+    {
+      "from": "ctl",
+      "to": "gateway",
+      "kind": "call",
+      "label": "Admin RPC",
+      "evidence": {
+        "path": "tools/harborctl/client.go",
+        "line": 17,
+        "match": "Admin"
+      }
+    },
+    {
+      "from": "gateway",
+      "to": "tracking",
+      "kind": "call",
+      "label": "gRPC",
+      "evidence": {
+        "path": "services/gateway/internal/routes/routes.go",
+        "line": 63,
+        "match": "gRPC"
+      }
+    },
+    {
+      "from": "gateway",
+      "to": "billing",
+      "kind": "call",
+      "label": "gRPC",
+      "evidence": {
+        "path": "services/gateway/internal/routes/routes.go",
+        "line": 97,
+        "match": "gRPC"
+      }
+    },
+    {
+      "from": "tracking",
+      "to": "notifier",
+      "kind": "data",
+      "label": "shipment.events",
+      "evidence": {
+        "path": "services/tracking/internal/events/publish.go",
+        "line": 34,
+        "match": "shipment.events"
+      }
+    },
+    {
+      "from": "tracking",
+      "to": "ledger",
+      "kind": "data",
+      "label": "shipments, legs",
+      "evidence": {
+        "path": "services/tracking/internal/store/pg.go",
+        "line": 52,
+        "match": "shipments"
+      }
+    },
+    {
+      "from": "tracking",
+      "to": "geocache",
+      "kind": "data",
+      "label": "last position",
+      "evidence": {
+        "path": "services/tracking/internal/cache/redis.go",
+        "line": 20,
+        "match": "last"
+      }
+    },
+    {
+      "from": "billing",
+      "to": "ledger",
+      "kind": "data",
+      "label": "invoices",
+      "evidence": {
+        "path": "services/billing/internal/store/pg.go",
+        "line": 44,
+        "match": "invoices"
+      }
+    },
+    {
+      "from": "ingest",
+      "to": "ledger",
+      "kind": "data",
+      "label": "raw_pings",
+      "evidence": {
+        "path": "jobs/ingest/internal/sink/pg.go",
+        "line": 31,
+        "match": "raw_pings"
+      }
+    },
+    {
+      "from": "carriers",
+      "to": "ingest",
+      "kind": "data",
+      "label": "AIS / EDI",
+      "evidence": {
+        "path": "jobs/ingest/internal/source/ais.go",
+        "line": 58,
+        "match": "AIS"
+      }
+    },
+    {
+      "from": "billing",
+      "to": "payments",
+      "kind": "call",
+      "label": "charges",
+      "evidence": {
+        "path": "services/billing/internal/psp/client.go",
+        "line": 26,
+        "match": "charges"
+      }
+    },
+    {
+      "from": "notifier",
+      "to": "push",
+      "kind": "call",
+      "label": "send",
+      "evidence": {
+        "path": "services/notifier/internal/send/push.go",
+        "line": 39,
+        "match": "send"
+      }
+    },
+    {
+      "from": "billing",
+      "to": "core",
+      "kind": "static",
+      "weight": 18
+    },
+    {
+      "from": "gateway",
+      "to": "schema",
+      "kind": "static",
+      "weight": 22
+    },
+    {
+      "from": "ingest",
+      "to": "core",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "tracking",
+      "to": "core",
+      "kind": "static",
+      "weight": 41
+    },
+    {
+      "from": "web",
+      "to": "schema",
+      "kind": "static",
+      "weight": 12
+    }
+  ],
+  "tours": [
+    {
+      "title": "A ping becomes a notification",
+      "steps": [
+        {
+          "title": "Feeds arrive in batches",
+          "body": "Carrier ingest pulls AIS and EDI feeds every hour and writes raw pings to the ledger. Nothing downstream calls the carriers directly.",
+          "focus": [
+            "carriers",
+            "ingest",
+            "ledger"
+          ]
+        },
+        {
+          "title": "Tracking owns the truth",
+          "body": "Tracking reads pings, applies the shipment state machine from Core domain, and stores legs and ETAs.",
+          "focus": [
+            "tracking",
+            "core",
+            "ledger",
+            "geocache"
+          ]
+        },
+        {
+          "title": "Events fan out",
+          "body": "Every state change is published as shipment.events. Notifier is the only consumer today.",
+          "focus": [
+            "tracking",
+            "notifier",
+            "push"
+          ]
+        },
+        {
+          "title": "Clients go through one door",
+          "body": "Web, the driver app and harborctl all talk to the gateway. Generated clients come from API schema.",
+          "focus": [
+            "web",
+            "mobile",
+            "ctl",
+            "gateway",
+            "schema"
+          ]
+        }
+      ]
+    }
+  ]
+}
