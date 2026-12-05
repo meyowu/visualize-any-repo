@@ -674,7 +674,6 @@
           "title": "The loop",
           "body": "The trainer pulls batches, runs a model from the zoo, applies a loss, and logs to the tracker.",
           "focus": [
-            "datasets",
             "trainer",
             "models",
             "losses",

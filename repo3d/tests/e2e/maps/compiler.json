@@ -768,8 +768,7 @@
             "passes",
             "native",
             "wasm",
-            "link",
-            "ld"
+            "link"
           ]
         }
       ]

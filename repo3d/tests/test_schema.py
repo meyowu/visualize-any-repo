@@ -626,3 +626,20 @@ def test_docs_budgets_match_the_validator():
               schema.MAX_AUTHORED_EDGES, schema.LABEL_COLS, schema.EDGE_LABEL_COLS, schema.TAGLINE_CHARS,
               schema.SUMMARY_CHARS, schema.PURPOSE_CHARS, schema.BODY_CHARS):
         assert re.search(rf"\b{n}\b", text), n
+
+
+# The browser suite draws its own maps. All but two are meant to be maps the CLI accepts, so a studio
+# test never leans on a shape the validator would refuse. dense (21 top-level parts) and shelves (a
+# synthetic layer of up to 12 parts, without evidence) are over budget on purpose.
+E2E_MAPS = os.path.join(PROJECT, "tests", "e2e", "maps")
+E2E_OVER_BUDGET = {"dense.json", "shelves.json"}
+
+
+@pytest.mark.parametrize("name", sorted(n for n in os.listdir(E2E_MAPS) if n.endswith(".json")))
+def test_browser_suite_maps_pass_the_validator_unless_over_budget_on_purpose(name):
+    with open(os.path.join(E2E_MAPS, name), encoding="utf-8") as fh:
+        rep = schema.validate(json.load(fh))
+    if name in E2E_OVER_BUDGET:
+        assert not rep.ok
+    else:
+        assert rep.ok, codes(rep)

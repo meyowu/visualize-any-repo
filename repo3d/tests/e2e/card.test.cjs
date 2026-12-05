@@ -17,16 +17,10 @@ let browser;
 test.before(async () => { browser = await H.launch(); });
 test.after(async () => { await browser.close(); });
 
-/* the map as the CLI accepts it: saas lights five parts in one tour step, one more than the budget */
-function buildable(name) {
-  const map = H.loadMap(name);
-  (map.tours || []).forEach((t) => t.steps.forEach((s) => { s.focus = s.focus.slice(0, 4); }));
-  return map;
-}
 function build(name) {
   const dir = path.join(OUT, name), src = path.join(OUT, name + '.json');
   fs.mkdirSync(dir, { recursive: true });
-  fs.writeFileSync(src, JSON.stringify(buildable(name), null, 1));
+  fs.writeFileSync(src, JSON.stringify(H.loadMap(name), null, 1));
   const r = spawnSync('python3', ['-m', 'repo3d', 'build', src, '--card', '--out', dir], { cwd: ROOT, env: { ...process.env, PYTHONPATH: path.join(ROOT, 'src') }, encoding: 'utf8' });
   const res = JSON.parse(r.stdout);
   assert.equal(res.ok, true, `${name}: ${JSON.stringify(res.errors)}`);
@@ -61,7 +55,7 @@ function expected(map) {
 
 for (const name of NAMES) {
   test(`card: ${name}`, async () => {
-    const out = build(name), map = buildable(name), want = expected(map);
+    const out = build(name), map = H.loadMap(name), want = expected(map);
     assert.ok(out.card_bytes < 150 * 1024, `${out.card_bytes} bytes`);
     const text = fs.readFileSync(out.card, 'utf8');
     assert.ok(!text.includes('THREE') && !text.includes('Repo3D'), 'the card never carries the studio or three.js');

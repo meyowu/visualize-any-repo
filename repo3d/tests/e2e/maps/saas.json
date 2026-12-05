@@ -814,13 +814,12 @@
         },
         {
           "title": "Clients go through one door",
-          "body": "Web, the driver app and harborctl all talk to the gateway. Generated clients come from API schema.",
+          "body": "Web, the driver app and harborctl all talk to the gateway. Their clients are generated from the API schema.",
           "focus": [
             "web",
             "mobile",
             "ctl",
-            "gateway",
-            "schema"
+            "gateway"
           ]
         }
       ]
