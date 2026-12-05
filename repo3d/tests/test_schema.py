@@ -270,6 +270,21 @@ def test_structure_rules(code, stress_map):
     assert code in codes(schema.validate(stress_map))
 
 
+def test_child_may_own_one_whole_path_of_a_parent_with_several(stress_map):
+    import copy
+    doc = copy.deepcopy(stress_map)
+    parent = next(n for n in doc["nodes"] if n.get("children"))
+    kids = parent["children"]
+    parent["paths"] = [kids[0]["paths"][0], kids[1]["paths"][0]]
+    kids[0]["paths"] = [parent["paths"][0]]
+    kids[1]["paths"] = [parent["paths"][1]]
+    for k in kids[2:]:
+        k["paths"] = [parent["paths"][0].rstrip("/") + "/" + k["id"] + "/"]
+    assert "struct.child_path_outside" not in codes(schema.validate(doc))
+    kids[1]["paths"] = ["elsewhere/"]
+    assert "struct.child_path_outside" in codes(schema.validate(doc))
+
+
 def test_child_path_equal_to_parent_is_outside(stress_map):
     node(stress_map, "t02-c01")["paths"] = ["t02/"]
     assert "struct.child_path_outside" in codes(schema.validate(stress_map))

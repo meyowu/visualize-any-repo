@@ -575,11 +575,15 @@ def _check_node(S, n, p, depth, parent, top, layer_ids, flat, order, seen_ids):
     # Containment of child paths
     if parent is not None and nid is not None:
         parent_paths = flat[parent]["paths"]
+        # A child owns part of its parent: a path strictly inside one of the parent's paths, or, when the
+        # parent has several paths, one of them whole (a parent of [a/, b/] may have children a/ and b/).
+        whole = {norm_dir(pp) for pp in parent_paths} if len(parent_paths) > 1 else set()
         for i, cp in enumerate(clean_paths):
-            if not any(_strictly_inside(cp, pp) for pp in parent_paths):
+            if not (norm_dir(cp) in whole or any(_strictly_inside(cp, pp) for pp in parent_paths)):
                 r.err("struct.child_path_outside", f"{p}.paths[{i}]",
-                      f"'{preview(cp)}' is not strictly inside any path of its parent '{parent}'",
-                      "A child owns a part of its parent: use a subdirectory or file under one of the parent's paths.")
+                      f"'{preview(cp)}' is not inside any path of its parent '{parent}'",
+                      "A child owns a part of its parent: use a subdirectory or file under one of the parent's paths"
+                      " (or, when the parent has several paths, one of them whole).")
     if nid is not None:
         if nid in seen_ids:
             r.err("struct.duplicate_id", f"{p}.id", f"id '{nid}' is already used at {seen_ids[nid]}",

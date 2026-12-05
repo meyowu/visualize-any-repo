@@ -79,8 +79,9 @@ Presets the author starts from (rename freely; these are vocabulary, not schema)
 | Mixed monorepo | Products · Shared services · Shared libraries · Tooling |
 | Docs or content | Site · Content · Build |
 
-When nothing fits, `derive --suggest-layers` proposes a fallback from the static graph: condense
-cycles, then layer by longest dependency path. It is a starting point for the author, never written
+When nothing fits, `derive --suggest-layers` proposes a fallback from the static graph: break cycles
+by setting aside their lightest links (and report what was set aside), then layer by longest
+dependency path. Real code is full of cycles; condensing them alone collapses everything into one layer. It is a starting point for the author, never written
 into the map automatically.
 
 Dependencies normally point toward the foundation. `validate` reports links that point the other way
@@ -251,8 +252,8 @@ Running `derive` twice changes nothing.
 - Every cited path exists inside the root after resolving symlinks; `line` is within the file.
 - `match` is a literal string of 3 or more characters that occurs within two lines of `line`. This is
   what turns a citation from plausible into checked; line-in-range alone is not enough.
-- Every `paths[]` entry exists and owns at least one file. Child paths nest strictly inside their
-  parent's.
+- Every `paths[]` entry exists and owns at least one file. A child's paths lie strictly inside its
+  parent's, except that a child may own one of a multi-path parent's paths whole.
 - At least 90 % of `source` files are owned by some node or listed under `repo.unmapped` with a
   reason. A map may leave things out; it may not do so silently.
 
@@ -400,8 +401,8 @@ template; this prompt states the guarantees, and the tests in §9 hold the numbe
 ### 7.8 Performance
 
 On the stress fixture (every budget at its maximum): first frame within 1 s on a mid-range laptop,
-no more than 300 draw calls (a part is at most three: body, accent, base; wiring is instanced per kind
-with per-instance colour and opacity), device pixel ratio capped at 2, and
+no more than 300 draw calls (merge each part's solids, and wiring, wherever materials allow), device
+pixel ratio capped at 2, and
 orbiting stays at display refresh rate on integrated graphics.
 
 ### 7.9 The card
@@ -490,7 +491,8 @@ buttons, full pills for labels and chips.
 - **One tray per layer**, stacked surface at the top, foundation at the bottom. A tray is a slab 0.22
   thick and 2.7 deep with corners rounded at 0.62, and a rim 0.26 wide standing 0.12 above the floor
   the parts stand on. Every tray has the same width: inside the rim, the floor reaches 1.1 beyond the
-  outermost part centres of the widest row.
+  outermost part centres of the widest row, and is never narrower than a row of five parts, so that a
+  map with few parts per layer still gives its risers room.
 - **Camera.** Orthographic, so trays stay parallel and equal in size. Default view: azimuth −30°,
   elevation 30°. Elevation is limited to 2° to 70°. The second view (`T`) is the front elevation at
   10°, in which trays read as shelves and risers as plumb lines. The view is fitted to the silhouette
@@ -559,8 +561,10 @@ how far apart the trays must be.
    front edge, so a riser passes in front of the rails it does not belong to and no two runs coincide.
 4. **Rails.** A bus has one rail under each of its two trays, parallel to the row, at the bus's depth.
    Rails under one tray hang in slot order: `0.22 + 0.15 × rank` below the underside of the slab.
-5. **Riser.** One vertical run joins a bus's two rails. It stands at the lower median of the positions
-   of all its taps, each link counted at both ends, which keeps the rails short.
+5. **Riser.** One vertical run joins a bus's two rails. It stands as near as it can to the lower median
+   of the positions of all its taps (each link counted at both ends), which keeps the rails short, on a
+   lattice that keeps risers whose trays overlap at least 6 px apart on screen in the default view.
+   Longer spans choose first.
 6. **Taps.** A part taps a bus once: out of the front of its base at link height, forward to the bus's
    depth, through a quarter turn of radius 0.22, then plumb down to the rail. Taps on one base are at
    most 0.24 apart and are ordered by which way their rails run, so they never cross each other.
@@ -628,7 +632,9 @@ Labels follow §7.4. Full size is reached when an average part is drawn 56 px wi
 - **The flat view** (§7.7) is the front elevation drawn in SVG: each tray a shelf, parts as flat raised
   keys carrying their role glyph, rails under each shelf, risers between them, taps as short drops.
   It uses the same row order, slots and routes, so a link lights the same path in both views.
-- **The card** (§7.9) is that flat view at rest, without labels for wiring.
+- **The card** (§7.9) speaks the flat view's language in summary: a shelf per layer, a flat key per
+  part with its glyph and name, and one riser per bus labelled with its kind and count, at rest. It
+  draws no individual routes, so it stays small and self-contained.
 - **Small screens.** Under 880 px the inspector is a bottom sheet, the top bar stacks, caption hints
   are hidden and the scene is fitted to the space between the two.
 
