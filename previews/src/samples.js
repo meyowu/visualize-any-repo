@@ -1,4 +1,4 @@
-/* Five fictional repositories: one per archetype, and a dense monorepo that stresses the wiring. Every style pack renders all four from the
+/* Five fictional repositories: one per archetype, and a dense monorepo that stresses the wiring. Every style pack renders all of them from the
    same data: the template never changes, only this payload does. Shape follows repo_map schema v2
    (authored `layers`, eight repo-agnostic `role`s). Paths and line numbers are illustrative. */
 (function () {

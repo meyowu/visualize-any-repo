@@ -4,6 +4,13 @@
 > risers. §8 is its specification and `previews/` holds the reference implementation. Appendix A lists
 > what changed from v1 and why; Appendix B records the design decisions behind §8.
 
+**Contents.** §0 what "any repository" means · §1 principles · §2 the model: layers, roles, scale ·
+§3 pipeline and CLI · §4 `scan` · §5 `repo_map.json` schema, budgets, grounding · §6 `build` ·
+§7 the studio: layout, links, drill-down, labels, camera and tours, inspector, fallback, performance,
+card · §8 the style: character, tokens, light, the stack, parts, wiring, focus, chrome, open parts and
+the flat view, reference implementation · §9 QA contract and acceptance · §10 the agent skill ·
+§11 order of work · Appendix A changes from v1 · Appendix B decisions behind the style
+
 You are a staff engineer who is equally at home in developer tooling and real-time 3D (Three.js / WebGL).
 Build **`repo3d`**: an open-source tool that turns *any* locally cloned repository into one
 self-contained, offline HTML file: an interactive 3D explorer of that repository's architecture, with
@@ -629,6 +636,8 @@ Labels follow §7.4. Full size is reached when an average part is drawn 56 px wi
 
 `previews/src/style-neumorph.js` (the style) and `previews/src/core.js`, `core.css` (a preview engine)
 in this repository are the reference for the look; `previews/dist/neumorph.html` is the built page.
+When this prompt travels as the `repo3d` skill, the same files are beside it under `assets/reference/`,
+together with the pinned three.js bundle.
 Port the style; do not redesign it. Where the look in the reference and this section disagree, the
 reference wins. Where behaviour in the reference and §7 disagree, §7 wins: the reference is a preview,
 not the product.

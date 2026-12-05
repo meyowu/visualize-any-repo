@@ -16,7 +16,32 @@ interactive 3D architecture explorer with guided tours.
 3. **Kept for the record** — the four earlier candidates (Atelier, Blueprint, Diorama, Orrery) and the
    catalogue of one hundred interface styles, [`previews/ui-styles.html`](previews/ui-styles.html), from
    which Neumorph (number 54) was picked. They are not part of the specification.
-4. **Next** — hand `PROMPT.md` to an agent to build `repo3d` itself.
+4. **It is installable as a skill** — [`.claude/skills/repo3d/`](.claude/skills/repo3d/SKILL.md) carries
+   the prompt, the reference implementation of the look and the pinned three.js bundle. See
+   [Installing the skill](#installing-the-skill).
+5. **Next** — invoke the skill to build `repo3d` itself. The tool does not exist yet; the skill says so
+   and asks before it starts.
+
+## Installing the skill
+
+- **In this repository.** Claude Code loads `.claude/skills/repo3d/` by itself in any session opened on
+  a branch that contains it. Type `/repo3d`, or ask for a repository to be visualised.
+- **In your account, for every repository.** Build the package and add `repo3d.skill` to your skills:
+
+```bash
+python3 tools/pack_skill.py --pack dist
+```
+
+`SKILL.md` in the skill folder is written by hand. Everything else there is a copy of a file that has its
+home elsewhere in this repository (`PROMPT.md`, `previews/`); after changing those, refresh the copies:
+
+```bash
+python3 tools/pack_skill.py
+```
+
+```bash
+python3 tools/pack_skill.py --check
+```
 
 ## The style
 
@@ -84,6 +109,9 @@ drill-down, search, the flat SVG view, the card and the test contract come with 
 specifies.
 
 ```text
+PROMPT.md                      the build prompt (the skill's specification)
+.claude/skills/repo3d/         the installable skill: SKILL.md plus copies of the prompt and the reference
+tools/pack_skill.py            refreshes those copies and writes repo3d.skill
 previews/
 ├── src/core.js, core.css      shared engine and chrome
 ├── src/samples.js             five sample repo maps (schema v2 shape)
