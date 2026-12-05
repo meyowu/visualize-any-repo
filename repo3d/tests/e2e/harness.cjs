@@ -4,7 +4,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const { chromium } = require('playwright');
-const { assemble } = require('./assemble.cjs');
+const { assemble, styles, DEFAULT_STYLE } = require('./assemble.cjs');
 
 const OUT = path.join(__dirname, 'out');
 const PAGES = path.join(OUT, 'pages');
@@ -15,6 +15,13 @@ const MAPS = ['saas', 'compiler', 'ml', 'firmware', 'dense', 'stress', 'minimal'
 const THEMES = ['light', 'dark'];
 /* the 3D view, and the flat view that takes over without WebGL; the second element joins the URL state */
 const RENDERERS = [['webgl', ''], ['svg', 'webgl=0']];
+/* the style every page of this run is drawn in: R3_STYLE=<id> runs the whole suite in another style.
+   A test that checks something only one style has (Neumorph's trays and buses, its tokens) says so with
+   onlyIn(), and is skipped in the others. */
+const STYLE = process.env.R3_STYLE || DEFAULT_STYLE;
+if (!styles().includes(STYLE)) throw new Error(`R3_STYLE: there is no style '${STYLE}'; offered: ${styles().join(', ')}`);
+const STYLES = styles();
+function onlyIn(...ids) { return ids.includes(STYLE) ? {} : { skip: `${ids.join(', ')} only; this run draws ${STYLE}` }; }
 
 function loadMap(name) {
   const file = EXAMPLES.includes(name) ? path.join(__dirname, '..', '..', 'examples', name, 'repo_map.json') : path.join(__dirname, 'maps', name + '.json');
@@ -25,8 +32,9 @@ function loadMap(name) {
 function pageFor(name, opts = {}) {
   fs.mkdirSync(PAGES, { recursive: true });
   const map = opts.map || loadMap(name);
-  const file = path.join(PAGES, (opts.tag || name) + '.html');
-  fs.writeFileSync(file, assemble(map, { noThree: !!opts.noThree }));
+  const style = opts.style || STYLE;
+  const file = path.join(PAGES, (opts.tag || name) + (style === DEFAULT_STYLE ? '' : '.' + style) + '.html');
+  fs.writeFileSync(file, assemble(map, { noThree: !!opts.noThree, style }));
   return file;
 }
 
@@ -99,4 +107,4 @@ async function screenOf(page, p) {
 
 function boxesOverlap(a, b) { return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]; }
 
-module.exports = { MAPS, EXAMPLES, THEMES, RENDERERS, loadMap, pageFor, launch, open, settled, hook, setHash, shot, emptySpot, screenOf, boxesOverlap, OUT };
+module.exports = { MAPS, EXAMPLES, THEMES, RENDERERS, STYLE, STYLES, onlyIn, loadMap, pageFor, launch, open, settled, hook, setHash, shot, emptySpot, screenOf, boxesOverlap, OUT };

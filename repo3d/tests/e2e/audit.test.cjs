@@ -7,7 +7,8 @@ const path = require('node:path');
 const H = require('./harness.cjs');
 
 const DIR = path.join(__dirname, '..', '..', 'src', 'repo3d', 'templates');
-const FILES = ['engine.js', 'style.js', 'studio.css', 'card.html'];
+const STYLE_FILES = fs.readdirSync(path.join(DIR, 'styles')).filter((f) => /\.(js|card\.css)$/.test(f)).sort().map((f) => 'styles/' + f);
+const FILES = ['engine.js', 'studio.css', 'card.html'].concat(STYLE_FILES);
 const read = (f) => fs.readFileSync(path.join(DIR, f), 'utf8');
 
 const BANNED = [
@@ -28,11 +29,12 @@ for (const f of FILES) {
   });
 }
 
-test('audit: the engine knows no colours, and only style.js registers a look', () => {
+test('audit: the engine knows no colours, and every style registers a look', () => {
   const src = read('engine.js');
   assert.ok(!/#[0-9a-f]{3,8}\b(?![-\w])/i.test(src.replace(/'#'|"#"/g, '')), 'a hex colour in engine.js');
   assert.ok(!/rgba?\(/.test(src), 'an rgb() colour in engine.js');
-  assert.ok(/R3\.style\(/.test(read('style.js')));
+  for (const f of STYLE_FILES.filter((f) => f.endsWith('.js'))) assert.ok(/R3\.style\(/.test(read(f)), f + ' registers no style');
+  assert.ok(!/R3\.style\(/.test(src), 'the engine registers a style');
 });
 
 test('the footprint table matches the measured geometry', async () => {

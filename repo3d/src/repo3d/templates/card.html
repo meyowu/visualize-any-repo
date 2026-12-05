@@ -8,20 +8,9 @@
 <style>
 /* The card: a static summary of a repository map in the flat view's language (PROMPT.md 7.9 and 8.9).
    A shelf per layer, a flat raised key per part, one riser per bus with its kind and count, at rest.
-   It is complete in itself: these tokens repeat the studio's, and nothing is loaded from anywhere. */
-:root {
-  color-scheme: light dark;
-  --base: #e4e8ee; --ink: #39445d; --ink2: #5a667e; --accent: #3257c7; --wire: #77849e; --static: #a3adc0;
-  --signal: #f0824f; --shadow: #c3c8d1; --highlight: #ffffff;
-  --font: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", "Segoe UI", system-ui, sans-serif;
-  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
-  --raised: 6px 6px 14px var(--shadow), -6px -6px 14px var(--highlight);
-  --pressed: inset 3px 3px 6px var(--shadow), inset -3px -3px 6px var(--highlight);
-}
-@media (prefers-color-scheme: dark) {
-  :root { --base: #2b2e35; --ink: #e1e6ef; --ink2: #a0a9bb; --accent: #8fb0ff; --wire: #7c869a; --static: #555d6c;
-    --signal: #ff9a6b; --shadow: #1c1e23; --highlight: #3a3e47; }
-}
+   It is complete in itself: nothing is loaded from anywhere. The skin of the chosen style (its colour
+   tokens for both schemes, its fonts and how a key stands off its shelf) is inlined at the marker at the
+   end of this sheet, from styles/<style>.card.css, so it may override any rule above it. */
 * { box-sizing: border-box; }
 html, body { margin: 0; background: var(--base); color: var(--ink); font: 14px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
 .card { max-width: 1100px; margin: 0 auto; padding: 22px 20px 18px; overflow: hidden; }
@@ -65,6 +54,7 @@ html, body { margin: 0; background: var(--base); color: var(--ink); font: 14px/1
 .legend ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink2); }
 .legend li { display: inline-flex; align-items: center; gap: 6px; }
 .legend svg { width: 26px; height: 8px; }
+/*__CARD_CSS__*/
 </style>
 </head>
 <body>

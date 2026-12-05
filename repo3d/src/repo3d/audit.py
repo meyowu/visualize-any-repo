@@ -10,7 +10,19 @@ from __future__ import annotations
 import os
 import re
 
-AUDITED_FILES = ("shell.html", "studio.css", "engine.js", "style.js", "card.html")
+SHARED_FILES = ("shell.html", "studio.css", "engine.js", "card.html")
+STYLE_SUFFIXES = (".js", ".card.css")
+
+
+def audited_files(templates_dir: str) -> list[str]:
+    """Every first-party template file: the shared ones and each style's two files."""
+    names = list(SHARED_FILES)
+    try:
+        names += sorted(f"styles/{n}" for n in os.listdir(os.path.join(templates_dir, "styles"))
+                        if n.endswith(STYLE_SUFFIXES))
+    except OSError:
+        pass
+    return names
 ALLOWED_URLS = ("http://www.w3.org/2000/svg", "http://www.w3.org/1999/xhtml")
 
 # (code suffix, what it is, regex)
@@ -66,10 +78,11 @@ def _finding(name, line, code, what) -> dict:
             "message": f"{what} in first-party template code ({name}, line {line})", "hint": hint}
 
 
-def audit_templates(templates_dir: str, names=AUDITED_FILES) -> list[dict]:
+def audit_templates(templates_dir: str, names=None) -> list[dict]:
+    """Audit the named files (paths relative to templates_dir, with `/`), or every template file."""
     findings = []
-    for name in names:
-        path = os.path.join(templates_dir, name)
+    for name in (audited_files(templates_dir) if names is None else names):
+        path = os.path.join(templates_dir, *name.split("/"))
         if not os.path.isfile(path):
             continue
         with open(path, encoding="utf-8") as fh:

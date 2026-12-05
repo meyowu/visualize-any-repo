@@ -21,7 +21,7 @@ function build(name) {
   const dir = path.join(OUT, name), src = path.join(OUT, name + '.json');
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(src, JSON.stringify(H.loadMap(name), null, 1));
-  const r = spawnSync('python3', ['-m', 'repo3d', 'build', src, '--card', '--out', dir], { cwd: ROOT, env: { ...process.env, PYTHONPATH: path.join(ROOT, 'src') }, encoding: 'utf8' });
+  const r = spawnSync('python3', ['-m', 'repo3d', 'build', src, '--card', '--style', H.STYLE, '--out', dir], { cwd: ROOT, env: { ...process.env, PYTHONPATH: path.join(ROOT, 'src') }, encoding: 'utf8' });
   const res = JSON.parse(r.stdout);
   assert.equal(res.ok, true, `${name}: ${JSON.stringify(res.errors)}`);
   return res.outputs;

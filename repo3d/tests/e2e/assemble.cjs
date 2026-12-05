@@ -1,5 +1,5 @@
-// Dev assembler: follows the Template contract of docs/schema.md until `repo3d build` exists.
-// node tests/e2e/assemble.cjs <map.json> [out.html] [--no-three]
+// Dev assembler: follows the Template contract of docs/schema.md, as `repo3d build` does, without Python.
+// node tests/e2e/assemble.cjs <map.json> [out.html] [--no-three] [--style=<id>]
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
@@ -28,8 +28,17 @@ const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').re
 const script = (s) => s.replace(/<\/script/gi, '<\\/script');
 const read = (f) => fs.readFileSync(f, 'utf8');
 
+const DEFAULT_STYLE = 'neumorph';
+/* the styles offered: every templates/styles/<id>.js, default first */
+function styles() {
+  const ids = fs.readdirSync(path.join(TPL, 'styles')).filter((f) => /^[a-z][a-z0-9-]*\.js$/.test(f)).map((f) => f.slice(0, -3)).sort();
+  return ids.sort((a, b) => (b === DEFAULT_STYLE) - (a === DEFAULT_STYLE));
+}
+
 function assemble(map, opts = {}) {
   const repo = map.repo || {};
+  const style = opts.style || DEFAULT_STYLE;
+  if (!styles().includes(style)) throw new Error(`there is no style '${style}'; offered: ${styles().join(', ')}`);
   const parts = {
     __LANG__: escHtml(repo.lang || 'en'),
     __TITLE__: escHtml((repo.name || 'repository') + ' · repo3d'),
@@ -37,20 +46,21 @@ function assemble(map, opts = {}) {
     __REPO_MAP__: mapJson(map),
     '/*__THREE__*/': opts.noThree ? '' : script(read(THREE_JS)),
     '/*__ENGINE__*/': script(read(path.join(TPL, 'engine.js'))),
-    '/*__STYLE__*/': script(read(path.join(TPL, 'style.js')))
+    '/*__STYLE__*/': script(read(path.join(TPL, 'styles', style + '.js')))
   };
   // one pass over the shell, so text inside an inlined file is never taken for a marker
   const re = /__LANG__|__TITLE__|\/\*__CSS__\*\/|__REPO_MAP__|\/\*__THREE__\*\/|\/\*__ENGINE__\*\/|\/\*__STYLE__\*\//g;
   return read(path.join(TPL, 'shell.html')).replace(re, (m) => parts[m]);
 }
 
-module.exports = { assemble, mapJson };
+module.exports = { assemble, mapJson, styles, DEFAULT_STYLE };
 
 if (require.main === module) {
   const args = process.argv.slice(2);
   const noThree = args.includes('--no-three');
+  const style = (args.find((a) => a.startsWith('--style=')) || '').slice(8) || undefined;
   const [mapFile, outFile] = args.filter((a) => !a.startsWith('--'));
-  const html = assemble(JSON.parse(read(mapFile)), { noThree });
+  const html = assemble(JSON.parse(read(mapFile)), { noThree, style });
   const dest = outFile || path.join(__dirname, 'out', path.basename(mapFile, '.json') + '.repo3d.html');
   fs.mkdirSync(path.dirname(dest), { recursive: true });
   fs.writeFileSync(dest, html);

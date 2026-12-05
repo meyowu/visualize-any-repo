@@ -332,13 +332,73 @@ def test_fixture_templates_pass_the_audit():
 
 
 # ---------------------------------------------------------------------------------------------
+# Styles: the look is chosen at build time; the map and the shared templates are the same
+
+def test_styles_offered_are_the_style_files_present_default_first(tpl):
+    assert build.available_styles(TEMPLATES) == ["neumorph", "plain"]
+    (tpl / "styles" / "zebra.js").write_text("var z = 1;\n", encoding="utf-8")
+    (tpl / "styles" / "Not A Style.js").write_text("var z = 1;\n", encoding="utf-8")
+    assert build.available_styles(str(tpl)) == ["neumorph", "plain", "zebra"]
+    assert build.available_styles(str(tpl / "nope")) == []
+
+
+def test_default_style_is_neumorph(tmp_path):
+    res = do_build(load_map("minimal.json"), tmp_path, card=True)
+    assert res["outputs"]["style"] == build.DEFAULT_STYLE == "neumorph"
+    assert "palette: [" in read(res["outputs"]["html"])
+    assert "--base: #eef;" in read(res["outputs"]["card"])
+
+
+def test_style_picks_its_page_script_and_card_skin(tmp_path):
+    res = do_build(load_map("minimal.json"), tmp_path, card=True, style="plain")
+    page, card = read(res["outputs"]["html"]), read(res["outputs"]["card"])
+    assert res["outputs"]["style"] == "plain"
+    assert 'id: "plain"' in page and "palette: [" not in page
+    assert "--base: #fff;" in card and "--base: #eef;" not in card
+    for marker in build.CARD_MARKERS:
+        assert marker not in card
+    assert embedded_map(page) == embedded_map(card) == load_map("minimal.json")
+
+
+def test_unknown_style_is_a_usage_error_naming_the_styles(tmp_path):
+    with pytest.raises(build.BuildError) as exc:
+        do_build(load_map("minimal.json"), tmp_path, style="baroque")
+    assert errcodes(exc) == ["build.style_unknown"] and exc.value.usage
+    assert "neumorph, plain" in exc.value.errors[0]["hint"]
+    assert not os.listdir(tmp_path)
+
+
+def test_a_style_without_its_card_skin_cannot_build_a_card(tmp_path, tpl):
+    (tpl / "styles" / "plain.card.css").unlink()
+    do_build(load_map("minimal.json"), tmp_path / "a", templates_dir=str(tpl), style="plain")
+    with pytest.raises(build.BuildError) as exc:
+        do_build(load_map("minimal.json"), tmp_path / "b", templates_dir=str(tpl), style="plain", card=True)
+    assert errcodes(exc) == ["build.template_missing"]
+
+
+def test_audit_covers_every_style_and_build_audits_what_it_inlines(tmp_path, tpl):
+    (tpl / "styles" / "plain.js").write_text("el.innerHTML = x;\n", encoding="utf-8")
+    assert [(f["code"], f["path"]) for f in audit.audit_templates(str(tpl))] == [("audit.inner_html", "templates/styles/plain.js:1")]
+    do_build(load_map("minimal.json"), tmp_path / "a", templates_dir=str(tpl))
+    with pytest.raises(build.BuildError) as exc:
+        do_build(load_map("minimal.json"), tmp_path / "b", templates_dir=str(tpl), style="plain")
+    assert errcodes(exc) == ["audit.inner_html"]
+
+
+# ---------------------------------------------------------------------------------------------
 # The packaged templates (owned by the studio author)
 
-def test_sample_builds_with_packaged_templates(tmp_path):
+def test_packaged_templates_offer_neumorph_first():
+    assert build.available_styles()[0] == "neumorph"
+
+
+@pytest.mark.parametrize("style", build.available_styles())
+def test_sample_builds_with_packaged_templates(tmp_path, style):
     """If this fails only because the studio templates are mid-edit, that is the studio's to fix;
     do not weaken the checks here."""
     assert audit.audit_templates(build.TEMPLATES_DIR) == []
-    res = build.build(load_map("sample.json"), str(tmp_path), card=True)
+    res = build.build(load_map("sample.json"), str(tmp_path), card=True, style=style)
+    assert res["outputs"]["style"] == style
     for key, markers in (("html", build.SHELL_MARKERS), ("card", build.CARD_MARKERS)):
         page = read(res["outputs"][key])
         for marker in markers:
@@ -372,6 +432,16 @@ def test_cli_build_failures(tmp_path, tpl):
     assert code == 2
     code, out, _ = run_cli("build", str(tmp_path / "missing.json"))
     assert code == 2
+    code, out, _ = run_cli("build", os.path.join(MAPS, "minimal.json"), "--templates", TEMPLATES, "--style", "baroque")
+    assert code == 2 and out["errors"][0]["code"] == "build.style_unknown"
+
+
+def test_cli_build_style(tmp_path):
+    code, out, err = run_cli("build", os.path.join(MAPS, "minimal.json"), "--out", str(tmp_path),
+                             "--templates", TEMPLATES, "--style", "plain", "--no-three")
+    assert code == 0 and out["outputs"]["style"] == "plain"
+    assert 'id: "plain"' in read(out["outputs"]["html"])
+    assert "plain style" in err
 
 
 def test_cli_build_with_packaged_templates(tmp_path):

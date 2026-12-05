@@ -1,0 +1,15 @@
+/* Neumorph card skin (PROMPT.md 8.9): the studio's tokens, repeated so the card is complete in itself
+   (tests/e2e/tokens.test.cjs keeps the two copies equal). One material, raised or pressed. */
+:root {
+  color-scheme: light dark;
+  --base: #e4e8ee; --ink: #39445d; --ink2: #5a667e; --accent: #3257c7; --wire: #77849e; --static: #a3adc0;
+  --signal: #f0824f; --shadow: #c3c8d1; --highlight: #ffffff;
+  --font: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --raised: 6px 6px 14px var(--shadow), -6px -6px 14px var(--highlight);
+  --pressed: inset 3px 3px 6px var(--shadow), inset -3px -3px 6px var(--highlight);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --base: #2b2e35; --ink: #e1e6ef; --ink2: #a0a9bb; --accent: #8fb0ff; --wire: #7c869a; --static: #555d6c;
+    --signal: #ff9a6b; --shadow: #1c1e23; --highlight: #3a3e47; }
+}

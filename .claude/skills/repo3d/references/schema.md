@@ -217,6 +217,11 @@ every `static` edge on each run and touches no other edge.
 `build` assembles one HTML file from the files in `src/repo3d/templates/` and the pinned bundle in
 `src/repo3d/vendor/three/`. It replaces markers and does nothing else to template text.
 
+The look is a style, chosen with `build --style <id>` (default `neumorph`). A style is two files:
+`styles/<id>.js` for the studio and `styles/<id>.card.css` for the card's skin. The styles offered are
+the `styles/*.js` files present; `build --help` lists them. The other templates are shared, and the map
+is the same whichever style draws it.
+
 | Marker | In | Replaced by |
 |---|---|---|
 | `__LANG__` | `shell.html`, `card.html` | `repo.lang`, default `en` |
@@ -225,7 +230,8 @@ every `static` edge on each run and touches no other edge.
 | `__REPO_MAP__` | `shell.html`, `card.html` | the map as JSON with sorted keys, with `<`, `>`, `&`, U+2028 and U+2029 written as `\u003c`, `\u003e`, `\u0026`, `\u2028`, `\u2029` |
 | `/*__THREE__*/` | `shell.html` | the vendored three.js bundle, after its SHA-256 has been checked; the empty string with `build --no-three` |
 | `/*__ENGINE__*/` | `shell.html` | `engine.js` |
-| `/*__STYLE__*/` | `shell.html` | `style.js` |
+| `/*__STYLE__*/` | `shell.html` | `styles/<id>.js` of the chosen style |
+| `/*__CARD_CSS__*/` | `card.html` | `styles/<id>.card.css` of the chosen style, at the end of the card's `<style>` so it may override any rule above it |
 
 - The map sits in `<script type="application/json" id="repo-map">`. The studio reads it with
   `JSON.parse(document.getElementById('repo-map').textContent)` and never from anywhere else.
@@ -237,14 +243,15 @@ every `static` edge on each run and touches no other edge.
   three.js.
 - Output names: `<slug>.repo3d.html` and, with `--card`, `<slug>.card.html`, where `<slug>` is
   `repo.name` lower-cased with every run of characters outside `[a-z0-9]` turned into one hyphen.
-- The source audit of `PROMPT.md` §6 runs over `shell.html`, `studio.css`, `engine.js`, `style.js` and
-  `card.html`. The vendored bundle is pinned by hash and not audited.
+- The source audit of `PROMPT.md` §6 runs over `shell.html`, `studio.css`, `engine.js`, `card.html` and
+  every style's two files. The vendored bundle is pinned by hash and not audited.
 
 ## What `build` checks besides the markers
 
 - The map passes validation without `--root` (shape, budgets, structure, credentials). Grounding is
   `validate`'s job; `build` never reads the repository.
-- The source audit of `PROMPT.md` §6 over the five template files. A finding is an error
+- The style exists (`build.style_unknown`, exit 2; the hint lists the styles offered).
+- The source audit of `PROMPT.md` §6 over the template files the output is built from. A finding is an error
   `audit.<construct>` whose `path` is `templates/<file>:<line>`: `audit.url` (any `scheme://` URL other
   than `http://www.w3.org/2000/svg` and `http://www.w3.org/1999/xhtml`), `audit.protocol_relative`,
   `audit.import` (`@import`), `audit.fetch`, `audit.xhr`, `audit.websocket`, `audit.eventsource`,
@@ -253,7 +260,7 @@ every `static` edge on each run and touches no other edge.
   `audit.outer_html`, `audit.insert_adjacent_html`, `audit.document_write`, `audit.math_random`. The
   audit reads template text as it is, comments included.
 - `shell.html` carries every marker of the contract above and the exact `<meta>` content security
-  policy; with `--card`, so does `card.html` for its three markers (`build.marker_missing`,
+  policy; with `--card`, so does `card.html` for its four markers (`build.marker_missing`,
   `build.csp_missing`).
 - The SHA-256 of `vendor/three/three.r170.iife.min.js` equals the pin in its `.sha256` file
   (`build.vendor_hash`, `build.vendor_missing`); skipped with `--no-three`.
@@ -327,7 +334,7 @@ against the suggested order and becomes a `lint.inversion` if the map keeps that
 | `ground.path_empty` | A `paths[]` entry owns no listed file |
 | `ground.coverage` | Less than 90 % of source files are owned or declared unmapped |
 | `drift.derived` | (`check`) the derived fields no longer match the code |
-| `build.*` | `marker_missing`, `csp_missing`, `template_missing`, `vendor_hash`, `vendor_missing`, `too_large`, `card_too_large`, `write_failed` |
+| `build.*` | `style_unknown`, `marker_missing`, `csp_missing`, `template_missing`, `vendor_hash`, `vendor_missing`, `too_large`, `card_too_large`, `write_failed` |
 | `audit.*` | A banned construct in first-party template code (list above) |
 | `usage`, `io` | Exit code 2: the command line or a path is wrong |
 

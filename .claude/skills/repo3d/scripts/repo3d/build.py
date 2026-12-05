@@ -3,6 +3,10 @@
 The template contract (docs/schema.md) is the whole interface: build replaces markers and does
 nothing else to template text. It refuses a map that fails validation, a template that fails the
 source audit or lacks the content security policy, and a vendored bundle whose hash does not match.
+
+The look is one of several styles, each two files under templates/styles/: `<id>.js` for the studio and
+`<id>.card.css` for the card's skin. Neumorph is the default. A style never learns about a repository;
+the map is the same whichever style draws it.
 """
 from __future__ import annotations
 
@@ -16,6 +20,9 @@ from . import audit, schema
 
 PACKAGE_DIR = os.path.dirname(os.path.abspath(__file__))
 TEMPLATES_DIR = os.path.join(PACKAGE_DIR, "templates")
+STYLES = "styles"
+DEFAULT_STYLE = "neumorph"
+STYLE_ID = re.compile(r"[a-z][a-z0-9-]{0,31}")
 VENDOR_DIR = os.path.join(PACKAGE_DIR, "vendor", "three")
 THREE_BUNDLE = "three.r170.iife.min.js"
 CSP = ("default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
@@ -25,7 +32,7 @@ MAX_HTML_BYTES = int(2.5 * 1024 * 1024)
 MAX_CARD_BYTES = 150 * 1024
 
 SHELL_MARKERS = ("__LANG__", "__TITLE__", "/*__CSS__*/", "__REPO_MAP__", "/*__THREE__*/", "/*__ENGINE__*/", "/*__STYLE__*/")
-CARD_MARKERS = ("__LANG__", "__TITLE__", "__REPO_MAP__")
+CARD_MARKERS = ("__LANG__", "__TITLE__", "__REPO_MAP__", "/*__CARD_CSS__*/")
 
 
 class BuildError(Exception):
@@ -59,6 +66,20 @@ def script_text(js: str) -> str:
 
 def style_text(css: str) -> str:
     return re.sub(r"</(style)", r"<\\/\1", css, flags=re.I)
+
+
+def available_styles(templates_dir: str = TEMPLATES_DIR) -> list[str]:
+    """The styles a templates directory offers: every `styles/<id>.js`, sorted, default first."""
+    try:
+        names = os.listdir(os.path.join(templates_dir, STYLES))
+    except OSError:
+        return []
+    ids = sorted(n[:-3] for n in names if n.endswith(".js") and STYLE_ID.fullmatch(n[:-3]))
+    return sorted(ids, key=lambda s: s != DEFAULT_STYLE)
+
+
+def style_files(style: str, card: bool) -> tuple[str, ...]:
+    return (f"{STYLES}/{style}.js",) + ((f"{STYLES}/{style}.card.css",) if card else ())
 
 
 def _read(path: str) -> str:
@@ -106,20 +127,25 @@ def _check_template(name: str, text: str, markers) -> list[dict]:
 
 
 def build(doc: dict, out_dir: str = ".", *, templates_dir: str = TEMPLATES_DIR, vendor_dir: str = VENDOR_DIR,
-          no_three: bool = False, card: bool = False) -> dict:
-    """Write `<slug>.repo3d.html` (and `<slug>.card.html` with `card`). Returns
+          no_three: bool = False, card: bool = False, style: str = DEFAULT_STYLE) -> dict:
+    """Write `<slug>.repo3d.html` (and `<slug>.card.html` with `card`) in the given style. Returns
     {"outputs": {...}, "warnings": [...]}. Raises BuildError."""
+    offered = available_styles(templates_dir)
+    if style not in offered:
+        raise BuildError([_err("build.style_unknown", "--style", f"there is no style '{style}'",
+                               "Choose one of: " + (", ".join(offered) or "(none found)") + ".")], usage=True)
     report = schema.validate(doc)
     if not report.ok:
         raise BuildError(report.errors)
-    names = ("shell.html", "studio.css", "engine.js", "style.js") + (("card.html",) if card else ())
+    names = ("shell.html", "studio.css", "engine.js") + (("card.html",) if card else ()) + style_files(style, card)
     try:
-        parts = {n: _read(os.path.join(templates_dir, n)) for n in names}
+        parts = {n: _read(os.path.join(templates_dir, *n.split("/"))) for n in names}
     except OSError as exc:
         raise BuildError([_err("build.template_missing", "templates", f"cannot read template: {exc.filename}",
-                               "Point --templates at a directory holding shell.html, studio.css, engine.js, style.js and card.html.")],
+                               "Point --templates at a directory holding shell.html, studio.css, engine.js, card.html "
+                               "and styles/<style>.js with styles/<style>.card.css.")],
                          usage=True)
-    errors = audit.audit_templates(templates_dir, [n for n in audit.AUDITED_FILES if n in parts])
+    errors = audit.audit_templates(templates_dir, list(parts))
     errors += _check_template("shell.html", parts["shell.html"], SHELL_MARKERS)
     if card:
         errors += _check_template("card.html", parts["card.html"], CARD_MARKERS)
@@ -139,9 +165,9 @@ def build(doc: dict, out_dir: str = ".", *, templates_dir: str = TEMPLATES_DIR, 
         "/*__CSS__*/": style_text(parts["studio.css"]),
         "/*__THREE__*/": three,
         "/*__ENGINE__*/": script_text(parts["engine.js"]),
-        "/*__STYLE__*/": script_text(parts["style.js"]),
+        "/*__STYLE__*/": script_text(parts[f"{STYLES}/{style}.js"]),
     })
-    outputs = {}
+    outputs = {"style": style}
     s = slug(name)
     data = page.encode("utf-8")
     if len(data) > MAX_HTML_BYTES:
@@ -149,7 +175,8 @@ def build(doc: dict, out_dir: str = ".", *, templates_dir: str = TEMPLATES_DIR, 
                                "Shrink the map (fewer links, shorter text); the template and bundle are fixed.")])
     pages = [(f"{s}.repo3d.html", data, "html")]
     if card:
-        card_data = _substitute(parts["card.html"], common).encode("utf-8")
+        card_data = _substitute(parts["card.html"], {
+            **common, "/*__CARD_CSS__*/": style_text(parts[f"{STYLES}/{style}.card.css"])}).encode("utf-8")
         if len(card_data) > MAX_CARD_BYTES:
             raise BuildError([_err("build.card_too_large", "$", f"the card is {len(card_data)} bytes; the limit is {MAX_CARD_BYTES}",
                                    "Shrink the map; the card embeds it whole.")])

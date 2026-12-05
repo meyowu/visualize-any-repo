@@ -138,12 +138,12 @@ def cmd_build(a) -> tuple[dict, int]:
     templates = a.templates or buildmod.TEMPLATES_DIR
     if not os.path.isdir(templates):
         raise UsageError(f"--templates is not a directory: {templates}")
-    _progress(f"building {a.map}")
+    _progress(f"building {a.map} in the {a.style} style")
     try:
-        res = buildmod.build(doc, a.out, templates_dir=templates, no_three=a.no_three, card=a.card)
+        res = buildmod.build(doc, a.out, templates_dir=templates, no_three=a.no_three, card=a.card, style=a.style)
     except buildmod.BuildError as exc:
         return _result("build", False, errors=exc.errors), (EXIT_USAGE if exc.usage else EXIT_INVALID)
-    _progress("wrote " + ", ".join(v for k, v in res["outputs"].items() if not k.endswith("_bytes")))
+    _progress("wrote " + ", ".join(v for k, v in res["outputs"].items() if k in ("html", "card")))
     return _result("build", True, res["outputs"], res["warnings"]), EXIT_OK
 
 
@@ -181,6 +181,8 @@ def make_parser() -> argparse.ArgumentParser:
     b.add_argument("--out", default=".", help="output directory")
     b.add_argument("--no-three", action="store_true", help="omit three.js; the page starts in the flat SVG view")
     b.add_argument("--card", action="store_true", help="also write <slug>.card.html")
+    b.add_argument("--style", default=buildmod.DEFAULT_STYLE, metavar="STYLE",
+                   help="the look: " + ", ".join(buildmod.available_styles()) + f" (default {buildmod.DEFAULT_STYLE})")
     b.add_argument("--templates", default=None, help=argparse.SUPPRESS)
     b.set_defaults(func=cmd_build)
     return p

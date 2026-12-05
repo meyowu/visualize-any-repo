@@ -1,5 +1,6 @@
-// The card must be complete in itself, so it carries its own copy of the colour tokens and the role
-// glyphs (PROMPT.md section 8). This test keeps that copy equal to the style's. No browser needed.
+// The card must be complete in itself, so it carries its own copy of the colour tokens (in the style's
+// card skin) and the role glyphs (PROMPT.md section 8). This test keeps those copies equal to Neumorph's.
+// No browser needed.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert');
@@ -7,7 +8,8 @@ const fs = require('node:fs');
 const path = require('node:path');
 
 const TPL = path.join(__dirname, '..', '..', 'src', 'repo3d', 'templates');
-const style = fs.readFileSync(path.join(TPL, 'style.js'), 'utf8');
+const style = fs.readFileSync(path.join(TPL, 'styles', 'neumorph.js'), 'utf8');
+const skin = fs.readFileSync(path.join(TPL, 'styles', 'neumorph.card.css'), 'utf8');
 const card = fs.readFileSync(path.join(TPL, 'card.html'), 'utf8');
 
 function block(text, start) {
@@ -39,10 +41,10 @@ function cardTokens(css) {
 const PAIRS = { base: 'base', ink: 'ink', ink2: 'ink2', accent: 'accentChrome', wire: 'wire', 'static': 'static', signal: 'signal', shadow: 'shadow', highlight: 'highlight' };
 
 test('the card carries the same colour tokens as the style, in both themes', () => {
-  const light = cardTokens(block(card, ':root {'));
-  const darkAt = card.indexOf('@media (prefers-color-scheme: dark)');
-  assert.ok(darkAt >= 0, 'the card has no dark scheme');
-  const dark = cardTokens(block(card.slice(darkAt), ':root {'));
+  const light = cardTokens(block(skin, ':root {'));
+  const darkAt = skin.indexOf('@media (prefers-color-scheme: dark)');
+  assert.ok(darkAt >= 0, 'the card skin has no dark scheme');
+  const dark = cardTokens(block(skin.slice(darkAt), ':root {'));
   for (const [theme, got] of [['light', light], ['dark', dark]]) {
     const want = styleTokens(theme);
     for (const [cv, st] of Object.entries(PAIRS)) {

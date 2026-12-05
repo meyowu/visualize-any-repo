@@ -606,8 +606,9 @@ def test_docs_template_contract_lists_the_markers_build_uses():
     text = _docs()
     section = text.split("## Template contract", 1)[1].split("\n## ", 1)[0]
     table = re.findall(r"^\| `([^`]+)` \| ([^|]+) \|", section, re.M)
-    markers = {m for m, _ in table}
-    assert markers == set(build.SHELL_MARKERS)
+    assert {m for m, _ in table} == set(build.SHELL_MARKERS) | set(build.CARD_MARKERS)
+    in_shell = {m for m, where in table if "shell.html" in where}
+    assert in_shell == set(build.SHELL_MARKERS)
     in_card = {m for m, where in table if "card.html" in where}
     assert in_card == set(build.CARD_MARKERS)
     assert build.CSP.split(";")[0] in text or "§6" in section
