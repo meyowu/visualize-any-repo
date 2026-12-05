@@ -6,7 +6,7 @@ import os
 
 import pytest
 
-from conftest import ARCHETYPES, git, git_init, run_cli
+from conftest import ARCHETYPES, git, run_cli
 from repo3d import extractors as X
 from repo3d import scan, yamlish
 from repo3d.textutil import dumps_sorted
@@ -176,15 +176,15 @@ def test_parse_nx_project_and_lerna():
 
 def test_parse_setup_cfg_and_setup_py():
     cfg = X.parse_setup_cfg("setup.cfg", "[metadata]\nname = tool\n\n[options]\ninstall_requires =\n    requests>=2\n    click\n")
-    assert cfg.name == "tool" and {n for n, _ in cfg.externals} >= {"requests", "click"}
+    assert cfg.name == "tool" and {d.ref for d in cfg.deps} >= {"requests", "click"}
     py = X.parse_setup_py("setup.py", "from setuptools import setup\nsetup(name='tool', install_requires=['attrs'])\n")
     assert py.name == "tool"
 
 
 def test_parse_gemfile():
     m = X.parse_gemfile("Gemfile", "source 'https://rubygems.org'\ngem 'rails'\ngroup :test do\n  gem 'rspec'\nend\ngem 'core', path: 'libs/core'\n")
-    ext = dict(m.externals)
-    assert ext.get("rails") is False and ext.get("rspec") is True
+    deps = {d.ref: d.test for d in m.deps if d.how == "name"}
+    assert deps.get("rails") is False and deps.get("rspec") is True
     assert any(d.how == "path" and d.ref.endswith("libs/core") for d in m.deps)
 
 
@@ -323,9 +323,9 @@ def test_scope(shared_copies):
 def test_files_from(shared_copies, tmp_path):
     root = shared_copies("cli")
     lst = tmp_path / "list.txt"
-    lst.write_text("src/tidy/cli.py\nsrc/tidy/core/rules.py\nmissing.py\n../escape.py\n", encoding="utf-8")
+    lst.write_text("src/tidy/cli.py\nsrc/tidy/core/notes.py\nmissing.py\n../escape.py\n", encoding="utf-8")
     an = scan.analyse(root, files_from=str(lst))
-    assert set(an.files) == {"src/tidy/cli.py", "src/tidy/core/rules.py"}
+    assert set(an.files) == {"src/tidy/cli.py", "src/tidy/core/notes.py"}
     assert any(w["code"] == "scan.files_from_missing" for w in an.warnings)
 
 
@@ -355,15 +355,20 @@ def test_default_bound_is_one_mebibyte():
 
 
 def test_cochange_from_git_history(repo_copy):
+    """Co-change is the fallback tier: commits that touch files no extractor reads (here Haskell)
+    together with other units link those units."""
     root = repo_copy("cli", git_repo=True)
+    os.makedirs(os.path.join(root, "rules"))
     for i in range(3):
-        for rel in ("scripts/release.sh", "src/tidy/core/rules.py"):
+        for rel in ("rules/Engine.hs", "src/tidy/core/notes.py"):
             with open(os.path.join(root, rel), "a") as fh:
-                fh.write(f"# change {i}\n")
-        git(root, "commit", "-q", "-am", f"change {i}")
+                fh.write(f"-- change {i}\n" if rel.endswith(".hs") else f"# change {i}\n")
+        git(root, "add", "-A")
+        git(root, "commit", "-q", "-m", f"change {i}")
     doc = scan.scan(root)
-    pairs = {tuple(sorted((c["a"], c["b"]))) for c in doc["cochange"]}
-    assert ("scripts", "src/tidy/core") in pairs
+    pairs = {tuple(c["units"]): c["commits"] for c in doc["cochange"]}
+    assert pairs.get(("rules", "src/tidy/core")) == 3
+    assert units(doc)["rules"]["tier"] == "cochange"
 
 
 def test_scan_is_deterministic_and_has_no_absolute_paths(repo_copy, tmp_path):

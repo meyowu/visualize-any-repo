@@ -10,7 +10,6 @@ counted in `coverage`, and every truncation is reported.
 from __future__ import annotations
 
 import fnmatch
-import json
 import os
 import posixpath
 import re

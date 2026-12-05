@@ -27,8 +27,9 @@ TEMPLATES = os.path.join(FIXTURES, "templates")
 if SRC not in sys.path:
     sys.path.insert(0, SRC)
 
-# The browser suite is someone else's and needs Playwright; skip collecting it when it is absent.
-collect_ignore = [] if importlib.util.find_spec("playwright") else ["e2e"]
+# Fixture trees hold their own (fake) test files: never collect them. The browser suite is someone
+# else's and needs Playwright; skip collecting it when Playwright is absent.
+collect_ignore = ["fixtures"] + ([] if importlib.util.find_spec("playwright") else ["e2e"])
 
 ARCHETYPES = ("service", "application", "library", "cli", "toolchain", "data-ml", "firmware", "iac",
               "framework", "monorepo", "docs")

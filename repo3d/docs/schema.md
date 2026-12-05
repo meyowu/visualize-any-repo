@@ -222,7 +222,7 @@ every `static` edge on each run and touches no other edge.
 | `__LANG__` | `shell.html`, `card.html` | `repo.lang`, default `en` |
 | `__TITLE__` | `shell.html`, `card.html` | `repo.name` + ` · repo3d`, HTML-escaped |
 | `/*__CSS__*/` | `shell.html` | `studio.css` |
-| `__REPO_MAP__` | `shell.html`, `card.html` | the map as JSON with sorted keys, with `<`, `>`, `&`, U+2028 and U+2029 written as `<`, `>`, `&`, ` `, ` ` |
+| `__REPO_MAP__` | `shell.html`, `card.html` | the map as JSON with sorted keys, with `<`, `>`, `&`, U+2028 and U+2029 written as `\u003c`, `\u003e`, `\u0026`, `\u2028`, `\u2029` |
 | `/*__THREE__*/` | `shell.html` | the vendored three.js bundle, after its SHA-256 has been checked; the empty string with `build --no-three` |
 | `/*__ENGINE__*/` | `shell.html` | `engine.js` |
 | `/*__STYLE__*/` | `shell.html` | `style.js` |

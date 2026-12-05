@@ -7,10 +7,9 @@ static edges. Nothing authored is changed; running it twice changes nothing.
 from __future__ import annotations
 
 import copy
-import posixpath
 
 from . import scan as scanmod
-from .schema import AUTHORED_KINDS, ROLES, norm_dir, owns
+from .schema import AUTHORED_KINDS, norm_dir
 
 MAX_LANGUAGES = 6
 
