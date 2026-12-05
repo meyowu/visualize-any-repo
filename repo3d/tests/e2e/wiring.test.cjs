@@ -3,8 +3,8 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./harness.cjs');
+const G = require('./geom.cjs');
 
-const axes = (a, c) => [0, 1, 2].filter((k) => Math.abs(a[k] - c[k]) > 1e-6);
 function onPolyline(p, route) {
   for (let i = 1; i < route.length; i++) {
     const a = route[i - 1], b = route[i], d = b.map((x, k) => x - a[k]), l2 = d.reduce((s, x) => s + x * x, 0);
@@ -28,6 +28,7 @@ for (const name of ['stress', 'dense'].concat(H.EXAMPLES)) {
         const seats = Object.fromEntries((await H.hook(t.page, 'seating')).map((s) => [s.id, s]));
         const trays = await H.hook(t.page, 'trays');
         const trayIndex = Object.fromEntries(trays.map((tr) => [tr.id, tr.index]));
+        const frame = await H.hook(t.page, 'frame'), axes = (a, c) => G.axesMoved(frame, a, c, G.axisTol(frame));
 
         /* one bus per (upper, lower, kind) and no more; every non-direct link is on the bus of its trays */
         const keys = W.buses.map((b) => b.upper + '|' + b.lower + '|' + b.kind);
@@ -97,10 +98,18 @@ test('clicking a run selects its link, or its bus when it carries several', asyn
   const t = await H.open(browser, 'dense', '');
   try {
     const W = await H.hook(t.page, 'wiring');
+    /* a run's middle: half way along it, so that it lies on the run whether the run is straight or an arc */
+    const middle = (pts) => {
+      const seg = pts.slice(1).map((p, i) => Math.hypot(...p.map((x, k) => x - pts[i][k])));
+      let d = seg.reduce((s, x) => s + x, 0) / 2, i = 0;
+      while (i < seg.length - 1 && d > seg[i]) d -= seg[i++];
+      const t = seg[i] ? d / seg[i] : 0;
+      return pts[i].map((x, k) => x + (pts[i + 1][k] - x) * t);
+    };
     const visible = async (r) => {
       const a = await t.page.evaluate((p) => window.__r3d.project(p), r.pts[0]);
       const b = await t.page.evaluate((p) => window.__r3d.project(p), r.pts[r.pts.length - 1]);
-      const m = [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2];
+      const m = await t.page.evaluate((p) => window.__r3d.project(p), middle(r.pts));
       const top = await t.page.evaluate(([x, y]) => { const c = document.querySelector('canvas').getBoundingClientRect(); const e = document.elementFromPoint(c.left + x, c.top + y); return e && e.tagName; }, m);
       return top === 'CANVAS' && Math.hypot(a[0] - b[0], a[1] - b[1]) > 30 ? m : null;
     };

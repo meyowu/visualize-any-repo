@@ -2,7 +2,8 @@
 
 The studies that led to repo3d's look, kept for the record. Neumorph (number 54 of the hundred styles in
 [`ui-styles.html`](ui-styles.html)) was chosen; Appendix B of [`../PROMPT.md`](../PROMPT.md) records what
-was tried and dropped on the way.
+was tried and dropped on the way. Atelier was later built as a second style of the real tool
+(`repo3d build --style atelier`); §8A of the prompt records how it departs from the preview below.
 
 ![Neumorph: the web SaaS sample as a stack of soft trays wired with shared rails and risers](shots/neumorph.jpg)
 

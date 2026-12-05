@@ -30,6 +30,92 @@
     return e;
   }
   function h(tag, attrs) { return fill(document.createElement(tag), attrs, [].slice.call(arguments, 2)); }
+
+  /* ================================================================ shapes on the ground, for the QA hooks
+     A style says what stands where. A footprint is a box {x0, x1, z0, z1}, a disc {x, z, r} or a ring sector
+     {x, z, r0, r1, a0, a1} (angles in radians from +x toward +z, a0 < a1); a solid is a footprint with a height
+     (y0, y1), 'cyl' being a disc with a height. A style that gives none is read as boxes, from the plan's base,
+     well and extent boxes. */
+  var TAU = Math.PI * 2;
+  var boxShape = function (b) { return { kind: 'box', x0: b.x0, x1: b.x1, z0: b.z0, z1: b.z1 }; };
+  var turnFrom = function (a, a0) { return ((a - a0) % TAU + TAU) % TAU; };
+  /* is the footprint `i` inside the footprint `o`, to within e? */
+  function within(o, i, e) {
+    e = e == null ? 1e-6 : e;
+    var ik = i.kind === 'cyl' ? 'disc' : i.kind, ok = o.kind === 'cyl' ? 'disc' : o.kind;
+    if (ok === 'box' && ik === 'box') return i.x0 >= o.x0 - e && i.x1 <= o.x1 + e && i.z0 >= o.z0 - e && i.z1 <= o.z1 + e;
+    if (ok === 'box' && ik === 'disc') return i.x - i.r >= o.x0 - e && i.x + i.r <= o.x1 + e && i.z - i.r >= o.z0 - e && i.z + i.r <= o.z1 + e;
+    if (ok === 'disc' && ik === 'disc') return Math.hypot(i.x - o.x, i.z - o.z) + i.r <= o.r + e;
+    if (ok === 'disc' && ik === 'sector') return Math.hypot(i.x - o.x, i.z - o.z) + i.r1 <= o.r + e;
+    if (ok === 'sector' && ik === 'disc') {
+      var d = Math.hypot(i.x - o.x, i.z - o.z), a = Math.atan2(i.z - o.z, i.x - o.x), half = d > i.r ? Math.asin(i.r / d) : Math.PI;
+      return d - i.r >= o.r0 - e && d + i.r <= o.r1 + e && turnFrom(a - half, o.a0) <= o.a1 - o.a0 + e && turnFrom(a + half, o.a0) <= o.a1 - o.a0 + e &&
+        turnFrom(a, o.a0) <= o.a1 - o.a0 + e;
+    }
+    if (ok === 'sector' && ik === 'sector') {
+      return Math.hypot(i.x - o.x, i.z - o.z) < e && i.r0 >= o.r0 - e && i.r1 <= o.r1 + e && turnFrom(i.a0, o.a0) + (i.a1 - i.a0) <= o.a1 - o.a0 + e;
+    }
+    return false;
+  }
+  /* do two footprints stand apart? */
+  function apart(a, b) {
+    var ak = a.kind === 'cyl' ? 'disc' : a.kind, bk = b.kind === 'cyl' ? 'disc' : b.kind;
+    if (ak === 'disc' && bk === 'disc') return Math.hypot(a.x - b.x, a.z - b.z) >= a.r + b.r - 1e-6;
+    if (ak === 'box' && bk === 'box') return a.x1 <= b.x0 || b.x1 <= a.x0 || a.z1 <= b.z0 || b.z1 <= a.z0;
+    if (ak === 'disc' && bk === 'box') return apart(b, a);
+    if (ak === 'box' && bk === 'disc') return Math.hypot(b.x - clamp(b.x, a.x0, a.x1), b.z - clamp(b.z, a.z0, a.z1)) >= b.r - 1e-6;
+    return false;
+  }
+  /* does the open segment a-c pass through the inside of a solid (shrunk a hair)? */
+  function segHitsBox(a, b, bx) {
+    var t0 = 0, t1 = 1, e = 1e-4;
+    for (var k = 0; k < 3; k++) {
+      var lo = bx[k] + e, hi = bx[k + 3] - e, d = b[k] - a[k];
+      if (Math.abs(d) < 1e-12) { if (a[k] <= lo || a[k] >= hi) return false; continue; }
+      var ta = (lo - a[k]) / d, tb = (hi - a[k]) / d; if (ta > tb) { var tt = ta; ta = tb; tb = tt; }
+      t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 >= t1) return false;
+    }
+    return t1 - t0 > 1e-6;
+  }
+  function segHitsSolid(a, c, sol) {
+    if (sol.kind === 'box') return segHitsBox(a, c, [sol.x0, sol.y0, sol.z0, sol.x1, sol.y1, sol.z1]);
+    var e = 1e-4, t0 = 0, t1 = 1, dy = c[1] - a[1];
+    /* the part of the segment within the solid's height */
+    if (Math.abs(dy) < 1e-12) { if (a[1] <= sol.y0 + e || a[1] >= sol.y1 - e) return false; }
+    else {
+      var ya = (sol.y0 + e - a[1]) / dy, yb = (sol.y1 - e - a[1]) / dy;
+      t0 = Math.max(t0, Math.min(ya, yb)); t1 = Math.min(t1, Math.max(ya, yb)); if (t1 - t0 <= 1e-6) return false;
+    }
+    var px = function (t) { return a[0] + (c[0] - a[0]) * t; }, pz = function (t) { return a[2] + (c[2] - a[2]) * t; };
+    if (sol.kind === 'cyl') {
+      var dx = c[0] - a[0], dz = c[2] - a[2], fx = a[0] - sol.x, fz = a[2] - sol.z, r = sol.r - e;
+      var A = dx * dx + dz * dz, B = 2 * (fx * dx + fz * dz), Cc = fx * fx + fz * fz - r * r;
+      if (A < 1e-18) return Cc < 0;
+      var disc = B * B - 4 * A * Cc; if (disc <= 0) return false;
+      var s = Math.sqrt(disc), u0 = (-B - s) / (2 * A), u1 = (-B + s) / (2 * A);
+      return Math.min(t1, u1) - Math.max(t0, u0) > 1e-6;
+    }
+    if (sol.kind === 'sector') { /* sampled: a sector is drawn low, so only a few segments ever reach its height */
+      for (var i = 0; i <= 64; i++) {
+        var t = t0 + (t1 - t0) * i / 64, x = px(t) - sol.x, z = pz(t) - sol.z, d = Math.hypot(x, z), m = e / Math.max(d, e);
+        if (d > sol.r0 + e && d < sol.r1 - e && turnFrom(Math.atan2(z, x), sol.a0 + m) < sol.a1 - sol.a0 - 2 * m) return true;
+      }
+      return false;
+    }
+    return false;
+  }
+  /* how a step from a to c moves along the scene's three axes: x, y and z, or for a style built around a
+     vertical axis, the turn around it, the height and the distance out from it. Returns which of them change. */
+  function axesMoved(frame, a, c, tol) {
+    if (!frame || frame.kind !== 'cylindrical') return [0, 1, 2].filter(function (k) { return Math.abs(a[k] - c[k]) > tol; });
+    var ra = Math.hypot(a[0] - frame.x, a[2] - frame.z), rc = Math.hypot(c[0] - frame.x, c[2] - frame.z);
+    var turn = Math.abs(((Math.atan2(c[2] - frame.z, c[0] - frame.x) - Math.atan2(a[2] - frame.z, a[0] - frame.x)) % TAU + TAU + Math.PI) % TAU - Math.PI);
+    var out = [];
+    if (turn * Math.max(ra, rc) > tol && Math.min(ra, rc) > tol) out.push(0);
+    if (Math.abs(a[1] - c[1]) > tol) out.push(1);
+    if (Math.abs(ra - rc) > tol) out.push(2);
+    return out;
+  }
   function s(tag, attrs) { return fill(document.createElementNS(SVGNS, tag), attrs, [].slice.call(arguments, 2)); }
   var fmt = function (n) { n = +n || 0; return n >= 1e6 ? (n / 1e6).toFixed(1) + 'M' : n >= 1000 ? (n / 1000).toFixed(n >= 10000 ? 0 : 1) + 'k' : String(n); };
   var ROLE = { 'interface': 'Interface', service: 'Service', library: 'Library', contract: 'Contract', pipeline: 'Pipeline', storage: 'Storage', tooling: 'Tooling', platform: 'Platform' };
@@ -280,6 +366,10 @@
     }
     var surface = renderer ? canvas : flatSvg;
     var flat = { cx: 0, cy: 0, s: 1 };
+    /* the flat view's projection, named by the style: a point of the scene to [across, up, toward the viewer].
+       Without one, the front elevation: x across, y up. */
+    var flatProject = style.camera.flat && style.camera.flat.project, fq = [0, 0, 0];
+    function flatOf(p, out) { if (flatProject) return flatProject(p, out); out[0] = p[0]; out[1] = p[1]; out[2] = p[2]; return out; }
     function buildView() {
       if (handle) handle.dispose();
       if (renderer) { scene = new THREE.Scene(); handle = style.draw({ scene: scene, theme: st.theme }, plan); }
@@ -506,10 +596,10 @@
       if (!points) zoom = Math.min(zoom, CAM.fitMaxScale * LB.fullAt * 2 / (H * partSize));
       return { az: ang.az, el: ang.el, zoom: zoom, target: c.toArray() };
     }
-    /* the flat view: the front elevation, x across and y up, fitted the same way */
+    /* the flat view, in the style's flat projection, fitted the same way */
     function fitFlat(points, minSpan) {
       var W = stage.clientWidth || 1, H = stage.clientHeight || 1, u0 = Infinity, u1 = -Infinity, w0 = Infinity, w1 = -Infinity;
-      (points || plan.silhouette).forEach(function (q) { var u = q[0] + (q[3] || 0); u0 = Math.min(u0, u); u1 = Math.max(u1, u); w0 = Math.min(w0, q[1]); w1 = Math.max(w1, q[1]); });
+      (points || plan.silhouette).forEach(function (q) { flatOf(q, fq); var u = fq[0] + (q[3] || 0); u0 = Math.min(u0, u); u1 = Math.max(u1, u); w0 = Math.min(w0, fq[1]); w1 = Math.max(w1, fq[1]); });
       if (!isFinite(u0)) { u0 = w0 = -1; u1 = w1 = 1; }
       var hw = Math.max((u1 - u0) / 2, (minSpan || 0) / 2), hh = Math.max((w1 - w0) / 2, (minSpan || 0) / 2), pd = pads(H);
       var sc = Math.min(W / (2 * hw), H * pd.usable / (2 * hh)) / CAM.margin;
@@ -601,12 +691,12 @@
         /* a back control next to an opened container */
         if (q.open) {
           var b = h('button', { 'class': 'r3-wellback', type: 'button', text: '← Close', 'aria-label': 'Close ' + n.label, 'data-id': id, onclick: function () { closePart(id); } });
-          overlay.append(b); backs[id] = { el: b, at: [q.well.x0, q.floor, q.well.z1] };
+          overlay.append(b); backs[id] = { el: b, at: q.back || [q.well.x0, q.floor, q.well.z1] };
         }
       });
       plan.captions.forEach(function (cp) {
         var layer = model.layers[cp.index];
-        var el = h('div', { 'class': 'r3-caption' + (cp.bracket ? ' is-shelved' : '') }, h('b', { text: layer.label }), layer.hint ? h('i', { text: layer.hint }) : null);
+        var el = h('div', { 'class': 'r3-caption' + (cp.bracket ? ' is-shelved' : ''), 'data-index': cp.index }, h('b', { text: layer.label }), layer.hint ? h('i', { text: layer.hint }) : null);
         overlay.append(el);
         var line = cp.bracket ? s('line', { 'class': 'r3-bracket' }) : null; if (line) leaders.append(line);
         captions.push({ el: el, at: cp.at, bracket: cp.bracket, line: line, w: 0, h: 0 });
@@ -619,7 +709,7 @@
     }
     var v3 = THREE ? new THREE.Vector3() : null;
     function project(p, out) {
-      if (!camera) { out[0] = (p[0] - flat.cx) * flat.s + stage.clientWidth / 2; out[1] = (flat.cy - p[1]) * flat.s + stage.clientHeight / 2; out[2] = 0; return out; }
+      if (!camera) { flatOf(p, fq); out[0] = (fq[0] - flat.cx) * flat.s + stage.clientWidth / 2; out[1] = (flat.cy - fq[1]) * flat.s + stage.clientHeight / 2; out[2] = 0; return out; }
       v3.set(p[0], p[1], p[2]).project(camera);
       out[0] = (v3.x * .5 + .5) * stage.clientWidth; out[1] = (-v3.y * .5 + .5) * stage.clientHeight; out[2] = v3.z;
       return out;
@@ -784,11 +874,21 @@
         var hit = ray.intersectObjects(handle.pickables, false)[0];
         if (hit) return { type: 'part', id: hit.object.userData.id };
       } else {
-        var ids = Object.keys(plan.parts).sort(function (a, b) { return plan.parts[b].depth - plan.parts[a].depth; });
-        for (var i = 0; i < ids.length; i++) {
-          var b = plan.parts[ids[i]].pick; project([b.x0, b.y0, 0], pp); project([b.x1, b.y1, 0], pq);
-          if (x >= pp[0] && x <= pq[0] && y >= pq[1] && y <= pp[1]) return { type: 'part', id: ids[i] };
-        }
+        /* the box each part covers on screen (or, where the style describes its solids, the upright cylinders
+           among them exactly); where two overlap, the one standing inside the other, then the one whose middle is
+           nearer the pointer */
+        var found = null, fd = Infinity, fdepth = -1;
+        Object.keys(plan.parts).forEach(function (id) {
+          var q = plan.parts[id], b = q.pick, u0 = Infinity, u1 = -Infinity, v0 = Infinity, v1 = -Infinity;
+          [b.x0, b.x1].forEach(function (cx) { [b.y0, b.y1].forEach(function (cy) { [b.z0, b.z1].forEach(function (cz) {
+            project([cx, cy, cz], pp); u0 = Math.min(u0, pp[0]); u1 = Math.max(u1, pp[0]); v0 = Math.min(v0, pp[1]); v1 = Math.max(v1, pp[1]);
+          }); }); });
+          if (x < u0 || x > u1 || y < v0 || y > v1) return;
+          if (q.solids && !q.solids.some(function (sol) { return sol.kind !== 'cyl' || onCylinder(sol, x, y); })) return;
+          project(q.centre, pq); var d = Math.hypot(pq[0] - x, pq[1] - y);
+          if (q.depth > fdepth || (q.depth === fdepth && d < fd)) { found = id; fd = d; fdepth = q.depth; }
+        });
+        if (found) return { type: 'part', id: found };
       }
       var best = null, bd = LB.hoverSlop;
       Object.keys(labels).forEach(function (id) {
@@ -805,6 +905,18 @@
         }
       });
       return run ? { type: 'run', run: run } : null;
+    }
+    /* is the screen point (x, y) on an upright cylinder as the flat view draws it? Under a linear projection its
+       outline is an ellipse swept along a segment: solve for the nearest ellipse and measure in its own terms. */
+    var cq = [0, 0, 0], cx_ = [0, 0, 0], cz_ = [0, 0, 0], cy_ = [0, 0, 0];
+    function onCylinder(sol, x, y) {
+      project([sol.x, sol.y0, sol.z], cq); project([sol.x + 1, sol.y0, sol.z], cx_); project([sol.x, sol.y0, sol.z + 1], cz_); project([sol.x, sol.y1, sol.z], cy_);
+      var ax = cx_[0] - cq[0], ay = cx_[1] - cq[1], bx = cz_[0] - cq[0], by = cz_[1] - cq[1], det = ax * by - ay * bx;
+      if (Math.abs(det) < 1e-9) return true; /* seen edge on: the box decides */
+      var inv = function (u, v) { return [(u * by - v * bx) / det, (ax * v - ay * u) / det]; };
+      var w = inv(x - cq[0], y - cq[1]), d = inv(cy_[0] - cq[0], cy_[1] - cq[1]), dd = d[0] * d[0] + d[1] * d[1];
+      var t = dd > 1e-12 ? clamp((w[0] * d[0] + w[1] * d[1]) / dd, 0, 1) : 0;
+      return Math.hypot(w[0] - t * d[0], w[1] - t * d[1]) <= sol.r;
     }
     function segDist(px, py, ax, ay, bx, by) {
       var dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy, t = l2 ? clamp(((px - ax) * dx + (py - ay) * dy) / l2, 0, 1) : 0;
@@ -1254,20 +1366,23 @@
     /* ================================================================ QA hooks: read-only, and reading never changes state */
     var r4 = function (x) { return Math.round(x * 1e4) / 1e4; };
     var round = function (p) { return p.map(r4); };
+    /* a shape for a hook: lengths to 1e-4, angles to 1e-6 */
+    var roundShape = function (sh) { var o = {}; Object.keys(sh).forEach(function (k) { o[k] = typeof sh[k] !== 'number' ? sh[k] : k === 'a0' || k === 'a1' ? Math.round(sh[k] * 1e6) / 1e6 : r4(sh[k]); }); return o; };
     var boxOfPart = function (q) { return { x0: r4(q.base.x0), x1: r4(q.base.x1), y0: r4(q.base.y0), y1: r4(q.open ? q.base.y1 : q.top), z0: r4(q.base.z0), z1: r4(q.base.z1) }; };
     function seating() {
       return Object.keys(plan.parts).map(function (id) {
         var q = plan.parts[id], tr = plan.trays[q.tray], above = q.tray > 0 ? plan.trays[q.tray - 1] : null;
         var ceilingY = above ? lowestUnder(above) : null;
-        var b = q.base, w = tr.well, e = tr.extent;
-        var enclosed = !q.isExternal && b.x0 >= w.x0 - 1e-6 && b.x1 <= w.x1 + 1e-6 && b.z0 >= w.z0 - 1e-6 && b.z1 <= w.z1 + 1e-6;
-        var par = q.parent ? plan.parts[q.parent] : null, inWell = !par || (b.x0 >= par.well.x0 - 1e-6 && b.x1 <= par.well.x1 + 1e-6 && b.z0 >= par.well.z0 - 1e-6 && b.z1 <= par.well.z1 + 1e-6);
-        var outside = q.isExternal && b.x0 > e.x1;
+        var b = q.base, e = tr.extent, fp = q.foot || boxShape(b);
+        var enclosed = !q.isExternal && within(tr.floorShape || boxShape(tr.well), fp);
+        var par = q.parent ? plan.parts[q.parent] : null, inWell = !par || within(par.wellShape || boxShape(par.well), fp);
+        var outside = q.isExternal && (tr.slab ? apart(tr.slab, fp) : b.x0 > e.x1);
         var headroom = ceilingY == null ? null : ceilingY - q.top;
         var foot = q.isExternal ? q.floor : b.y0;
         return { id: id, layer: q.layer, tray: q.trayId, parent: q.parent, open: q.open, depth: q.depth, scale: r4(q.scale), x: r4(q.x), z: r4(q.z), surfaceY: r4(q.floor), footY: r4(foot), topY: r4(q.top), ceilingY: ceilingY == null ? null : r4(ceilingY),
           gap: r4(tr.gap), headroom: headroom == null ? null : r4(headroom), enclosed: enclosed, inWell: inWell, outside: outside, isExternal: q.isExternal,
           box: boxOfPart(q), tab: q.tab ? { x0: r4(q.tab.x0), x1: r4(q.tab.x1), y0: r4(q.tab.y0), y1: r4(q.top), z0: r4(q.tab.z0), z1: r4(q.tab.z1) } : null,
+          foot: q.foot ? roundShape(q.foot) : null, solids: q.solids ? q.solids.map(roundShape) : null,
           ok: Math.abs(q.floor - foot) < 1e-6 && (headroom == null || headroom > 0) && (q.isExternal ? outside : enclosed && inWell) };
       });
     }
@@ -1277,41 +1392,34 @@
       plan.joints.forEach(function (j) { if (j.where !== 'leave' && Math.abs(j.at[1] - y) < 1 && j.at[1] < tr.extent.y0) y = Math.min(y, j.at[1] - j.radius); });
       return y;
     }
-    function solidBoxes() {
+    /* every solid a link must clear: the style's own description of them, or boxes from the plan */
+    function solidsOf() {
       var out = [];
       Object.keys(plan.parts).forEach(function (id) {
         var q = plan.parts[id], b = q.base;
-        out.push({ id: id, b: [b.x0, b.y0, b.z0, b.x1, q.open ? b.y1 : q.top, b.z1] });
-        if (q.tab) out.push({ id: id + '#tab', b: [q.tab.x0, q.tab.y0, q.tab.z0, q.tab.x1, q.top, q.tab.z1] });
+        if (q.solids) { q.solids.forEach(function (sol, i) { out.push({ id: id + '#' + i, s: sol }); }); return; }
+        out.push({ id: id, s: { kind: 'box', x0: b.x0, y0: b.y0, z0: b.z0, x1: b.x1, y1: q.open ? b.y1 : q.top, z1: b.z1 } });
+        if (q.tab) out.push({ id: id + '#tab', s: { kind: 'box', x0: q.tab.x0, y0: q.tab.y0, z0: q.tab.z0, x1: q.tab.x1, y1: q.top, z1: q.tab.z1 } });
       });
       return out;
     }
     function links() {
-      var boxes = solidBoxes();
+      var solids = solidsOf();
       return plan.links.map(function (l) {
         var route = l.route || [], clears = true, axis = true;
         for (var i = 1; i < route.length; i++) {
-          var a = route[i - 1], c = route[i], diff = [0, 1, 2].filter(function (k) { return Math.abs(a[k] - c[k]) > 1e-6; }).length;
-          if (diff > 1 && !(Math.abs(a[0] - c[0]) < 1e-6)) axis = false;
-          boxes.forEach(function (bx) { if (segHitsBox(a, c, bx.b)) clears = false; });
+          var a = route[i - 1], c = route[i], moved = axesMoved(plan.frame, a, c, 1e-6);
+          /* a step moves along one axis; only a tap's quarter turn moves along two, and never sideways */
+          if (moved.length > 1 && moved.indexOf(0) >= 0) axis = false;
+          solids.forEach(function (sd) { if (segHitsSolid(a, c, sd.s)) clears = false; });
         }
         return { id: l.id, kind: l.kind, from: l.from, to: l.to, members: V.byId[l.id].members.map(function (k) { return model.edges[k].id; }),
           direct: l.direct, bus: l.bus, lane: l.lane, route: route.map(round), clearsParts: clears, onAxis: axis };
       });
     }
-    function segHitsBox(a, b, bx) { /* does the open segment pass through the inside of the box (shrunk a hair)? */
-      var t0 = 0, t1 = 1, e = 1e-4;
-      for (var k = 0; k < 3; k++) {
-        var lo = bx[k] + e, hi = bx[k + 3] - e, d = b[k] - a[k];
-        if (Math.abs(d) < 1e-12) { if (a[k] <= lo || a[k] >= hi) return false; continue; }
-        var ta = (lo - a[k]) / d, tb = (hi - a[k]) / d; if (ta > tb) { var tt = ta; ta = tb; tb = tt; }
-        t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); if (t0 >= t1) return false;
-      }
-      return t1 - t0 > 1e-6;
-    }
     function wiring() {
       return {
-        buses: plan.buses.map(function (b) { return { id: b.id, upper: b.upper, lower: b.lower, kind: b.kind, slot: b.slot, z: r4(b.z), links: b.links.slice(), taps: b.taps.map(function (t) { return { part: t.part, x: r4(t.x), links: t.links.slice(), into: t.into.slice() }; }), riser: b.riser ? { x: r4(b.riser.x), y0: r4(b.riser.y0), y1: r4(b.riser.y1) } : null }; }),
+        buses: plan.buses.map(function (b) { return { id: b.id, upper: b.upper, lower: b.lower, kind: b.kind, slot: b.slot, z: r4(b.z), radius: b.radius == null ? null : r4(b.radius), links: b.links.slice(), taps: b.taps.map(function (t) { return { part: t.part, x: r4(t.x), links: t.links.slice(), into: t.into.slice() }; }), riser: b.riser ? { x: r4(b.riser.x), y0: r4(b.riser.y0), y1: r4(b.riser.y1), z: r4(b.riser.z) } : null }; }),
         lengths: plan.runs.length, direct: plan.links.filter(function (l) { return l.direct; }).length,
         lit: handle ? handle.lit() : [],
         runs: plan.runs.map(function (r) { return { id: r.id, type: r.type, kind: r.kind, bus: r.bus, part: r.part, members: r.members.slice(), radius: r4(r.radius), pts: r.pts.map(round) }; }),
@@ -1344,6 +1452,7 @@
           return clear;
         });
         return { id: tr.id, index: tr.index, layer: tr.layer, shelf: tr.shelf, shelves: tr.shelves, floor: r4(tr.floor), gap: r4(tr.gap), extent: tr.extent, well: tr.well,
+          slab: tr.slab ? roundShape(tr.slab) : null, floorShape: tr.floorShape ? roundShape(tr.floorShape) : null,
           rails: tr.rails.slice(), parts: tr.parts.slice(), externals: tr.externals.slice(), probe: probe };
       });
     }
@@ -1384,13 +1493,14 @@
         wells: plan.open.map(function (id) {
           var q = plan.parts[id];
           return { id: id, tray: q.trayId, parent: q.parent, well: { x0: r4(q.well.x0), x1: r4(q.well.x1), z0: r4(q.well.z0), z1: r4(q.well.z1) },
-            tab: { x0: r4(q.tab.x0), x1: r4(q.tab.x1), z0: r4(q.tab.z0), z1: r4(q.tab.z1) },
+            tab: { x0: r4(q.tab.x0), x1: r4(q.tab.x1), z0: r4(q.tab.z0), z1: r4(q.tab.z1) }, shape: q.wellShape ? roundShape(q.wellShape) : null,
             children: Object.keys(plan.parts).filter(function (k) { return plan.parts[k].parent === id; }).sort(function (a, b) { return plan.parts[a].x - plan.parts[b].x; }) };
         }),
         accents: handle.accents(), markers: handle.markers(), back: Object.keys(backs) };
     }
     var hooks = {
       seating: seating, links: links, wiring: wiring, labelMetrics: labelMetrics, trays: trays, outline: outline, state: state, cameraState: cameraState, scope: scope,
+      frame: function () { var f = plan.frame || {}; return { kind: f.kind || 'cartesian', x: r4(f.x || 0), z: r4(f.z || 0) }; },
       captions: function () { return plan.captions.map(function (c) { return { layer: c.layer, trays: c.trays.slice(), bracket: !!c.bracket }; }); },
       cameraWrites: function () { return cameraWrites; },
       pickAt: function (x, y) { var hit = pickAt(x, y); return !hit ? null : hit.type === 'part' ? { type: 'part', id: hit.id } : { type: 'run', id: hit.run.id, members: hit.run.members.slice(), bus: hit.run.bus }; },

@@ -17,6 +17,14 @@ let browser;
 test.before(async () => { browser = await H.launch(); });
 test.after(async () => { await browser.close(); });
 
+/* the page colour of each scheme: the style's own base token */
+const STYLE_JS = fs.readFileSync(path.join(ROOT, 'src', 'repo3d', 'templates', 'styles', H.STYLE + '.js'), 'utf8');
+const BASE = Object.fromEntries(['light', 'dark'].map((theme) => {
+  const at = STYLE_JS.indexOf('var TOKENS = {'), from = STYLE_JS.indexOf(theme + ': {', at);
+  const hex = /base:\s*'#([0-9a-f]{6})'/i.exec(STYLE_JS.slice(from))[1];
+  return [theme, `rgb(${parseInt(hex.slice(0, 2), 16)}, ${parseInt(hex.slice(2, 4), 16)}, ${parseInt(hex.slice(4, 6), 16)})`];
+}));
+
 function build(name) {
   const dir = path.join(OUT, name), src = path.join(OUT, name + '.json');
   fs.mkdirSync(dir, { recursive: true });
@@ -86,7 +94,7 @@ for (const name of NAMES) {
         assert.equal(labels, await page.$$eval('.rlabel', (els) => els.length), 'each riser is labelled');
         /* the scheme is followed, and nothing scrolls sideways */
         const bg = await page.evaluate(() => getComputedStyle(document.body).backgroundColor);
-        assert.equal(bg, scheme === 'dark' ? 'rgb(43, 46, 53)' : 'rgb(228, 232, 238)');
+        assert.equal(bg, BASE[scheme]);
         assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), `${width} px: horizontal overflow`);
         await page.screenshot({ path: path.join(OUT, `${name}-${scheme}-${width}.png`), fullPage: true });
       } finally { await context.close(); }

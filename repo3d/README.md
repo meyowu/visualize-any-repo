@@ -9,6 +9,12 @@ the tool checks those citations against the tree before it builds the page.
 
 The map behind this picture and two more, for Poetry and Typst, are in [`examples/`](examples/).
 
+The same map can be drawn in a second style, **Atelier**: each layer a glass floor in a tower, its parts
+standing on a ring, the wiring hung around the rims. Choose it with `repo3d build --style atelier`;
+Neumorph, above, is the default.
+
+![The Excalidraw example in the Atelier style: four glass floors in a tower, wired around their rims](examples/excalidraw/screenshot-atelier.jpg)
+
 ## Install and run
 
 Python 3.11 or later; no dependencies.
@@ -27,7 +33,7 @@ failed) or 2 (usage or I/O).
 | `derive` | Writes revision, stats, inferred roles and static edges into a map; `--suggest-layers` proposes layers | `repo3d derive --root ../some-repo repo_map.json` |
 | `validate` | Schema, budgets and structure; with `--root`, checks every citation and the coverage | `repo3d validate --root ../some-repo repo_map.json` |
 | `check` | `derive` and `validate` without writing; fails when the map has drifted from the code | `repo3d check --root ../some-repo repo_map.json` |
-| `build` | Writes `<slug>.repo3d.html`, one self-contained page (`--card` adds a summary card) | `repo3d build repo_map.json --out site/` |
+| `build` | Writes `<slug>.repo3d.html`, one self-contained page (`--card` adds a summary card, `--style atelier` picks the second look) | `repo3d build repo_map.json --out site/` |
 
 ## Pipeline
 
@@ -49,8 +55,11 @@ The workflow for writing a good map, with the common errors and how to fix them,
 
     python3 -m pytest -q                                      # scanner, schema, derive, build, CLI
     node --test --test-concurrency=1 tests/e2e/*.test.cjs     # the built pages in headless Chromium
+    R3_STYLE=atelier node --test --test-concurrency=1 tests/e2e/*.test.cjs   # the same, in Atelier
 
-The second suite needs Node.js and the `playwright` package with a Chromium build.
+The second suite needs Node.js and the `playwright` package with a Chromium build. It draws every page
+in one style, Neumorph unless `R3_STYLE` names another; tests of what only one style promises are
+skipped in the others.
 
 ## Licence
 

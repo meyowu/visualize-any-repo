@@ -1,0 +1,34 @@
+/* Atelier card skin (PROMPT.md 8A.9): the studio's tokens, repeated so the card is complete in itself
+   (tests/e2e/tokens.test.cjs keeps the two copies equal). Paper and ink: shelves and keys are drawn with
+   hairlines instead of shadows, each shelf's rim in its floor's hue, and the title is set in a serif. */
+:root {
+  color-scheme: light dark;
+  --base: #f4f0e8; --ink: #2b3038; --ink2: #5b6069; --accent: #2a4fc4; --wire: #5c6c8c; --static: #a49e91;
+  --signal: #d98a1f; --shadow: #d6cebf; --highlight: #ffffff; --data: #25756f; --ceramic: #fbfaf6; --line: #d3ccbe; --wash: #ebe5d9;
+  --floor0: #35507a; --floor1: #3f7d75; --floor2: #b08326; --floor3: #a8553d; --floor4: #6f4a73; --floor5: #66763a;
+  --font: "Avenir Next", Avenir, "Segoe UI", Inter, system-ui, sans-serif;
+  --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Charter, "Bitstream Charter", Georgia, serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root { --base: #121822; --ink: #dbe6fa; --ink2: #97a3b8; --accent: #8fb0ff; --wire: #7d8fb3; --static: #4f5a6d;
+    --signal: #f0b24a; --shadow: #06080c; --highlight: #2a3444; --data: #5fc4b9; --ceramic: #1d2635; --line: #2c3647; --wash: #19212e;
+    --floor0: #8fb0e6; --floor1: #7fd1c3; --floor2: #e3bd68; --floor3: #ef9a7c; --floor4: #c59bd0; --floor5: #b6c77a; }
+}
+.brand h1 { font: italic 500 30px/1.05 var(--serif); letter-spacing: 0; }
+.counts { border-radius: 10px; box-shadow: none; border: 1px solid var(--line); background: var(--wash); }
+.counts dd { font: 600 18px/1.2 var(--serif); }
+.dk, .lt { flood-opacity: 0; }
+.shelf { fill: var(--wash); stroke: var(--floor0); stroke-width: 1.2; }
+.stack > g:first-of-type > rect:nth-child(6n+2) { stroke: var(--floor1); }
+.stack > g:first-of-type > rect:nth-child(6n+3) { stroke: var(--floor2); }
+.stack > g:first-of-type > rect:nth-child(6n+4) { stroke: var(--floor3); }
+.stack > g:first-of-type > rect:nth-child(6n+5) { stroke: var(--floor4); }
+.stack > g:first-of-type > rect:nth-child(6n+6) { stroke: var(--floor5); }
+.key { fill: var(--ceramic); stroke: var(--ink); stroke-width: .9; }
+.key-ext { stroke: var(--ink2); stroke-width: 1; stroke-dasharray: 3 3; }
+.cap { letter-spacing: .14em; font-weight: 600; }
+.glyph { stroke: var(--ink); stroke-width: 1.2; }
+.riser.k-data { stroke: var(--data); }
+.joint.k-data { fill: var(--data); }
+.entries h2, .legend h2 { letter-spacing: .14em; font-weight: 600; }

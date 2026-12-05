@@ -76,6 +76,10 @@ to get past a check. Re-run both. Stop after five rounds and report what remains
 
     repo3d build map.json --out <dir>           # <dir>/<slug>.repo3d.html, one offline file
 
+Two looks are offered, and the map is the same for both: Neumorph (the default, a stack of soft trays)
+and Atelier (a tower of glass floors, parts on rings, ink on paper). If the user asks for a style, pass
+it, for example `--style atelier`; otherwise leave the default.
+
 Open it in a browser if you have one, and check:
 - Does the first screen tell a newcomer what this repository is (title, tagline, layer names)?
 - Is any part a junk drawer (a grab bag with no single job)?

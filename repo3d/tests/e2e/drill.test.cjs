@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const H = require('./harness.cjs');
+const G = require('./geom.cjs');
 
 let browser;
 test.before(async () => { browser = await H.launch(); });
@@ -78,23 +79,16 @@ for (const [rname, rhash] of H.RENDERERS) {
         assert.deepEqual(outer.children.slice().sort(), ['orders-cart', 'orders-checkout', 'orders-fulfilment', 'orders-refunds']);
         assert.deepEqual(inner.children.slice().sort(), ['orders-checkout-charge', 'orders-checkout-quote']);
         assert.equal(inner.parent, 'orders');
-        /* the inner well lies inside the outer one; the tab stands at the back left of its well */
+        /* the inner well lies inside the outer one (inside its shape, when the style gives one) */
         assert.ok(inner.well.x0 >= outer.well.x0 && inner.well.x1 <= outer.well.x1 && inner.well.z0 >= outer.well.z0 && inner.well.z1 <= outer.well.z1);
+        if (outer.shape) assert.ok(G.within(outer.shape, inner.shape), 'the inner well lies inside the outer one');
         for (const w of sc.wells) {
-          assert.ok(w.tab.x0 >= w.well.x0 && w.tab.x1 < (w.well.x0 + w.well.x1) / 2, `${w.id}: the tab is at the left`);
-          assert.ok(w.tab.z0 >= w.well.z0 && (w.tab.z0 + w.tab.z1) / 2 < (w.well.z0 + w.well.z1) / 2, `${w.id}: the tab is at the back`);
           for (const c of w.children) {
             const s = seats[c];
             assert.ok(s.ok && s.inWell, `${c} is seated in its well`);
-            assert.ok(s.box.x0 > w.tab.x1, `${c} stands clear of the tab`);
             const size = s.scale / (PT.size * Math.pow(D.child, s.depth) * (s.open ? D.tab : 1));
             assert.ok(size >= PT.scale0 - 1e-3 && size <= PT.scale0 + PT.scale1 + 1e-3, `${c} is drawn at ${D.child * 100} % per level`);
           }
-          /* closed neighbours stand one child pitch apart */
-          const xs = w.children.filter((c) => !seats[c].open).map((c) => seats[c].x);
-          const kids = w.children.map((c) => seats[c]);
-          for (let i = 1; i < kids.length; i++) if (!kids[i].open && !kids[i - 1].open) assert.ok(Math.abs(kids[i].x - kids[i - 1].x - D.pitch) < 1e-3, `${w.id}: ${kids[i - 1].id} and ${kids[i].id} are ${D.pitch} apart`);
-          assert.ok(xs.length > 0);
         }
         /* everything outside the wells loses its accent; what stands in them keeps it */
         for (const [id, on] of Object.entries(sc.accents)) {
@@ -107,7 +101,12 @@ for (const [rname, rhash] of H.RENDERERS) {
         assert.ok(childLinks.length > 0, 'children carry links of their own');
         for (const l of childLinks) {
           const end = seats[l.from].parent ? seats[l.from] : seats[l.to], p = seats[l.from].parent ? l.route[0] : l.route[l.route.length - 1];
-          assert.ok(p[0] >= end.box.x0 - 1e-2 && p[0] <= end.box.x1 + 1e-2 && Math.abs(p[2] - end.box.z1) < 1e-2, `${l.id} taps from ${end.id}'s own base`);
+          if (end.foot) {
+            /* the edge of its pad, or of its well's outer edge when it is open itself */
+            const f = end.foot, edge = f.kind === 'sector' ? f.r1 : f.r;
+            assert.ok(G.onFoot(f, p[0], p[2], 1e-2) && Math.abs(Math.hypot(p[0] - f.x, p[2] - f.z) - edge) < 1e-2, `${l.id} taps from the edge of ${end.id}'s own base`);
+          }
+          else assert.ok(p[0] >= end.box.x0 - 1e-2 && p[0] <= end.box.x1 + 1e-2 && Math.abs(p[2] - end.box.z1) < 1e-2, `${l.id} taps from ${end.id}'s own base`);
         }
         await H.shot(t.page, `drill-nested-${rname}-${theme}`);
         assert.deepEqual(t.errors, []);
@@ -159,6 +158,61 @@ for (const [rname, rhash] of H.RENDERERS) {
       }
     });
   }
+}
+
+/* where a well puts its tab and its children: Neumorph's well is a box, its tab at the back left, its children in
+   a row one pitch apart */
+for (const [rname, rhash] of H.RENDERERS) for (const theme of H.THEMES) {
+test(`the well, laid out: tab at the back left, children one pitch apart in a row: ${rname}, ${theme}`, H.onlyIn('neumorph'), async () => {
+  const t = await H.open(browser, 'stress', 'theme=' + theme + (rhash ? '&' + rhash : '') + '&open=orders-checkout');
+  try {
+    const D = (await H.hook(t.page, 'tuning')).drill;
+    const sc = await H.hook(t.page, 'scope'), seats = Object.fromEntries((await H.hook(t.page, 'seating')).map((s) => [s.id, s]));
+    assert.equal(sc.wells.length, 2);
+    for (const w of sc.wells) {
+      assert.ok(w.tab.x0 >= w.well.x0 && w.tab.x1 < (w.well.x0 + w.well.x1) / 2, `${w.id}: the tab is at the left`);
+      assert.ok(w.tab.z0 >= w.well.z0 && (w.tab.z0 + w.tab.z1) / 2 < (w.well.z0 + w.well.z1) / 2, `${w.id}: the tab is at the back`);
+      for (const c of w.children) assert.ok(seats[c].box.x0 > w.tab.x1, `${c} stands clear of the tab`);
+      /* closed neighbours stand one child pitch apart */
+      const kids = w.children.map((c) => seats[c]);
+      for (let i = 1; i < kids.length; i++) if (!kids[i].open && !kids[i - 1].open) assert.ok(Math.abs(kids[i].x - kids[i - 1].x - D.pitch) < 1e-3, `${w.id}: ${kids[i - 1].id} and ${kids[i].id} are ${D.pitch} apart`);
+      assert.ok(kids.some((k) => !k.open));
+    }
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
+}
+
+/* Atelier's well is an arc of its floor's ring: its tab at the start of the arc, its children after it, closed
+   neighbours one pitch apart along the ring */
+for (const [rname, rhash] of H.RENDERERS) for (const theme of H.THEMES) {
+test(`the well, laid out: an arc of the ring, tab first, children one pitch apart along it: ${rname}, ${theme}`, H.onlyIn('atelier'), async () => {
+  const t = await H.open(browser, 'stress', 'theme=' + theme + (rhash ? '&' + rhash : '') + '&open=orders-checkout');
+  try {
+    const D = (await H.hook(t.page, 'tuning')).drill;
+    const sc = await H.hook(t.page, 'scope'), seats = Object.fromEntries((await H.hook(t.page, 'seating')).map((s) => [s.id, s]));
+    assert.equal(sc.wells.length, 2);
+    const along = (w, x, z) => G.turnFrom(Math.atan2(z - w.shape.z, x - w.shape.x), w.shape.a0);
+    for (const w of sc.wells) {
+      assert.equal(w.shape.kind, 'sector', `${w.id}: the well is a sector of a ring`);
+      const tab = { kind: 'disc', x: (w.tab.x0 + w.tab.x1) / 2, z: (w.tab.z0 + w.tab.z1) / 2, r: (w.tab.x1 - w.tab.x0) / 2 };
+      assert.ok(G.within(w.shape, tab), `${w.id}: the tab stands in its well`);
+      const tabAt = along(w, tab.x, tab.z), ring = Math.hypot(tab.x - w.shape.x, tab.z - w.shape.z);
+      for (const c of w.children) {
+        const s = seats[c];
+        assert.ok(G.apart(tab, s.foot), `${c} stands clear of the tab`);
+        const f = s.foot.kind === 'disc' ? s.foot : null, at = f ? along(w, f.x, f.z) : G.turnFrom(s.foot.a0, w.shape.a0);
+        assert.ok(at > tabAt, `${c} stands after the tab`);
+      }
+      /* closed neighbours stand one child pitch apart along the ring */
+      const kids = w.children.map((c) => seats[c]).filter((k) => !k.open).map((k) => ({ id: k.id, at: along(w, k.foot.x, k.foot.z) })).sort((a, b) => a.at - b.at);
+      const all = w.children.map((c) => seats[c]).map((k) => ({ id: k.id, open: k.open, at: k.foot.kind === 'disc' ? along(w, k.foot.x, k.foot.z) : G.turnFrom(k.foot.a0, w.shape.a0) })).sort((a, b) => a.at - b.at);
+      for (let i = 1; i < all.length; i++) if (!all[i].open && !all[i - 1].open) assert.ok(Math.abs((all[i].at - all[i - 1].at) * ring - D.pitch) < 1e-3, `${w.id}: ${all[i - 1].id} and ${all[i].id} are ${D.pitch} apart along the ring`);
+      assert.ok(kids.length > 0);
+    }
+    assert.deepEqual(t.errors, []);
+  } finally { await t.close(); }
+});
 }
 
 test('one open part per tray, and one per well: opening a rival closes the first', async () => {

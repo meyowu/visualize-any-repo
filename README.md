@@ -45,6 +45,13 @@ start the tour.
 When the code changes, ask Claude to update the map: it keeps what still holds and changes only what
 moved.
 
+### Two styles
+
+The page above is the default style, Neumorph. Ask Claude for the **Atelier** style to draw the same map
+as a tower of glass floors, like an architect's model:
+
+![Excalidraw in the Atelier style: four glass floors in a tower, wired around their rims](repo3d/examples/excalidraw/screenshot-atelier.jpg)
+
 ### Running the CLI yourself
 
 The skill carries the CLI. To rebuild the page from an existing map, or check the map against the code:
@@ -57,7 +64,8 @@ python3 ~/.claude/skills/repo3d/scripts/repo3d.py build repo_map.json --out .
 python3 ~/.claude/skills/repo3d/scripts/repo3d.py check --root . repo_map.json
 ```
 
-`build --card` also writes a small summary card to put in a README.
+`build --style atelier` draws the Atelier style; `build --card` also writes a small summary card to put
+in a README.
 
 ## More
 

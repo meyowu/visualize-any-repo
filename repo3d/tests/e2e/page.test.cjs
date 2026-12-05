@@ -38,7 +38,7 @@ test('theme: the toggle, the URL and prefers-color-scheme switch without rebuild
 });
 
 for (const theme of H.THEMES) {
-  test(`style: contrast, one surface, and a tray floor of the base colour, ${theme}`, async () => {
+  test(`style: contrast and one surface, ${theme}`, async () => {
     const t = await H.open(browser, 'saas', 'theme=' + theme + '&motion=0');
     try {
       const tok = (await H.hook(t.page, 'tokens'))[theme];
@@ -53,6 +53,15 @@ for (const theme of H.THEMES) {
       /* text actually drawn in the ink tokens */
       const inks = await t.page.evaluate(() => [getComputedStyle(document.querySelector('.r3-inspector h2')).color, getComputedStyle(document.querySelector('.r3-caption')).color]);
       assert.deepEqual(parseRgb(inks[0]), rgb(tok.ink)); assert.deepEqual(parseRgb(inks[1]), rgb(tok.ink2));
+      assert.deepEqual(t.errors, []);
+    } finally { await t.close(); }
+  });
+
+  /* Neumorph's trays are made of the page's own material */
+  test(`style: a tray floor of the base colour, ${theme}`, H.onlyIn('neumorph'), async () => {
+    const t = await H.open(browser, 'saas', 'theme=' + theme + '&motion=0');
+    try {
+      const base = rgb((await H.hook(t.page, 'tokens'))[theme].base);
       /* a pixel from a bare tray floor is within 3 % of the base colour */
       const probe = (await H.hook(t.page, 'trays')).map((tr) => tr.probe).find(Boolean);
       assert.ok(probe, 'a bare stretch of floor to sample');

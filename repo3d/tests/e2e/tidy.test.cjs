@@ -13,7 +13,7 @@ async function riserSpacing(t) {
   const W = await H.hook(t.page, 'wiring'), idx = Object.fromEntries((await H.hook(t.page, 'trays')).map((q) => [q.id, q.index]));
   const rs = [];
   for (const b of W.buses.filter((x) => x.riser)) {
-    const [u] = await H.hook(t.page, 'project', [b.riser.x, (b.riser.y0 + b.riser.y1) / 2, b.z]);
+    const [u] = await H.hook(t.page, 'project', [b.riser.x, (b.riser.y0 + b.riser.y1) / 2, b.riser.z]);
     rs.push({ id: b.id, a: idx[b.upper], c: idx[b.lower], u });
   }
   let min = Infinity, pair = null;
@@ -25,17 +25,12 @@ async function riserSpacing(t) {
 }
 
 for (const name of ['stress', 'dense'].concat(H.EXAMPLES)) {
-  test(`${name}: risers stand apart on screen, and no tray is narrower than the minimum row`, async () => {
+  test(`${name}: risers stand apart on screen, and most labels are shown`, async () => {
     const t = await H.open(browser, name, '');
     try {
-      const S = (await H.hook(t.page, 'tuning')).stack;
       const sp = await riserSpacing(t);
       assert.ok(sp.count > 2, 'the map has risers');
       assert.ok(sp.min >= 6, `overlapping risers ${sp.pair} are ${sp.min.toFixed(1)} px apart in the default view`);
-      for (const tr of await H.hook(t.page, 'trays')) {
-        const w = tr.extent.x1 - tr.extent.x0;
-        assert.ok(w >= (S.minRow - 1) * S.pitch - 1e-6, `${tr.id} is ${w.toFixed(2)} wide, less than ${S.minRow} pitches`);
-      }
       /* the map still reads at the default view: most of its labels are shown */
       const lm = await H.hook(t.page, 'labelMetrics');
       assert.ok(lm.collapsed <= Math.ceil(lm.items.length * 0.1), `${lm.collapsed} of ${lm.items.length} labels collapsed`);
@@ -45,7 +40,23 @@ for (const name of ['stress', 'dense'].concat(H.EXAMPLES)) {
   });
 }
 
-test('shelves: a layer of seven to twelve parts is drawn on two trays under one caption', async () => {
+/* Neumorph's trays are rows of parts: none is narrower than its minimum row */
+for (const name of ['stress', 'dense'].concat(H.EXAMPLES)) {
+  test(`${name}: no tray is narrower than the minimum row`, H.onlyIn('neumorph'), async () => {
+    const t = await H.open(browser, name, '');
+    try {
+      const S = (await H.hook(t.page, 'tuning')).stack;
+      for (const tr of await H.hook(t.page, 'trays')) {
+        const w = tr.extent.x1 - tr.extent.x0;
+        assert.ok(w >= (S.minRow - 1) * S.pitch - 1e-6, `${tr.id} is ${w.toFixed(2)} wide, less than ${S.minRow} pitches`);
+      }
+      assert.deepEqual(t.errors, []);
+    } finally { await t.close(); }
+  });
+}
+
+/* Neumorph puts a crowded layer on shelves; a style without shelves seats it on one floor (see atelier.test.cjs) */
+test('shelves: a layer of seven to twelve parts is drawn on two trays under one caption', H.onlyIn('neumorph'), async () => {
   const map = H.loadMap('shelves');
   const t = await H.open(browser, 'shelves', '');
   try {

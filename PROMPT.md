@@ -1,15 +1,17 @@
 # repo3d build prompt, v2
 
-> **Status: final.** The look is chosen: **Neumorph**, a stack of soft trays wired with shared rails and
-> risers. §8 is its specification and `previews/` holds the reference implementation. Appendix A lists
-> what changed from v1 and why; Appendix B records the design decisions behind §8.
+> **Status: final.** The default look is **Neumorph**, a stack of soft trays wired with shared rails and
+> risers; §8 is its specification and `previews/` holds the reference implementation. A second look,
+> **Atelier**, a tower of glass floors, is chosen with `build --style atelier`; §8A specifies it.
+> Appendix A lists what changed from v1 and why; Appendix B records the design decisions behind both.
 
 **Contents.** §0 what "any repository" means · §1 principles · §2 the model: layers, roles, scale ·
 §3 pipeline and CLI · §4 `scan` · §5 `repo_map.json` schema, budgets, grounding · §6 `build` ·
 §7 the studio: layout, links, drill-down, labels, camera and tours, inspector, fallback, performance,
-card · §8 the style: character, tokens, light, the stack, parts, wiring, focus, chrome, open parts and
-the flat view, reference implementation · §9 QA contract and acceptance · §10 the agent skill ·
-§11 order of work · Appendix A changes from v1 · Appendix B decisions behind the style
+card · §8 the default style, Neumorph: character, tokens, light, the stack, parts, wiring, focus,
+chrome, open parts and the flat view, reference implementation · §8A the optional style, Atelier: the
+same headings for a tower of glass floors · §9 QA contract and acceptance · §10 the agent skill ·
+§11 order of work · Appendix A changes from v1 · Appendix B decisions behind the styles
 
 You are a staff engineer who is equally at home in developer tooling and real-time 3D (Three.js / WebGL).
 Build **`repo3d`**: an open-source tool that turns *any* locally cloned repository into one
@@ -145,8 +147,8 @@ repo3d/
 ├── src/repo3d/
 │   ├── cli.py  scan.py  extractors.py  schema.py  derive.py  build.py  audit.py
 │   ├── vendor/three/             # pinned bundle + LICENSE + SHA-256
-│   └── templates/                # shell.html, engine.js, style.js (the only file that knows the look),
-│                                 # studio.css, card.html
+│   └── templates/                # shell.html, engine.js, studio.css, card.html, and styles/<id>.js
+│                                 # with styles/<id>.card.css: the only files that know a look
 └── tests/
     ├── fixtures/repos/           # tiny real trees, one per archetype in §2.1
     ├── fixtures/maps/            # sample.json, stress.json (every budget at its maximum, links
@@ -318,9 +320,10 @@ template; this prompt states the guarantees, and the tests in §9 hold the numbe
   static dependencies), so the scene survives colour-blindness and greyscale printing.
 - **Wiring grows with layers, not with links.** Links are not strung point to point. All links of one
   kind between the same two layers share one *bus*, and a part joins a bus once however many links it
-  has there. Only neighbours on one layer with nothing standing between them are joined directly. The
+  has there. Only neighbours on one layer with nothing standing between them may be joined directly. The
   number of drawn runs is therefore bounded by the number of layer pairs and parts, and a repository
-  with sixty links is as tidy as one with ten. Every run follows one of the scene's three axes.
+  with sixty links is as tidy as one with ten. Every run follows one of the scene's three axes: x, y and
+  z, or, in a style built around a vertical axis, around it, up it and out from it.
 - **A bus says how much; focus says who.** At rest a bus shows that two layers are linked, by which
   kind, how heavily (a run is as thick as the number of links it carries, up to a cap) and which parts
   take part. Which part talks to which is answered on focus: hovering or selecting a part or a link, or
@@ -419,7 +422,13 @@ The style is the only place appearance lives: tokens for both themes, typography
 role, how a layer is drawn, where wiring runs, the marks for selection and entry points, and the
 arrangement of layers in space. The one exception is the card, which must be complete in itself and so
 carries its own copy of the tokens and role glyphs; a test keeps the two copies equal. It contains nothing about any particular repository, and §7 does not
-depend on it. repo3d ships this one style; there is no `--style` flag.
+depend on it.
+
+repo3d ships two styles, chosen at build time with `repo3d build --style <id>`: **Neumorph**
+(`neumorph`, this section) is the default, and **Atelier** (`atelier`, §8A) is the alternative. A style
+is two files, `templates/styles/<id>.js` for the studio and `templates/styles/<id>.card.css` for the
+card's skin; the map, the engine and every guarantee of §7 are the same whichever draws it. The engine
+reads a style only through the data and functions it registers, and never tests which style it is.
 
 The numbers below are the reference implementation's values and the starting contents of the `TUNING`
 table. Lengths are in scene units; the distance between two neighbouring parts is 2.35 units. The
@@ -664,12 +673,221 @@ shelves for layers of more than six parts, the open-part well and its marker dot
 clicking a run, the second view, the flat SVG view, the card, and instanced wiring (the reference
 draws each length as its own mesh).
 
+## 8A. The optional style: Atelier, a tower of glass floors
+
+Chosen with `repo3d build --style atelier`. Everything in §7 holds unchanged, and so does everything in
+§8 that is not about the look: the eight roles, part size by `sqrt(files)`, buses keyed by layer pair and
+kind, slots, joints, arrowheads, thickness by count, focus, flow, labels, tours and the four ways out of
+an opened part. What follows is what Atelier draws differently. Its numbers are the starting contents of
+its own `TUNING` table in `templates/styles/atelier.js`; as in §8, if a number has to move to keep a
+guarantee, move the number.
+
+### 8A.1 Character
+
+An architect's maquette on drafting paper. The layers are round glass floors stacked on one vertical
+axis; the parts are white ceramic pieces drawn with ink edges; the wiring is hung around the rims like
+the services of a building. Five rules:
+
+1. **Paper and ink.** The page is paper. The chrome is drawn with ink hairlines, not soft shadows, and
+   titles are set in a serif.
+2. **White ceramic, one hue per floor.** Every part is matte white with ink edges. Its one coloured
+   piece, its floor's glass, rim and caption carry the floor's hue; six hues repeat from the surface down.
+3. **Drafted floors.** A floor is ruled like an instrument: a rim, an inner ring with 72 ticks, a dashed
+   circle at half its radius. A dashed datum axis runs through the tower to a dial beneath it.
+4. **One accent, one signal.** Blue marks what is in focus; amber means "start here" and nothing else.
+5. **Focus by colour.** A part out of focus keeps its form, loses its hue and fades its ink. Wiring out of
+   focus thins out.
+
+### 8A.2 Tokens
+
+| Token | Light | Dark | Used for |
+|---|---|---|---|
+| base | `#f4f0e8` | `#121822` | paper: page, panels, labels |
+| ink | `#2b3038` | `#dbe6fa` | text and the edges of parts (11.7:1 and 14.2:1 on base) |
+| ink 2 | `#5b6069` | `#97a3b8` | secondary text, caption hints, the datum (5.6:1 and 7.0:1) |
+| accent in the chrome | `#2a4fc4` | `#8fb0ff` | accent text and controls that are on (6.1:1 and 8.3:1) |
+| accent in the scene | `#2f55d4` | `#7ea2ff` | wiring in focus, flow beads, the selection ring |
+| mute | `#b8b1a3` | `#3d485b` | coloured pieces out of focus |
+| wire | `#5c6c8c` | `#7d8fb3` | call wiring at rest (4.6:1 and 5.5:1) |
+| data | `#25756f` | `#5fc4b9` | data wiring at rest (4.8:1 and 8.6:1) |
+| static | `#a49e91` | `#4f5a6d` | static wiring at rest |
+| signal | `#d98a1f` | `#f0b24a` | entry-point rings and dots |
+| shadow | `#d6cebf` | `#06080c` | the blob under each part (light only) and the soft edge of raised chrome |
+| highlight | `#ffffff` | `#2a3444` | kept for the card's shared token set |
+| ceramic | `#fbfaf6` | `#1d2635` | the parts |
+| line | `#d3ccbe` | `#2c3647` | chrome hairlines |
+| wash | `#ebe5d9` | `#19212e` | pressed chrome and the card's shelves |
+| floor 0 to 5 | `#35507a` `#3f7d75` `#b08326` `#a8553d` `#6f4a73` `#66763a` | `#8fb0e6` `#7fd1c3` `#e3bd68` `#ef9a7c` `#c59bd0` `#b6c77a` | each floor's glass, rim and ticks, and the coloured piece of its parts |
+| caption 0 to 5 | `#35507a` `#2f6a63` `#80600f` `#94452f` `#6f4a73` `#4f5c26` | as the floor hues | each floor's caption (5.1:1 or more in both themes) |
+
+As in §8.2, static wiring (2.4:1 and 2.6:1) and the signal in the light theme (2.4:1) sit below 3:1 on
+purpose and never carry meaning alone: static links turn accent in focus and are listed in the inspector
+and the outline; an entry point is also a double ring, a dot in its label and the words "Entry point".
+
+Chrome: `raised` is `0 0 0 1px line, 0 8px 22px -16px shadow`; `pressed` is an inset 1 px hairline over a
+fill of wash. Type: `"Avenir Next", Avenir, "Segoe UI", Inter, system-ui, sans-serif` for text, and
+`"Iowan Old Style", "Palatino Linotype", Palatino, Charter, "Bitstream Charter", Georgia, serif` for the
+title (italic, 30 px), the inspector's headings and the statistics. Corner radii 8 to 10 px; labels stay
+pills.
+
+### 8A.3 Light and material
+
+- Parts are matte ceramic (standard material, roughness 0.94, no metal) with their edges drawn in ink at
+  75 % (dark 85 %). The coloured piece is the same material in the floor's hue.
+- Two lights: a sky and ground light (light theme `#ffffff` over `#d9d2c4` at 1.9; dark `#9db4e0` over
+  `#0a0e16` at 1.5) and a sun at 52° elevation from the left of the default view, turned 40° toward the
+  viewer (1.5 and 1.3).
+- Floors are glass: the top at 13 % opacity in the floor's hue (dark 16 %), the wall at 30 % (34 %), the
+  rim and ticks at 85 % (90 %). Glass never writes depth, so a floor never hides what stands under it.
+- No cast shadows. In the light theme a soft blob of the shadow token at 22 % lies under each part.
+- Outside systems are ghosts: ceramic at 28 % (30 %) with dashed ink-2 edges and no coloured piece.
+
+### 8A.4 Arrangement: the tower
+
+- **One floor per layer**, stacked on one vertical axis, the surface at the top. Every floor is a disc of
+  the same radius, 0.08 thick. There are no shelves: a crowded layer makes a larger ring, and every
+  floor follows so the tower stays a cylinder.
+- **Rings.** A floor's parts stand on one ring near its rim. Each closed part claims an arc of
+  `2 × largest pad radius + 0.8`, an open one its well's length plus 0.6. The ring's radius is
+  `max(2.1, claimed / 2π)`; the floor's radius is the largest ring radius plus the widest pad (or well)
+  and a 0.5 rim, and never less than 3.2. Spare arc is shared out evenly. A floor with one closed part
+  stands it in the middle, on the axis.
+- **Ring order.** Six alternating sweeps down and up the tower. Each orders a ring by the mean direction
+  of what its parts link to on other floors (outside systems count as standing to the right of the
+  default view), then turns the ring to whichever of 72 positions makes the labels and bodies of this
+  floor and the floors next to it crowd least on screen from the default view, nearest those
+  directions. The result is a pure function of the map.
+- **Facing.** Every control is turned to face the default view, so screens and terminals read.
+- **Spacing.** Floors stand `max(2.3, tallest part + slab + 0.14 + 2 × the data bore + 0.3)` apart: room
+  for the tallest part and the rails hung under the floor above.
+- **Camera.** Orthographic. Default view (`Tower`): azimuth −30°, elevation 18°. Elevation is limited
+  to 2° to 70°. The second view (`Elevation`, `T`) is azimuth 0°, elevation 5°: floors read as lines
+  and risers as plumb lines. Fitted to the silhouette of the tower, the whole length of every rail,
+  captions and labels, with a 3 % margin. The bottom pad is 76 px (Neumorph's is 44), so the drawing
+  clears the legend even when it wraps to two lines in the flat view.
+- **Captions** stand to the left of the default view, beyond the rim and every rail hung under the
+  floor, at floor height and right-aligned: the layer name in capitals with 0.14 em tracking in the
+  floor's caption ink, its hint in ink 2 beneath, wrapped at 16 em.
+- **Datum.** A dashed axis in ink 2 from above the top floor to a dial of 36 ticks under the foundation,
+  broken where a part stands on it.
+- A single layer is one floor. It needs no special case.
+
+### 8A.5 Parts
+
+- **Pad.** A round white disc 0.05 high under each control: the control's own radius (the least circle
+  round its foot that holds it) times its scale, plus 0.14, plus 0.14 more for a part with an entry
+  point. The pad is ringed in the floor's hue, or by the entry point's double ring.
+- **Size.** `scale = (0.74 + 0.46 × sqrt(files / largest sibling)) × 1.12`.
+- **Controls**, foot at the origin, in ceramic with one piece in the floor's hue:
+
+| Role | Control | Coloured piece |
+|---|---|---|
+| `interface` | a screen tilted back on a stalk and a round foot | the face of the screen |
+| `service` | a hexagonal block with a capstone | a ring on its top |
+| `library` | three volumes standing on a shelf | the taller middle volume |
+| `contract` | a gem standing on a small disc | the gem |
+| `pipeline` | a drum lying across two cradles, with three collars | the middle collar |
+| `storage` | three discs stacked | an inlaid lid |
+| `tooling` | a terminal face tilted back on a base | the prompt, `>_` |
+| `platform` | two slabs on four posts | the top slab |
+
+- **Entry point.** A double ring in the signal colour round the pad, and a dot in the label.
+- **Outside systems** stand on pads beyond the rim and every bus that passes their floor (0.6 further
+  out than the outermost), to the right of the default view and within 80° of it, ordered by the
+  direction of what they talk to, at least `pad + pad + 0.8` apart (or 1.35 or 1.7 times that), the
+  group turned along its arc to where labels crowd least. Their controls are drawn at 0.72 of full size.
+- **Can be opened.** A row of small ink dots on the front of the pad, one per child, up to six.
+
+### 8A.6 Wiring
+
+The geometry behind §7.2, around the tower's three axes: around it, up it and out from it.
+
+1. **No direct links.** Every link joins the bus keyed by `(upper floor, lower floor, kind)`, links
+   between two parts of one floor included: that bus has a rail and no riser.
+2. **Slots** are chosen as in §8.6. A slot is a radius: a bus runs at `R + 0.3 + 0.1 × slot`, where `R` is
+   the floors' radius, so a riser passes outside the rails it does not belong to and no two runs meet.
+3. **Rails** are arcs at the bus's radius, hung 0.14 under the slab of each of the bus's floors. All the
+   rails under one floor hang at one height; their slots keep them apart. A rail covers the arc between
+   its taps and its riser, leaving out the widest empty stretch of the circle, and is drawn through a
+   point every 3° and at every junction.
+4. **Riser.** One plumb run at the bus's radius joins its two rails, at the free angle nearest the mean
+   direction of its taps. Risers whose floors overlap stand at least 0.42 apart and at least 0.34 apart
+   across the screen in the default view, and a riser keeps clear of the taps of every floor it passes.
+   Longer spans choose first.
+5. **Taps.** A part taps a bus once: out from the edge of its pad at link height (0.15 above the floor),
+   straight out from the axis to 0.17 short of the bus's radius, a quarter turn of radius 0.17 in that
+   upright plane, then plumb down to the rail. Taps on one pad stand at most 0.22 apart and are ordered
+   by which way their rails run, so they never cross. Outside systems tap inward.
+6. **Routes.** A link's route is its tap, the rail to the riser, the riser, the other rail and the other
+   tap; a link along one floor is two taps and the rail between them. Rails and routes are drawn through
+   the same points, so the lit path is the drawn path.
+
+Drawing: as §8.6, with thickness 0.02 for calls, 0.026 for data and 0.01 for static, plus 0.004 for each
+further link a length carries, up to six; data beads on a 0.11 grid; joints 1.7 times the run's radius, 2
+where a link leaves a pad; arrowheads 0.2 long and 0.07 in radius (static 0.15 and 0.05). At rest calls
+are in wire, data in the data token, static in the static token.
+
+### 8A.7 Focus, selection and motion
+
+- With nothing in focus every part shows its hue, and wiring is at rest.
+- **Parts out of focus** keep their form: their coloured piece turns mute, their ink edges fall to 25 %
+  of their strength, their entry rings go mute and their label drops to 30 % opacity.
+- **Wiring** in focus turns accent; out of focus it fades to 7 % opacity.
+- **Selection.** An accent ring 0.13 outside the pad. **Flow** beads in the accent, radius 0.05, travel
+  each call and data route at 1.5 units a second, one to three per link.
+- While a part is open, everything outside its well loses its hue.
+
+### 8A.8 Chrome and labels
+
+| Element | Treatment |
+|---|---|
+| Inspector | flat on the paper, a hairline on its left edge; a bottom sheet under 880 px |
+| Buttons and segmented controls | hairline outlines, 8 px corners; pressed is a wash fill |
+| Statistics, tour step, results, help | hairline cards with 10 px corners; numbers in the serif |
+| Title | the serif, italic, 30 px; the kicker above it tracked 0.08 em |
+| Part label | a pill on the paper with a hairline and a faint shadow: role glyph, name, entry dot |
+| Outside system label | a dashed ink-2 outline on the paper, no shadow, so wiring behind it never strikes through the name |
+| Layer caption | the name in the floor's caption ink, the hint in ink 2 |
+
+Labels follow §7.4, full size when an average part is drawn 56 px wide.
+
+### 8A.9 Open parts, the flat view, the card and small screens
+
+- **An opened part** becomes a *well*: an arc of its ring, reaching 0.16 beyond its widest guest on
+  either side of the ring, raised 0.02 off the glass. Its control shrinks to a tab at the start of the arc and keeps the label; its
+  children stand after it at 72 % size, 1.75 apart along the ring, ordered by the direction of what they
+  link to. A child that is opened in turn makes a well inside the first, inset 0.12. Siblings move along
+  the ring and the floors grow if they must; the camera does not move. A child's links tap from its own
+  pad; a link to the opened part as a whole taps from the middle of the well's outer edge. One part per
+  floor can be open.
+- **The flat view** is an axonometric drawing at the default angle, in SVG: each floor an ellipse in its
+  hue, wells outlined, each part a pad with a white plaque carrying its role glyph, and the plan's own
+  runs, joints and arrowheads, projected. It uses the same plan, so a link lights the same path in both
+  views.
+- **The card** keeps §8.9's layout in paper and ink: shelves washed and rimmed in the floor hues, keys in
+  ceramic with an ink hairline, no drop shadows, the title in the serif, data risers in the data token.
+- **Small screens** as §8.9.
+
+### 8A.10 Reference implementation
+
+`previews/src/style-atelier.js` and `previews/dist/atelier.html` show the look: the palettes, the glass
+floors and their rulings, the ceramic controls, the captions and the paper chrome. The product departs
+from the preview where §7 requires it: links are wired as buses around the rims instead of curves from
+part to part (§7.2); the camera is orthographic, not a perspective; parts stand on rings near the rim
+and face the viewer rather than facing outward; and the open-part well, the flat view and the card are
+specified here but not shown there.
+
 ## 9. QA contract and acceptance
 
 The page exposes a frozen, read-only `window.__r3d`. Calling it never changes state.
 
 - `seating()`: per top-level part and external `{id, layer, tray, surfaceY, footY, topY, ceilingY,
   gap, headroom, enclosed, isExternal, ok}`; `layer` is the layer id, `tray` the tray (a shelf of it).
+  A style whose parts are not boxes also gives each part's `foot` (a box `{x0, x1, z0, z1}`, a disc
+  `{x, z, r}` or a ring sector `{x, z, r0, r1, a0, a1}`) and its `solids` (footprints with `y0`, `y1`),
+  and `trays()` gives each floor's `slab` and `floorShape`; enclosure, the outside of a tray and
+  clearance are then judged on those shapes. `frame()` says whether the scene's axes are x, y and z
+  (`cartesian`) or around, up and out from a vertical axis (`cylindrical`).
 - `links()`: per link `{id, kind, direct, bus, lane, route[], clearsParts, onAxis}`. `route` is the
   polyline from the base it leaves to the base it arrives at.
 - `wiring()`: `{buses: [{id, upper, lower, kind, slot, links[], taps[]}], lengths, lit[]}`. `lengths`
@@ -715,9 +933,13 @@ per archetype, in both themes, with WebGL and with the SVG fallback:
 - Keyboard: every action in §7.6 is reachable without a pointer; focus order follows the outline.
 - Fallback: the same selection, drill-down, search, wiring and tour tests pass with `webgl=0`, and a
   link's route visits the same bus in both views.
-- Style: in both themes every text token of §8.2 measures 4.5:1 or more on the base and the wire token
-  3:1 or more; the computed background of panels and labels equals the base token, and a pixel sampled
-  from a tray floor is within 3 % of it.
+- Style: in both themes every text token of §8.2 (§8A.2) measures 4.5:1 or more on the base and the
+  wire token 3:1 or more; the computed background of panels and labels equals the base token; in
+  Neumorph a pixel sampled from a tray floor is within 3 % of it. The card's copy of each style's tokens
+  and glyphs equals the style's.
+- Styles: the whole browser suite runs in each style (`R3_STYLE=<id>`). A test of something only one
+  style promises (Neumorph's rows and shelves, Atelier's rings and arcs) says so and is skipped in the
+  others; every other test passes in every style.
 - Offline: the page makes zero network requests (assert in the test harness) and logs no console
   errors.
 - Screenshots of each fixture in each theme are saved as review artefacts, not pixel-compared.
@@ -798,7 +1020,7 @@ different archetypes, and each result reviewed against step 8 of §10.
 | Acceptance list cut off mid-sentence | Completed, with fallback, idle, offline and per-archetype cases | |
 | One monolithic instruction | Eight ordered milestones with a definition of done | An agent can build and verify it in stages |
 
-## Appendix B. Decisions behind the style
+## Appendix B. Decisions behind the styles
 
 Each of these was tried on the same sample maps and is recorded so that it is not tried again.
 
@@ -813,7 +1035,22 @@ Each of these was tried on the same sample maps and is recorded so that it is no
 | Labels at a fixed pixel size | Crowded when the stack is small on screen | Size follows the scene, then labels thin out (§7.4) |
 | Fitting the camera to a bounding box | A slanted stack leaves half the view empty | Fit to the silhouette, captions and labels included |
 
-Still open: a riser can pass in front of a lower tray in the default view; at rest a bus does not say
+Atelier, the second style (§8A), started from the glass-tower preview set aside above and was made to
+keep §7:
+
+| Tried | What went wrong | What replaced it |
+|---|---|---|
+| The preview's curves from part to part | Breaks §7.2: a thicket on any real map | Buses hung round the rims: rails as arcs, risers outside the floors, taps straight out from the axis |
+| A perspective camera | Floors of one size read as different sizes; risers lean | Orthographic, as in Neumorph |
+| Controls turned to face outward from the axis | Screens and terminals on the far side of a floor face away from the viewer | Every control turned to face the default view |
+| Rails under a floor at stepped heights, as in Neumorph | Floors grew far apart and the tower small on screen | All rails of a floor at one height; slots already keep them apart, each at its own radius |
+| Rings and outside systems ordered by wiring alone | A label at the back of one floor landed on a part at the front of the floor above | Ring turn and outside-system spread also minimise labels crowding labels and bodies on screen |
+
+Still open in Atelier: floors overlap on screen in the default view, so a part at the back of a floor can
+stand behind a part or label of the floor above (orbiting or the elevation view separates them); buses
+with high slots hang wide loops round the tower; the flat view has no second view.
+
+Still open in Neumorph: a riser can pass in front of a lower tray in the default view; at rest a bus does not say
 which of its parts are linked, only that they take part; on a phone the stack is small; opening and
 closing a part snaps instead of easing (the camera does stay still); the flat view has no flow beads
 and no second view; link filters by kind are not kept in the URL.

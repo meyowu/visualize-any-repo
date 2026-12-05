@@ -45,7 +45,10 @@ test('the footprint table matches the measured geometry', async () => {
       const fp = await H.hook(t.page, 'footprints');
       for (const [role, { measured, table }] of Object.entries(fp)) {
         assert.ok(measured, `${role} was not measured`);
-        for (const k of ['x0', 'x1', 'z0', 'z1', 'top']) assert.ok(Math.abs(measured[k] - table[k]) < 0.006, `${role}.${k}: table ${table[k]}, measured ${measured[k]}`);
+        /* every extent the table gives (a style may give more than the box: Atelier gives the radius round the foot) */
+        for (const k of ['x0', 'x1', 'z0', 'z1', 'top']) assert.ok(k in table, `${role}: the table has no ${k}`);
+        assert.deepEqual(Object.keys(measured).sort(), Object.keys(table).sort(), `${role}: the table and the measure give the same extents`);
+        for (const k of Object.keys(table)) assert.ok(Math.abs(measured[k] - table[k]) < 0.006, `${role}.${k}: table ${table[k]}, measured ${measured[k]}`);
       }
     } finally { await t.close(); }
   } finally { await browser.close(); }
