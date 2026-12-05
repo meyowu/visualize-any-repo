@@ -1,8 +1,8 @@
-# repo3d build prompt, v2 draft
+# repo3d build prompt, v2
 
-> **Status.** Everything here is final except §8, the style pack. Four candidate styles are in
-> `previews/`; the chosen one is folded into §8 when this prompt is consolidated into the skill.
-> Appendix A lists what changed from v1 and why.
+> **Status: final.** The look is chosen: **Neumorph**, a stack of soft trays wired with shared rails and
+> risers. §8 is its specification and `previews/` holds the reference implementation. Appendix A lists
+> what changed from v1 and why; Appendix B records the design decisions behind §8.
 
 You are a staff engineer who is equally at home in developer tooling and real-time 3D (Three.js / WebGL).
 Build **`repo3d`**: an open-source tool that turns *any* locally cloned repository into one
@@ -37,8 +37,8 @@ output shows 5 to 120 named parts, the links between them, and where to look in 
 1. **Three owners, one contract.** The scanner owns facts, the author (human or model) owns meaning,
    the template owns appearance. They meet only in `repo_map.json`. The map carries no positions,
    colours or sizes; the template contains nothing about any particular repository.
-2. **Templates are fixed.** Two repositories built with the same style produce HTML that differs only
-   in `<title>` and the embedded `REPO_MAP`. Never edit a template to make one repository look right;
+2. **Templates are fixed.** Two repositories produce HTML that differs only in `<title>` and the
+   embedded `REPO_MAP`. Never edit a template to make one repository look right;
    fix the map or fix the engine for everyone.
 3. **No evidence, no claim.** Every authored link cites a file, a line and a literal string found
    there. `validate` checks all three against the working tree. A claim that cannot be cited is left
@@ -137,10 +137,12 @@ repo3d/
 ├── src/repo3d/
 │   ├── cli.py  scan.py  extractors.py  schema.py  derive.py  build.py  audit.py
 │   ├── vendor/three/             # pinned bundle + LICENSE + SHA-256
-│   └── templates/studio.html  card.html
+│   └── templates/                # shell.html, engine.js, style.js (the only file that knows the look),
+│                                 # studio.css, card.html
 └── tests/
     ├── fixtures/repos/           # tiny real trees, one per archetype in §2.1
-    ├── fixtures/maps/            # sample.json, stress.json, minimal.json, hostile.json
+    ├── fixtures/maps/            # sample.json, stress.json (every budget at its maximum, links
+    │                             # spread over every pair of layers), minimal.json, hostile.json
     ├── test_scan.py  test_schema.py  test_derive.py  test_build.py
     └── e2e/test_studio.py        # Playwright
 ```
@@ -253,7 +255,8 @@ at least one node; every tour focus id exists.
 
 **Lints** (warnings): inversions; a part with no links at all; one part owning more than half the
 files with no children; labels such as `utils`, `common`, `misc`, `shared`; a tour that never visits
-an entry point.
+an entry point; a layer with more than six top-level parts (it is drawn on two shelves, §8.4, and usually
+wants to be two layers).
 
 Errors are machine-readable: `{code, path, message, hint}`. The hint says what to do next, because the
 reader is usually an agent in a fix loop.
@@ -281,7 +284,7 @@ reader is usually an agent in a fix loop.
 
 ## 7. Stage 4: the studio (style-independent requirements)
 
-Everything in this section holds for every style pack. Constants live in one `TUNING` table in the
+Everything in this section holds whatever the style. Constants live in one `TUNING` table in the
 template; this prompt states the guarantees, and the tests in §9 hold the numbers.
 
 ### 7.1 Grounded layout
@@ -293,30 +296,45 @@ template; this prompt states the guarantees, and the tests in §9 hold the numbe
   then one assignment, with no per-role offset table to drift out of date.
 - Every top-level part and every external stands on its layer's surface: never floating, never sunk.
   Externals stand at the boundary of the layer they serve, visibly outside it.
-- Each layer leaves headroom for its tallest part plus any marker above it; nothing touches the layer
-  above.
+- Each layer leaves headroom for its tallest part, any marker above it and the wiring that hangs under
+  the layer above; nothing touches the layer above.
 - Each layer's surface encloses all of its parts with a margin. One function gives a layer's extent to
-  the 3D scene, the 2D plan, the captions and the QA hooks.
+  the 3D scene, the flat view, the captions and the QA hooks.
 - Part size encodes one thing: `sqrt(files / largest sibling)`, clamped to a narrow range so the
   smallest part is still legible.
 - A single-layer map is valid and looks intentional, not like a tower with one floor.
 
 ### 7.2 Links
 
-- Three kinds, told apart by line style as well as colour (solid, dashed, thin), so the scene survives
-  colour-blindness and greyscale printing.
-- A link never passes through a part. Links on one layer rise over its surface; links between layers
-  either route outside the layers or cross at a drawn penetration mark, and say which the style uses.
-- Opposite links between the same two parts get separate lanes. Static links are capped to the
-  heaviest N with a "show all" toggle.
-- Direction is always visible without motion (an arrowhead). Flow beads on call and data links are an
+- Three kinds, told apart by line style as well as colour (solid for calls, beaded for data, thin for
+  static dependencies), so the scene survives colour-blindness and greyscale printing.
+- **Wiring grows with layers, not with links.** Links are not strung point to point. All links of one
+  kind between the same two layers share one *bus*, and a part joins a bus once however many links it
+  has there. Only neighbours on one layer with nothing standing between them are joined directly. The
+  number of drawn runs is therefore bounded by the number of layer pairs and parts, and a repository
+  with sixty links is as tidy as one with ten. Every run follows one of the scene's three axes.
+- **A bus says how much; focus says who.** At rest a bus shows that two layers are linked, by which
+  kind, how heavily (a run is as thick as the number of links it carries, up to a cap) and which parts
+  take part. Which part talks to which is answered on focus: hovering or selecting a part or a link, or
+  a tour step, lights the exact route of every link in focus from end to end and quiets the rest.
+  Clicking a run that carries one link selects that link; clicking a run that carries several selects
+  the bus, and the inspector lists its links.
+- A link never passes through a part or a layer. Links on one layer run above its surface; links
+  between layers leave the layer at its edge and route outside it.
+- Direction is always visible without motion: an arrowhead where a link arrives at a part. Where
+  several links arrive through one tap, one arrowhead stands for all of them. Opposite direct links
+  between the same two parts get separate lanes.
+- Static links are capped to the heaviest N with a "show all" toggle.
+- Flow beads on call and data links travel the link's own route through the bus. They are an
   enhancement: pausable, and replaced by nothing when `prefers-reduced-motion` or `?motion=0`.
 
 ### 7.3 Drill-down
 
+- While a part is closed, links to anything inside it are drawn to the part itself and merged per
+  `(from, to, kind)`; the inspector lists the links behind a merged one.
 - A part with children shows that it can be opened. Opening it (double-click, Enter, or the inspector
   button) reveals its children in place inside a container, re-routes links across the boundary and
-  fades what is in the way.
+  quiets what is in the way.
 - Four always-available ways out: a scope bar with breadcrumbs, a back button at the top of the
   inspector, a back control next to the opened container, and Esc or double-click on empty space.
 
@@ -326,8 +344,9 @@ template; this prompt states the guarantees, and the tests in §9 hold the numbe
   slot changes, shape changes or collapses during motion.
 - When motion stops, overlaps are solved once, with hysteresis: a label that still fits stays where it
   was. Displaced labels get a leader line.
-- Labels fade out continuously with distance; layer captions never do. At far zoom, hovering a part
-  (with a generous hit area when it is only a few pixels wide) shows its label at readable size.
+- Labels thin out with distance, by the rule below; a label that leaves fades, it never pops. Layer
+  captions are never dropped. At far zoom, hovering a part (with a generous hit area when it is only a
+  few pixels wide) shows its label at readable size.
 - Hovering a label never moves any other label.
 - Label size follows the scene, not the screen. A label is full size when an average part is drawn at
   the width the style was designed for; it shrinks in proportion as the view pulls back, down to a floor
@@ -338,7 +357,8 @@ template; this prompt states the guarantees, and the tests in §9 hold the numbe
 
 ### 7.5 Camera and tours
 
-- Every programmatic camera change goes through one function that counts its calls.
+- The style declares the camera: its projection, its default view and one second view. Every
+  programmatic camera change goes through one function that counts its calls.
 - Starting a tour, changing step and leaving a tour light up parts and links and open containers as
   needed. They never move the camera. Only an explicit "Frame this step" control does. Any user input
   cancels a camera glide at once, without a snap.
@@ -352,53 +372,276 @@ template; this prompt states the guarantees, and the tests in §9 hold the numbe
   entry points, tours. The current tour step is shown at the top of the inspector, never as a card over
   the scene. Part: role, layer, summary, responsibilities, children, entry points and key
   files with copy buttons, links in and out, trace upstream or downstream. Link: label, evidence as
-  `path:line` with the matched text.
+  `path:line` with the matched text. Bus: the two layers, the kind, and its links as a list to pick from.
 - Search (`/`) over part names, paths and entry points. Link filters by kind. Keys: arrows to move
-  between parts, Enter to open, Esc to go back, `R` reset view, `T` top view, `F` frame selection,
+  between parts, Enter to open, Esc to go back, `R` reset view, `T` the style's second view, `F` frame selection,
   `P` pause flow, `I` toggle inspector, `?` help.
 - State round-trips through the URL (`theme`, `motion`, `webgl`, `az`, `el`, `open`, `select`,
   `tour`, `panel`), which is also how tests drive the page.
 
 ### 7.7 Fallback and accessibility
 
-- Without WebGL (or with `?webgl=0`, or `build --no-three`), an SVG plan view takes over. It shares the
-  layout, state machine, labels, inspector, search and tours with the 3D view; only the renderer
-  differs.
+- Without WebGL (or with `?webgl=0`, or `build --no-three`), a flat SVG view takes over, in the
+  projection the style names (§8.9). It shares the layout, the wiring plan, the state machine, labels,
+  inspector, search and tours with the 3D view; only the renderer differs.
 - The map is also present as a real DOM outline (layers, parts, children, links) that screen readers
   and keyboard users can traverse; selecting there selects in the scene.
-- Text contrast is at least 4.5:1 in both themes. Nothing is conveyed by colour alone. Focus is always
-  visible.
+- Text contrast is at least 4.5:1 in both themes, and call and data wiring at least 3:1 against what is
+  behind it. Nothing is conveyed by colour alone. Focus is always visible.
 - Labels may be in any script. Use system font stacks only; never fetch a font.
 
 ### 7.8 Performance
 
 On the stress fixture (every budget at its maximum): first frame within 1 s on a mid-range laptop,
-no more than 300 draw calls (merge or instance static geometry), device pixel ratio capped at 2, and
+no more than 300 draw calls (a part is at most three: body, accent, base; wiring is instanced per kind
+with per-instance colour and opacity), device pixel ratio capped at 2, and
 orbiting stays at display refresh rate on integrated graphics.
 
 ### 7.9 The card
 
 `<slug>.card.html` is a small, responsive, static SVG summary for READMEs and docs: layers, parts,
-heaviest links, counts, top entry points. No Three.js, under 150 KiB, same offline rules.
+buses, counts, top entry points, drawn as the flat view of §8.9. No Three.js, under 150 KiB, same offline rules.
 
-## 8. Style pack (pending selection)
+## 8. The style: Neumorph, a stack of trays
 
-A style pack is the only place appearance lives: colour tokens for both themes, typography, the solid
-for each of the eight roles, how a layer is drawn, how links are drawn, the external-system treatment,
-the selection and entry-point marks. It may also choose the spatial arrangement of layers, as long as
-§7 holds. It contains no repository-specific logic.
+The style is the only place appearance lives: tokens for both themes, typography, the solid for each
+role, how a layer is drawn, where wiring runs, the marks for selection and entry points, and the
+arrangement of layers in space. It contains nothing about any particular repository, and §7 does not
+depend on it. repo3d ships this one style; there is no `--style` flag.
 
-Candidates in `previews/` (all four render the same four sample maps):
+The numbers below are the reference implementation's values and the starting contents of the `TUNING`
+table. Lengths are in scene units; the distance between two neighbouring parts is 2.35 units. The
+guarantees are in §7 and §9: if a number has to move to keep a guarantee, move the number.
 
-| Style | Arrangement | Character |
+### 8.1 Character
+
+Everything is moulded from one material in one colour. The page, the panels, the trays and the parts
+are the same surface, and shape is read from a highlight on the side facing the light and a soft shadow
+on the other. Five rules keep the style from drifting:
+
+1. **One material.** No part, layer or panel has a colour of its own. Roles differ by form.
+2. **One accent.** A single blue marks what a part is (one accent piece on each control) and what is in
+   focus (wiring, labels, the selection outline).
+3. **One signal.** A single warm orange means "start here" (entry points) and nothing else.
+4. **Raised or pressed.** In the chrome, raised means it can be pressed; pressed means it is on, it is
+   selected, or it is a trough holding a value. There are no borders and no filled buttons.
+5. **Focus by accent, not by fading.** A part that is out of focus stays solid and loses its accent,
+   like a disabled control. Only wiring thins out.
+
+### 8.2 Tokens
+
+| Token | Light | Dark | Used for |
+|---|---|---|---|
+| base | `#e4e8ee` | `#2b2e35` | page, panels, trays, parts, labels: one surface |
+| ink | `#39445d` | `#e1e6ef` | text (7.9:1 and 10.9:1 on base) |
+| ink 2 | `#5a667e` | `#a0a9bb` | secondary text, layer captions (4.7:1 and 5.8:1) |
+| accent in the chrome | `#3257c7` | `#8fb0ff` | accent text and controls that are on (5.1:1 and 6.4:1) |
+| accent in the scene | `#3b63d9` | `#7da2ff` | accent pieces, wiring in focus, flow beads, selection outline |
+| mute | `#a7b0c2` | `#59606f` | accent pieces out of focus; the controls of outside systems |
+| wire | `#77849e` | `#7c869a` | call and data wiring at rest (3.1:1 and 3.7:1) |
+| static | `#a3adc0` | `#555d6c` | static wiring at rest |
+| signal | `#f0824f` | `#ff9a6b` | entry-point indicator, emissive at 0.35 and 0.6 |
+| shadow | `#c3c8d1` | `#1c1e23` | the dark side of every chrome shadow |
+| highlight | `#ffffff` | `#3a3e47` | the light side of every chrome shadow |
+
+Two tokens sit below 3:1 on purpose and are never the only carrier of what they mean. Static wiring
+(1.8:1 and 2.1:1) is background information: it turns accent in focus and every static link is listed
+in the inspector and the outline. The signal in the light theme (2.1:1) is always a shape as well: a
+domed indicator on the part's base, a dot in its label, and the words "Entry point" in the inspector
+and the outline.
+
+Chrome shadows, offset toward the lower right because the light is at the upper left:
+
+| Name | Value |
+|---|---|
+| raised | `6px 6px 14px shadow, -6px -6px 14px highlight` |
+| raised, small | `3px 3px 7px shadow, -3px -3px 7px highlight` |
+| pressed | `inset 3px 3px 6px shadow, inset -3px -3px 6px highlight` |
+| pressed, small | `inset 2px 2px 4px shadow, inset -2px -2px 4px highlight` |
+
+Type: `ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", "Segoe UI",
+system-ui, sans-serif`. Weight 600 for controls and labels, 700 for captions, 800 for headings. Paths
+and line numbers use the system monospace stack. Corner radii: 26 px panels, 16 to 20 px cards, 14 px
+buttons, full pills for labels and chips.
+
+### 8.3 Light and material
+
+- Every solid is a matte (Lambert) surface in the base colour. No textures, no gloss, no outlines.
+- Three lights: an ambient, a key at 48° elevation and a rim at 15° elevation. Both directional lights
+  come from the same compass direction, 45° to the left of the default line of sight on the far side
+  of the scene, which reads as the upper left of the screen.
+- Intensities are calibrated so that `ambient + key × sin 48° + rim × sin 15° = 1`: a flat top renders
+  as exactly the base colour, so the page and every tray are one surface. Light theme 0.68, 0.26, 0.50;
+  dark theme 0.56, 0.32, 0.80.
+- No cast shadows: one tray would darken the next. The two shadows of a raised shape are painted on
+  the tray under each part instead: a dark blur offset 0.12 away from the light and a light blur offset
+  0.12 toward it, both 0.3 wide (light theme `#9aa4b6` at 80 % and `#ffffff`; dark theme `#121418` at
+  85 % and `#434852` at 90 %).
+
+### 8.4 Arrangement: the stack
+
+- **One tray per layer**, stacked surface at the top, foundation at the bottom. A tray is a slab 0.22
+  thick and 2.7 deep with corners rounded at 0.62, and a rim 0.26 wide standing 0.12 above the floor
+  the parts stand on. Every tray has the same width: inside the rim, the floor reaches 1.1 beyond the
+  outermost part centres of the widest row.
+- **Camera.** Orthographic, so trays stay parallel and equal in size. Default view: azimuth −30°,
+  elevation 30°. Elevation is limited to 2° to 70°. The second view (`T`) is the front elevation at
+  10°, in which trays read as shelves and risers as plumb lines. The view is fitted to the silhouette
+  of the stack, its captions and its labels, not to a box around it, with a 3 % margin.
+- **Rows.** Parts stand in one row along each tray, 2.35 apart, 0.14 behind the tray's centre line so
+  wiring has room in front. The order within a row is chosen to keep wiring short: six alternating
+  sweeps down and up the stack, each ordering a row by the mean position of what its parts link to on
+  other trays (ties keep the authored order), then sliding the row toward that mean as far as the tray
+  allows. The result is a pure function of the map.
+- **Shelves.** A row seats at most six parts. A layer with seven to twelve is drawn on two shelves:
+  two trays, the parts with more links toward the surface on the upper one, one caption bracketing
+  both. Wiring treats each shelf as a tray.
+- **Spacing.** Trays are spaced so that, from the default view, the rails under one tray clear the
+  parts on the next: `gap = depth × tan(elevation) + 2.05 + 0.15 × rails`, where `rails` is the largest
+  number of rails under any tray.
+- **Captions** sit at each tray's front left corner, right-aligned: the layer name in capitals with
+  0.08 em tracking, its hint beneath.
+- A single layer is one tray. It needs no special case.
+
+### 8.5 Parts
+
+A part is a control standing on its own raised base, like a key on a console.
+
+- **Base.** A rounded slab 0.23 high, 0.14 wider than the control's footprint on every side, with its
+  painted shadows (§8.3) on the tray beneath. A part with an entry point has 0.26 more room at the
+  left for its indicator.
+- **Size.** `scale = (0.74 + 0.46 × sqrt(files / largest part's files)) × 1.28`.
+- **Controls.** Each is authored with its foot at the origin, fits a footprint of about 1.0 by 0.8
+  and stands 0.3 to 0.9 high before scaling, with every edge rounded. The body is base colour; one
+  piece carries the accent.
+
+| Role | Control | Accent piece |
 |---|---|---|
-| Atelier | tower of glass floor discs | architect's maquette: ceramic solids, drafted ink edges |
-| Blueprint | one drafting sheet, layers as bands | technical drawing: hidden-line solids, orthogonal routes |
-| Diorama | stepped terraces | clay miniature: soft shadows, toy-like forms |
-| Orrery | concentric rings, foundation at the centre | engraved brass instrument |
+| `interface` | a screen tilted back on a short stalk and a round foot | the face of the screen |
+| `service` | a dial: a low cylinder with a centre boss | a ring on its top |
+| `library` | three slabs stacked, each turned a little | a strip on the top slab |
+| `contract` | a seal: a square plate stood on its corner over a small puck | a smaller diamond on its face |
+| `pipeline` | a pill lying across two cradles | a band around its middle |
+| `storage` | three discs stacked | a disc inlaid in the top |
+| `tooling` | a chunky key cap | a prompt, `>_`, on its face |
+| `platform` | a two-step plinth | two slots in the upper step |
 
-After selection this section becomes the normative spec for the chosen pack (tokens, per-role solids,
-layer and link geometry), and the others are removed or kept as optional packs behind `build --style`.
+- **Entry point.** A small domed indicator in the signal colour, lit, at the front left corner of the
+  base. The label carries a dot in the same colour.
+- **Outside systems** stand on round bases floating beside the tray of the layer they serve, level
+  with it and to its right: the first 1.25 beyond the rim, the rest 1.9 apart, the one whose partner
+  stands furthest right nearest the tray. Their controls are drawn at 0.7 of full size and carry mute
+  where a part carries accent. Their labels are a dashed outline with no
+  shadow.
+- **Can be opened.** A part with children carries a row of small pressed dots along the front of its
+  base, one per child, up to six.
+
+### 8.6 Wiring
+
+This is the geometry behind §7.2. It is planned before anything is drawn, because the wiring decides
+how far apart the trays must be.
+
+1. **Direct links.** Both ends on the same tray and no part standing between them: one straight run
+   from base to base along the row, 0.17 above the floor. A second link between the same two parts
+   runs 0.22 nearer the front, a third 0.22 nearer the back.
+2. **Buses.** Every other link joins the bus keyed by `(upper tray, lower tray, kind)`. Both ends may
+   be on one tray with parts standing between them; that bus has a rail and no riser.
+3. **Slots.** Sort buses by how many trays they span (fewest first), then by upper tray, then by kind
+   (call, data, static). Each takes the lowest slot not taken by an earlier bus whose range of trays
+   overlaps its own. A slot is a depth in front of the stack, `0.3 + 0.07 × slot` beyond the tray's
+   front edge, so a riser passes in front of the rails it does not belong to and no two runs coincide.
+4. **Rails.** A bus has one rail under each of its two trays, parallel to the row, at the bus's depth.
+   Rails under one tray hang in slot order: `0.22 + 0.15 × rank` below the underside of the slab.
+5. **Riser.** One vertical run joins a bus's two rails. It stands at the lower median of the positions
+   of all its taps, each link counted at both ends, which keeps the rails short.
+6. **Taps.** A part taps a bus once: out of the front of its base at link height, forward to the bus's
+   depth, through a quarter turn of radius 0.22, then plumb down to the rail. Taps on one base are at
+   most 0.24 apart and are ordered by which way their rails run, so they never cross each other.
+
+Drawing:
+
+- Runs are cut at every junction, so each length knows which links pass through it. Each length is
+  drawn once.
+- **Thickness.** Radius 0.023 for calls, 0.029 for data, 0.012 for static, plus 0.005 for each further
+  link the length carries, up to six.
+- **Line style.** Calls are a tube. Data is a string of beads on a 0.13 grid shared by every run along
+  the same axis, so adjoining lengths read as one line. Static is a thin tube in the static tone.
+- **Joints.** A sphere 1.75 times the run's radius wherever a tap meets a rail or a rail meets a
+  riser: where there is a joint, the lines are connected; where lines merely cross on screen, there is
+  none. A sphere 2.1 times the radius marks where a call or data link leaves a base.
+- **Arrowheads.** A cone 0.23 long and 0.08 in radius (static: 0.17 and 0.055) at the base a link
+  arrives at, on the end of its tap or direct run.
+- **Routes.** A link's route is its tap, the rail to the riser, the riser, the other rail and the other
+  tap. Lighting on focus and flow beads both follow it.
+
+### 8.7 Focus, selection and motion
+
+- With nothing in focus everything is at rest: accent pieces lit, wiring in the wire and static tones.
+- Focus is the hovered or selected part with its links and the parts at their other ends, or the
+  parts and links of the current tour step.
+- **Parts out of focus** stay opaque. Their accent piece turns mute, their indicator goes dark and
+  their label drops to 30 % opacity.
+- **Wiring.** Each length takes the strongest state among the links it carries. In focus it turns
+  accent; out of focus it fades to 7 % opacity. So selecting a part traces every one of its links from
+  end to end through the buses, and nothing else.
+- **Selection.** An accent outline around the part's base, and its label turns pressed with accent
+  text. A hovered label turns accent.
+- **Flow.** Beads in the accent colour, radius 0.058, travel each call and data link's route at 1.5
+  units a second, one to three per link by length. They are hidden on links that are out of focus and
+  whenever motion is off.
+- State changes ease. Nothing snaps and nothing bounces.
+
+### 8.8 Chrome and labels
+
+| Element | Treatment |
+|---|---|
+| Inspector | one raised panel, 26 px radius, no border; a bottom sheet under 880 px |
+| Buttons | raised, small; pressed while held or on, with accent text |
+| Segmented controls | a pressed trough with a raised thumb; the chosen segment has accent text |
+| Primary action (start the tour) | raised, accent text, weight 700; never a filled accent button |
+| Statistics | one pressed panel; numbers at weight 800 |
+| Language bar | a pressed trough with accent pills |
+| Chips and tags | pressed, small |
+| Tour step | a raised card at the top of the inspector; progress as pressed pips, the current one accent |
+| Part label | a raised pill: role glyph, name, entry dot; 12 px at full size, weight 600, 7 px above the part |
+| Layer caption | plain text in ink 2, no surface |
+| Dividers | none; spacing and the two shadows separate things |
+
+Labels follow §7.4. Full size is reached when an average part is drawn 56 px wide.
+
+### 8.9 Open parts, the flat view, the card and small screens
+
+- **An opened part** becomes a *well*: its base stretches along the row into a recess pressed into the
+  tray, the pressed counterpart of a raised base. Its control shrinks to a tab at the back left of the
+  well and keeps the label. Children stand in the well on bases of their own at 72 % size, 1.7 apart,
+  ordered by the rule of §8.4. Siblings slide apart along the row and the tray lengthens if it must;
+  the camera does not move. A child's links tap from its own base; a link authored to the opened part
+  as a whole taps from the middle of the well's front edge. Everything outside the well loses its
+  accent. One part per tray can be open; a child opens inside its parent's well in the same way.
+- **The flat view** (§7.7) is the front elevation drawn in SVG: each tray a shelf, parts as flat raised
+  keys carrying their role glyph, rails under each shelf, risers between them, taps as short drops.
+  It uses the same row order, slots and routes, so a link lights the same path in both views.
+- **The card** (§7.9) is that flat view at rest, without labels for wiring.
+- **Small screens.** Under 880 px the inspector is a bottom sheet, the top bar stacks, caption hints
+  are hidden and the scene is fitted to the space between the two.
+
+### 8.10 Reference implementation
+
+`previews/src/style-neumorph.js` (the style) and `previews/src/core.js`, `core.css` (a preview engine)
+in this repository are the reference for the look; `previews/dist/neumorph.html` is the built page.
+Port the style; do not redesign it. Where the look in the reference and this section disagree, the
+reference wins. Where behaviour in the reference and §7 disagree, §7 wins: the reference is a preview,
+not the product.
+
+Shown in the reference: tokens, light and material, the stack, row ordering, the eight controls,
+outside systems, entry indicators, direct links, buses, slots, rails, risers, taps, thickness, joints,
+arrowheads, focus, selection, flow beads, labels that scale with the view, both themes, and a sample
+with 21 parts and 49 links that is deliberately over the budgets of §5.
+
+Specified here but not in the reference, and so to be proven by the tests of §9 as they are built:
+shelves for layers of more than six parts, the open-part well and its marker dots, selecting a bus by
+clicking a run, the second view, the flat SVG view, the card, and instanced wiring (the reference
+draws each length as its own mesh).
 
 ## 9. QA contract and acceptance
 
@@ -406,8 +649,11 @@ The page exposes a frozen, read-only `window.__r3d`. Calling it never changes st
 
 - `seating()`: per top-level part and external `{id, layer, surfaceY, footY, topY, ceilingY, gap,
   headroom, enclosed, isExternal, ok}`.
-- `links()`: per link `{id, kind, lane, clearsParts, crossings[]}`.
-- `labelMetrics()`: `{zoomRatio, visible, faded, collapsed, captionsVisible, moveFrames,
+- `links()`: per link `{id, kind, direct, bus, lane, route[], clearsParts, onAxis}`. `route` is the
+  polyline from the base it leaves to the base it arrives at.
+- `wiring()`: `{buses: [{id, upper, lower, kind, slot, links[], taps[]}], lengths, lit[]}`. `lengths`
+  is the number of drawn runs; `lit` lists the lengths currently in the accent.
+- `labelMetrics()`: `{zoomRatio, scale, visible, faded, collapsed, captionsVisible, moveFrames,
   slotChangesDuringMove, shapeChangesDuringMove, collapsesDuringMove, items[]}`.
 - `state()`, `cameraState()`, `cameraWrites()`, `counters()` (`sceneBuilds`, `framesWhileIdle`,
   `drawCalls`), `outline()`.
@@ -427,12 +673,18 @@ The page exposes a frozen, read-only `window.__r3d`. Calling it never changes st
 per archetype, in both themes, with WebGL and with the SVG fallback:
 
 - Seating: every part `ok`; headroom positive; all parts enclosed; externals outside.
-- Links: none intersects a part; same-layer links stay above the surface; opposite pairs have distinct
-  lanes.
+- Links: none intersects a part or a tray; same-layer links stay above the surface; opposite direct
+  pairs have distinct lanes; every route starts and ends at the right bases and is unbroken.
+- Wiring, on `stress`: one bus per `(upper, lower, kind)` and no more; each part has at most one tap
+  per bus; no two buses whose trays overlap share a slot; every run lies on a scene axis apart from the
+  quarter turns of taps; `lengths` stays under `3 × buses + 2 × taps + direct links`. Selecting a part
+  lights exactly the lengths on the routes of its links, and selecting nothing lights none.
 - Motion: a real mouse orbit and wheel zoom produce `moveFrames > 0` and zero slot, shape and collapse
   changes.
-- Distance: zoomed far out, no resting part labels, all layer captions visible, hover reveals a label
-  at readable scale.
+- Distance: with the view pulled back to 0.4 of the design scale, every resting label is at the 70 %
+  floor, no two labels overlap, the selected and tour-focus labels are present, all layer captions are
+  visible, and hovering an unlabelled part reveals its label at 11 px or more. Zooming back in restores
+  every label.
 - Hover: hovering each visible label moves no other label.
 - Drill-down: each of the four exits returns to the parent scope; state and URL agree afterwards.
 - Tours: start, next, previous, jump and exit change `cameraWrites()` by zero; "Frame this step"
@@ -440,7 +692,11 @@ per archetype, in both themes, with WebGL and with the SVG fallback:
 - Idle: with flow paused or `motion=0`, `framesWhileIdle` stays at zero for two seconds.
 - Theme: toggling leaves `sceneBuilds` at one.
 - Keyboard: every action in §7.6 is reachable without a pointer; focus order follows the outline.
-- Fallback: the same selection, drill-down, search and tour tests pass with `webgl=0`.
+- Fallback: the same selection, drill-down, search, wiring and tour tests pass with `webgl=0`, and a
+  link's route visits the same bus in both views.
+- Style: in both themes every text token of §8.2 measures 4.5:1 or more on the base and the wire token
+  3:1 or more; the computed background of panels and labels equals the base token, and a pixel sampled
+  from a tray floor is within 3 % of it.
 - Offline: the page makes zero network requests (assert in the test harness) and logs no console
   errors.
 - Screenshots of each fixture in each theme are saved as review artefacts, not pixel-compared.
@@ -473,7 +729,8 @@ The body is a workflow the agent follows on any repository:
    rounds and report what remains.
 8. **Build and review.** `build`, open the file if a browser is available, and check: does the first
    screen tell a newcomer what this repository is; is any part a junk drawer; does the tour match what
-   the code does.
+   the code does; select the busiest part and check that every route it lights is a link you can
+   defend.
 9. **Hand over.** Give the output path, the three most uncertain claims, the lints left standing and
    the coverage figure. Write authored text in the user's language; set `repo.lang`.
 
@@ -487,9 +744,10 @@ Build in this order; do not start a milestone while the previous one has failing
 1. Schema document, fixture maps (including one per archetype), validator.
 2. Scanner tiers 1 and 2 with fixture repositories; signals; coverage.
 3. Derive, build, audit, vendor pinning, CSP.
-4. Studio core: layout, parts, links, inspector, themes, with `seating()` and `links()` hooks.
+4. Studio core: port the reference style (§8.10); the stack, parts, wiring plan and buses, inspector,
+   themes, with the `seating()`, `links()` and `wiring()` hooks.
 5. Label engine, distance fading, camera ownership, tours.
-6. Drill-down, search, filters, keyboard, URL state, SVG fallback, DOM outline.
+6. Drill-down wells, shelves, search, filters, keyboard, URL state, the flat SVG view, DOM outline.
 7. Full browser suite on every fixture; stress and minimal cases; performance budget.
 8. Card template, `SKILL.md`, README with screenshots from the fixtures.
 
@@ -508,10 +766,32 @@ different archetypes, and each result reviewed against step 8 of §10.
 | String-search audit over all template text | CSP in the output, audit on first-party code, vendor bundle pinned by hash | Three.js contains banned strings; a browser-enforced policy is the real guarantee |
 | Geometry constants in the prompt (`FLOOR_PAD = 0.04`, fade ratios…) | Guarantees in the prompt, numbers in one tuning table, thresholds in tests | The constants were one style's implementation leaking into the spec |
 | `FOOT_DEPTH[role]` offset table | Solids authored with the foot at the origin | Removes a whole class of floating and sinking bugs |
-| Glass discs, portal domes and sculptures mixed into engine rules | Engine invariants (§7) separate from the style pack (§8) | Lets the look change without touching layout, labels or tests |
+| Glass discs, portal domes and sculptures mixed into engine rules | Engine invariants (§7) separate from the style (§8) | Lets the look change without touching layout, labels or tests |
+| Tiers as glass discs in a tower, parts in a ring | Neumorph: one tray per layer in a stack, parts in a row, one material, one accent | Chosen from four spatial candidates and a catalogue of 100 interface styles; see Appendix B |
+| One conduit per link | Buses: links of one kind between two layers share rails and a riser; routes light on focus | Point-to-point links tangle as soon as a repository has a few dozen |
+| Labels at one size, hidden beyond a zoom ratio | Labels scale with the scene between 70 % and 120 %, then thin out by priority | Fixed-size labels crowd the scene when it is small on screen |
 | Links told apart by colour | Line style as well as colour; arrowheads always present | Colour-blind and print safe; direction readable with motion off |
 | Tool described, authoring not | A nine-step agent workflow with a bounded fix loop and a hand-over report | Authoring the map is where quality is won or lost |
 | No drift story | `repo3d check` for CI | A map that is not re-verified goes stale |
 | Accessibility limited to reduced motion | DOM outline, full keyboard path, contrast floor, any-script labels | The explorer should be usable without a mouse or without WebGL |
 | Acceptance list cut off mid-sentence | Completed, with fallback, idle, offline and per-archetype cases | |
 | One monolithic instruction | Eight ordered milestones with a definition of done | An agent can build and verify it in stages |
+
+## Appendix B. Decisions behind the style
+
+Each of these was tried on the same sample maps and is recorded so that it is not tried again.
+
+| Tried | What went wrong | What replaced it |
+|---|---|---|
+| Four spatial styles: glass tower, drafting sheet, clay terraces, brass rings | Each has a look of its own that competes with the map, and none stays tidy on a dense map | One quiet material; the arrangement carries the meaning |
+| Neumorph as a flat console: layers as trays side by side on one panel | In effect two-dimensional; links between layers crossed the whole panel | Trays stacked in space, surface on top |
+| Free curves from part to part | Many slopes and shallow crossings | Runs on the scene's three axes only |
+| One cable per link, routed on axes | Tidy at 18 links, a thicket at 49 | Buses (§7.2, §8.6): wiring grows with layer pairs |
+| Fading parts that are out of focus | Soft shapes on a soft ground disappear | Parts stay solid and lose their accent |
+| Cast shadows | One tray darkens the next and the single surface breaks | Painted shadows under each base |
+| Labels at a fixed pixel size | Crowded when the stack is small on screen | Size follows the scene, then labels thin out (§7.4) |
+| Fitting the camera to a bounding box | A slanted stack leaves half the view empty | Fit to the silhouette, captions and labels included |
+
+Still open, and the first things to look at when the real studio exists: a riser can pass in front of a
+lower tray in the default view; at rest a bus does not say which of its parts are linked, only that
+they take part; on a phone the stack is small.

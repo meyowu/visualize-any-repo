@@ -5376,14 +5376,14 @@ void main() {
     /* amb + key * sin(48deg) + rim * sin(15deg) = 1, so a flat top renders as exactly the base colour and the
        page and every tray are one surface. Faces turned to the light go brighter, faces turned away darker. */
     palette: {
-      light: { base: '#e4e8ee', accent: '#3b63d9', mute: '#a7b0c2', wire: '#7f8ca6', stat: '#a3adc0', signal: '#f0824f', signalE: .35,
+      light: { base: '#e4e8ee', accent: '#3b63d9', mute: '#a7b0c2', wire: '#77849e', stat: '#a3adc0', signal: '#f0824f', signalE: .35,
         amb: .68, key: .26, rim: .50, haloLt: '#ffffff', haloLtA: 1, haloDk: '#9aa4b6', haloDkA: .8 },
       dark: { base: '#2b2e35', accent: '#7da2ff', mute: '#59606f', wire: '#7c869a', stat: '#555d6c', signal: '#ff9a6b', signalE: .6,
         amb: .56, key: .32, rim: .8, haloLt: '#434852', haloLtA: .9, haloDk: '#121418', haloDkA: .85 }
     },
     css: [
       ':root{--r3-bg:#e4e8ee;--r3-stage:#e4e8ee;--r3-ink:#39445d;--r3-ink-2:#5a667e;--r3-line:rgba(57,68,93,.12);--r3-panel:#e4e8ee;--r3-panel-line:transparent;',
-      '--r3-accent:#3257c7;--r3-accent-ink:#fff;--r3-call:#7f8ca6;--r3-data:#7f8ca6;--r3-static:#a3adc0;--r3-entry:#f0824f;',
+      '--r3-accent:#3257c7;--r3-accent-ink:#fff;--r3-call:#77849e;--r3-data:#77849e;--r3-static:#a3adc0;--r3-entry:#f0824f;',
       '--r3-label-bg:#e4e8ee;--r3-label-line:transparent;--r3-radius:14px;--r3-label-radius:999px;--r3-caps:.08em;',
       '--nm-dk:#c3c8d1;--nm-lt:#ffffff;--nm-out:6px 6px 14px var(--nm-dk),-6px -6px 14px var(--nm-lt);--nm-out-s:3px 3px 7px var(--nm-dk),-3px -3px 7px var(--nm-lt);',
       '--nm-in:inset 3px 3px 6px var(--nm-dk),inset -3px -3px 6px var(--nm-lt);--nm-in-s:inset 2px 2px 4px var(--nm-dk),inset -2px -2px 4px var(--nm-lt);',

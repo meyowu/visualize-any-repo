@@ -5,41 +5,45 @@ interactive 3D architecture explorer with guided tours.
 
 ## Where things stand
 
-1. **Prompt, v2** — [`PROMPT.md`](PROMPT.md). The build prompt rewritten so it holds for any
-   repository (authored layers, eight position-free roles, a scanner that degrades instead of
-   refusing, citations that are checked against the code). Appendix A lists every change from v1.
-2. **Style candidates** — [`previews/`](previews/). Five style packs drawn by one shared engine from
-   the same five sample maps (a web SaaS, a compiler, an ML research repo, flight-controller firmware,
-   and a deliberately dense monorepo with 49 links that shows what each arrangement does under load).
-   The newest, Neumorph, is catalogue style 54 taken to a full 3D preview.
-3. **UI style catalogue** — [`previews/ui-styles.html`](previews/ui-styles.html). One hundred interface
-   styles as flat swatches (colour, type, radius, stroke, shadow, material; no 3D parts), for choosing
-   the look of the chrome separately from the spatial arrangement. Click cards to collect numbers.
-4. **Next** — pick a UI style and an arrangement; both are then written into §8 of the prompt and the
-   whole thing is consolidated into the skill.
+1. **The build prompt is final** — [`PROMPT.md`](PROMPT.md). It holds for any repository (authored
+   layers, eight position-free roles, a scanner that degrades instead of refusing, citations that are
+   checked against the code) and it now fixes the look: §8 specifies the chosen style, tokens to
+   geometry. Appendix A lists every change from v1; Appendix B records what was tried and dropped on the
+   way to the style.
+2. **The chosen style is Neumorph** — one soft material, one accent, layers as a stack of trays, links
+   wired as buses. Its reference implementation is [`previews/src/style-neumorph.js`](previews/src/style-neumorph.js);
+   the built page is `previews/dist/neumorph.html`.
+3. **Kept for the record** — the four earlier candidates (Atelier, Blueprint, Diorama, Orrery) and the
+   catalogue of one hundred interface styles, [`previews/ui-styles.html`](previews/ui-styles.html), from
+   which Neumorph (number 54) was picked. They are not part of the specification.
+4. **Next** — hand `PROMPT.md` to an agent to build `repo3d` itself.
 
-## Looking at the styles
+## The style
 
 ![Neumorph: the web SaaS sample as a stack of soft trays wired with shared rails and risers](previews/shots/neumorph.jpg)
 
-The dense sample, 21 parts and 49 links, with one part selected. Links of one kind between two trays
-share a rail and a riser, so the wiring stays the same size as the link count grows; the exact route of
-a link lights up on focus:
+A deliberately dense sample, 21 parts and 49 links, with one part selected. Links of one kind between
+two trays share a rail under each tray and one riser between them, so the wiring stays the same size as
+the link count grows; the exact route of a link lights up on focus:
 
 ![Neumorph: the dense sample with Orders selected](previews/shots/neumorph-dense.jpg)
 
-The first four candidates on the same sample repository:
+Dark theme: [`previews/shots/neumorph-compiler-dark.jpg`](previews/shots/neumorph-compiler-dark.jpg).
+
+## The candidates that were not chosen
 
 ![Atelier, Blueprint, Diorama and Orrery on the same sample repository](previews/shots/overview.jpg)
 
 The same four on other repository types and themes: [`previews/shots/overview-alt.jpg`](previews/shots/overview-alt.jpg).
+
+## Looking at the previews
 
 Open `previews/dist/index.html` in a browser. Every file in `previews/dist/` is self-contained and
 works from `file://` with no network.
 
 | Style | Arrangement | Character | File |
 |---|---|---|---|
-| Neumorph | a stack of trays, one per layer; links share rails under each tray and risers between them | soft UI, one material, one accent | `previews/dist/neumorph.html` |
+| **Neumorph (chosen)** | a stack of trays, one per layer; links share rails under each tray and risers between them | soft UI, one material, one accent | `previews/dist/neumorph.html` |
 | Atelier | tower of glass floor discs | architect's maquette | `previews/dist/atelier.html` |
 | Blueprint | one drafting sheet, layers as bands | technical drawing | `previews/dist/blueprint.html` |
 | Diorama | stepped terraces | clay miniature | `previews/dist/diorama.html` |
@@ -47,7 +51,7 @@ works from `file://` with no network.
 
 In each preview: switch the sample repository at the top, toggle light and dark, click a part to
 inspect it, start the tour. URL hash parameters set the initial state, for example
-`atelier.html#sample=compiler&theme=dark&select=sema` or `#sample=firmware&tour=2`.
+`neumorph.html#sample=platform&select=orders` or `#sample=compiler&theme=dark&tour=2`.
 
 Still images are in [`previews/shots/`](previews/shots/).
 
@@ -58,7 +62,7 @@ python3 previews/build.py
 ```
 
 ```bash
-node previews/shoot.cjs atelier "sample=saas" shots/atelier.png 1440 900 2
+node previews/shoot.cjs neumorph "sample=platform&select=orders" shots/neumorph-dense.jpg 1440 900 2
 ```
 
 ```bash
@@ -73,10 +77,11 @@ Playwright with Chromium.
 
 ## What the previews are and are not
 
-They demonstrate look, spatial arrangement and the basic interaction model (orbit, select, inspect,
-tour, themes) on real map data. They do not yet implement the full specification in `PROMPT.md`:
-drill-down, search, the SVG fallback, distance-based label fading and the test contract come with
-the real build.
+They demonstrate look, spatial arrangement, wiring and the basic interaction model (orbit, select,
+inspect, tour, themes, labels that scale with the view) on map data. They are not the product:
+drill-down, search, the flat SVG view, the card and the test contract come with the real build, and
+§8.10 of the prompt lists exactly which parts of the style the reference shows and which it only
+specifies.
 
 ```text
 previews/
