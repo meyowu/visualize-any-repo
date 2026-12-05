@@ -5,9 +5,278 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITLE__</title>
+<style>
+/* The card: a static summary of a repository map in the flat view's language (PROMPT.md 7.9 and 8.9).
+   A shelf per layer, a flat raised key per part, one riser per bus with its kind and count, at rest.
+   It is complete in itself: these tokens repeat the studio's, and nothing is loaded from anywhere. */
+:root {
+  color-scheme: light dark;
+  --base: #e4e8ee; --ink: #39445d; --ink2: #5a667e; --accent: #3257c7; --wire: #77849e; --static: #a3adc0;
+  --signal: #f0824f; --shadow: #c3c8d1; --highlight: #ffffff;
+  --font: ui-rounded, "SF Pro Rounded", "Hiragino Maru Gothic ProN", "Arial Rounded MT Bold", "Segoe UI", system-ui, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", Menlo, Consolas, "Liberation Mono", monospace;
+  --raised: 6px 6px 14px var(--shadow), -6px -6px 14px var(--highlight);
+  --pressed: inset 3px 3px 6px var(--shadow), inset -3px -3px 6px var(--highlight);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --base: #2b2e35; --ink: #e1e6ef; --ink2: #a0a9bb; --accent: #8fb0ff; --wire: #7c869a; --static: #555d6c;
+    --signal: #ff9a6b; --shadow: #1c1e23; --highlight: #3a3e47; }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; background: var(--base); color: var(--ink); font: 14px/1.5 var(--font); -webkit-font-smoothing: antialiased; }
+.card { max-width: 1100px; margin: 0 auto; padding: 22px 20px 18px; overflow: hidden; }
+.head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 14px 24px; }
+.brand { min-width: 0; flex: 1 1 280px; }
+.brand small { display: block; font: 600 10.5px/1.2 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); margin-bottom: 4px; }
+.brand h1 { margin: 0; font: 800 25px/1.1 var(--font); letter-spacing: -.02em; overflow-wrap: break-word; }
+.brand p { margin: 4px 0 0; color: var(--ink2); font-size: 13px; }
+.counts { display: flex; gap: 6px; margin: 0; padding: 8px 10px; border-radius: 18px; box-shadow: var(--pressed); }
+.counts div { padding: 2px 10px; }
+.counts dt { order: 2; font-size: 11px; color: var(--ink2); }
+.counts dd { margin: 0; font-weight: 800; font-size: 17px; line-height: 1.2; }
+.counts div { display: flex; flex-direction: column; }
+.stack { display: block; width: 100%; height: auto; margin-top: 16px; }
+.shelf { fill: var(--base); }
+.key { fill: var(--base); }
+.key-ext { fill: none; stroke: var(--wire); stroke-width: 1.3; stroke-dasharray: 4 3; }
+.cap { fill: var(--ink2); font: 700 10.5px var(--font); letter-spacing: .08em; text-transform: uppercase; paint-order: stroke; stroke: var(--base); stroke-width: 4px; stroke-linejoin: round; }
+.hint { fill: var(--ink2); font: 400 10.5px var(--font); }
+.name { fill: var(--ink); font: 600 12px var(--font); }
+.name-ext { fill: var(--ink2); }
+.glyph { fill: none; stroke: var(--ink2); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; }
+.entry { fill: var(--signal); }
+.riser { fill: none; stroke: var(--wire); stroke-width: 2; stroke-linecap: round; }
+.riser.k-data { stroke-dasharray: .1 4.2; stroke-width: 2.4; }
+.riser.k-static { stroke: var(--static); stroke-width: 1.3; }
+.joint { fill: var(--wire); }
+.joint.k-static { fill: var(--static); }
+.rlabel { fill: var(--ink2); font: 600 10px var(--font); paint-order: stroke; stroke: var(--base); stroke-width: 4px; stroke-linejoin: round; }
+.dk { flood-color: var(--shadow); }
+.lt { flood-color: var(--highlight); }
+.foot { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 24px; margin-top: 14px; }
+.entries { min-width: 0; flex: 1 1 320px; }
+.entries h2, .legend h2 { margin: 0 0 6px; font: 700 10.5px/1.2 var(--font); letter-spacing: .08em; text-transform: uppercase; color: var(--ink2); }
+.entries ol { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+.entries li { display: flex; flex-wrap: wrap; gap: 2px 8px; align-items: baseline; min-width: 0; }
+.entries b { font-weight: 600; }
+.entries code { font: 12px var(--mono); color: var(--ink2); overflow-wrap: anywhere; min-width: 0; }
+.entries li::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--signal); flex: none; align-self: center; }
+.legend { display: flex; flex-direction: column; }
+.legend ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--ink2); }
+.legend li { display: inline-flex; align-items: center; gap: 6px; }
+.legend svg { width: 26px; height: 8px; }
+</style>
 </head>
 <body>
 <script type="application/json" id="repo-map">__REPO_MAP__</script>
-<p>repo3d card placeholder</p>
+<main class="card" id="card"></main>
+<script>
+(function () {
+  'use strict';
+  var SVG = 'http://www.w3.org/2000/svg';
+  var ROLES = ['interface', 'service', 'library', 'contract', 'pipeline', 'storage', 'tooling', 'platform'];
+  /* role glyphs, 16 by 16, as in the studio's chrome */
+  var GLYPH = {
+    'interface': 'M2.5 3.5h11v7h-11z M5.5 13.5h5 M8 10.5v3',
+    service: 'M8 1.8l5.4 3.1v6.2L8 14.2l-5.4-3.1V4.9z M8 6.2a1.8 1.8 0 100 3.6 1.8 1.8 0 000-3.6z',
+    library: 'M8 1.8l5.4 3.1v6.2L8 14.2l-5.4-3.1V4.9z M2.6 4.9L8 8l5.4-3.1 M8 8v6.2',
+    contract: 'M8 1.5l4.5 6.5L8 14.5 3.5 8z M3.5 8h9',
+    pipeline: 'M2.5 5h11v6h-11z M5.5 3.5v9 M10.5 3.5v9',
+    storage: 'M3 4.5c0-1.4 2.2-2.5 5-2.5s5 1.1 5 2.5v7c0 1.4-2.2 2.5-5 2.5s-5-1.1-5-2.5z M3 4.5c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5 M3 8c0 1.4 2.2 2.5 5 2.5s5-1.1 5-2.5',
+    tooling: 'M3 4.5l4 3.5-4 3.5 M8.5 12h4.5',
+    platform: 'M2.5 3h11v3.5h-11z M2.5 9.5h11V13h-11z M5 4.75h.01 M5 11.25h.01'
+  };
+  var KIND = { call: 'calls', data: 'data', 'static': 'imports' };
+  var KINDS = ['call', 'data', 'static'];
+  /* the card's measures, in CSS pixels at the width it is laid out for */
+  var M = { pad: 4, capW: 150, capGap: 14, keyMin: 112, keyMax: 156, keyH: 40, keyGap: 12, rowGap: 12, perRow: 6,
+    shelfPad: 14, shelfR: 16, keyR: 11, gapH: 78, riserStep: 14, riserEdge: 12, joint: 3, narrow: 620, entries: 5 };
+
+  var str = function (v) { return v == null ? '' : String(v); };
+  var arr = function (v) { return Array.isArray(v) ? v : []; };
+  function el(tag, attrs, kids) {
+    var e = document.createElement(tag);
+    Object.keys(attrs || {}).forEach(function (k) { if (attrs[k] == null) return; if (k === 'text') e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); });
+    (kids || []).forEach(function (c) { if (c) e.append(c); });
+    return e;
+  }
+  function sv(tag, attrs, parent) {
+    var e = document.createElementNS(SVG, tag);
+    Object.keys(attrs || {}).forEach(function (k) { if (attrs[k] == null) return; if (k === 'text') e.textContent = attrs[k]; else e.setAttribute(k, attrs[k]); });
+    if (parent) parent.append(e);
+    return e;
+  }
+  var fmt = function (n) { n = +n || 0; return n >= 1e6 ? (n / 1e6).toFixed(1).replace(/\.0$/, '') + 'M' : n >= 1e4 ? Math.round(n / 1e3) + 'k' : n >= 1e3 ? (n / 1e3).toFixed(1).replace(/\.0$/, '') + 'k' : String(n); };
+
+  /* ---------- the map, read once: layers, top-level parts, outside systems and the buses between layers */
+  var map;
+  try { map = JSON.parse(document.getElementById('repo-map').textContent) || {}; } catch (err) { map = {}; }
+  var repo = map.repo || {};
+  var layers = arr(map.layers).map(function (l, i) { return { id: str(l.id), label: str(l.label || l.id), hint: str(l.hint), index: i, items: [] }; });
+  if (!layers.length) layers.push({ id: 'all', label: 'Repository', hint: '', index: 0, items: [] });
+  var li = {}; layers.forEach(function (l) { li[l.id] = l.index; });
+  /* every id, children included, stands for its top-level part */
+  var all = {}, tops = [];
+  arr(map.nodes).forEach(function (n) {
+    var id = str(n.id); if (!id || all[id]) return;
+    var p = { id: id, label: str(n.label || id), role: ROLES.indexOf(n.role) >= 0 ? n.role : 'library', layer: li[n.layer] != null ? li[n.layer] : 0,
+      ext: false, entries: arr(n.entry_points), files: (n.stats && +n.stats.files) || 0, auth: tops.length };
+    all[id] = p; tops.push(p);
+    (function down(list) { list.forEach(function (c) { var cid = str(c.id); if (cid && !all[cid]) { all[cid] = p; down(arr(c.children)); } }); })(arr(n.children));
+  });
+  var exts = [];
+  arr(map.externals).forEach(function (x) {
+    var id = str(x.id); if (!id || all[id]) return;
+    var p = { id: id, label: str(x.label || id), role: ROLES.indexOf(x.role) >= 0 ? x.role : 'service', layer: null, ext: true, entries: [], files: 0, auth: 1e3 + exts.length };
+    all[id] = p; exts.push(p);
+  });
+  var edges = [], seen = {};
+  arr(map.edges).forEach(function (e) {
+    var f = str(e.from), t = str(e.to), kind = e.kind === 'data' || e.kind === 'static' ? e.kind : 'call', key = f + '>' + t + ':' + kind;
+    if (!all[f] || !all[t] || f === t || seen[key]) return;
+    seen[key] = true; edges.push({ a: all[f], b: all[t], kind: kind });
+  });
+  /* an outside system stands on the layer of the first part it is linked to */
+  exts.forEach(function (x) {
+    var e = edges.filter(function (q) { return (q.a === x && !q.b.ext) || (q.b === x && !q.a.ext); })[0];
+    x.layer = e ? (e.a === x ? e.b.layer : e.a.layer) : 0;
+  });
+  tops.concat(exts).forEach(function (p) { layers[p.layer].items.push(p); });
+  /* a bus: every link between two layers of one kind; one riser each, labelled with its kind and count */
+  var buses = [], busOf = {};
+  edges.forEach(function (e) {
+    if (e.a.layer === e.b.layer) return;
+    var s = Math.min(e.a.layer, e.b.layer), t = Math.max(e.a.layer, e.b.layer), key = s + ':' + t + ':' + e.kind;
+    var b = busOf[key];
+    if (!b) { b = busOf[key] = { s: s, t: t, kind: e.kind, count: 0, parts: [] }; buses.push(b); }
+    b.count++; b.parts.push(e.a, e.b);
+  });
+
+  /* ---------- the page: name, tagline and counts; the stack; the top entry points and the legend */
+  var stats = repo.stats || {};
+  var counts = [];
+  if (stats.files != null) counts.push([fmt(stats.files), 'files']);
+  if (stats.lines != null) counts.push([fmt(stats.lines), 'lines']);
+  counts.push([String(tops.length), tops.length === 1 ? 'part' : 'parts'], [String(edges.length), edges.length === 1 ? 'link' : 'links']);
+  var eyebrow = [str(repo.archetype), repo.revision ? 'rev ' + str(repo.revision) : ''].filter(Boolean).join(' · ');
+  var stackSvg = sv('svg', { 'class': 'stack', role: 'img', 'aria-label': 'Layers of ' + (str(repo.name) || 'the repository') + ', surface to foundation' });
+  var ranked = tops.filter(function (p) { return p.entries.length; }).sort(function (a, b) { return b.files - a.files || a.auth - b.auth; });
+  var entries = [];
+  ranked.forEach(function (p) { p.entries.forEach(function (ep) { entries.push({ p: p, ep: ep || {} }); }); });
+  entries = entries.slice(0, M.entries);
+  var legendMark = function (kind) {
+    var s = sv('svg', { viewBox: '0 0 26 8', 'aria-hidden': 'true' });
+    sv('line', { x1: 2, y1: 4, x2: 24, y2: 4, 'class': 'riser k-' + kind }, s);
+    return s;
+  };
+  document.getElementById('card').append(
+    el('header', { 'class': 'head' }, [
+      el('div', { 'class': 'brand' }, [eyebrow ? el('small', { text: eyebrow }) : null, el('h1', { text: str(repo.name) || 'Repository' }), repo.tagline ? el('p', { text: str(repo.tagline) }) : null]),
+      el('dl', { 'class': 'counts' }, counts.map(function (c) { return el('div', null, [el('dt', { text: c[1] }), el('dd', { text: c[0] })]); }))
+    ]),
+    stackSvg,
+    el('footer', { 'class': 'foot' }, [
+      entries.length ? el('section', { 'class': 'entries' }, [el('h2', { text: 'Start here' }), el('ol', null, entries.map(function (x) {
+        var where = str(x.ep.path) + (x.ep.line ? ':' + x.ep.line : '');
+        return el('li', null, [el('b', { text: x.p.label }), where ? el('code', { text: where }) : null, x.ep.label ? el('span', { text: str(x.ep.label) }) : null]);
+      }))]) : null,
+      el('section', { 'class': 'legend' }, [el('h2', { text: 'Links' }), el('ul', null, KINDS.map(function (k) {
+        var mark = el('li', null, [el('span', { text: k === 'call' ? 'Calls' : k === 'data' ? 'Data flow' : 'Imports' })]);
+        mark.prepend(legendMark(k)); return mark;
+      }))])
+    ]));
+
+  /* ---------- the stack, laid out for the width it is shown at */
+  function shorten(t, text, room) {
+    if (t.getComputedTextLength() <= room) return;
+    var s = text;
+    while (s.length > 1 && t.getComputedTextLength() > room) { s = s.slice(0, -1); t.textContent = s.replace(/\s+$/, '') + '…'; }
+  }
+  function layout() {
+    var W = Math.max(300, Math.round(stackSvg.getBoundingClientRect().width || 960));
+    var narrow = W < M.narrow;
+    var x0 = M.pad + (narrow ? 0 : M.capW + M.capGap), x1 = W - M.pad, areaW = x1 - x0 - 2 * M.shelfPad;
+    var perRow = Math.max(1, Math.min(M.perRow, Math.floor((areaW + M.keyGap) / (M.keyMin + M.keyGap))));
+    var kw = Math.min(M.keyMax, (areaW - (perRow - 1) * M.keyGap) / perRow);
+    var capH = narrow ? 26 : 0;
+    stackSvg.replaceChildren();
+    var defs = sv('defs', null, stackSvg);
+    [['card-up', 5, 6], ['card-key', 2.5, 3]].forEach(function (f) {
+      var flt = sv('filter', { id: f[0], x: '-20%', y: '-40%', width: '140%', height: '180%' }, defs);
+      sv('feDropShadow', { dx: f[1], dy: f[1], stdDeviation: f[2], 'class': 'dk' }, flt);
+      sv('feDropShadow', { dx: -f[1], dy: -f[1], stdDeviation: f[2], 'class': 'lt' }, flt);
+    });
+    var gShelves = sv('g', null, stackSvg), gRisers = sv('g', null, stackSvg), gKeys = sv('g', null, stackSvg), gLabels = sv('g', null, stackSvg);
+    var y = M.pad + 8, shelves = [], at = {};
+    layers.forEach(function (L) {
+      var rows = []; for (var i = 0; i < L.items.length; i += perRow) rows.push(L.items.slice(i, i + perRow));
+      if (!rows.length) rows.push([]);
+      var h = 2 * M.shelfPad + capH + rows.length * M.keyH + (rows.length - 1) * M.rowGap;
+      var sx0 = narrow ? M.pad : x0;
+      sv('rect', { 'class': 'shelf', x: sx0, y: y, width: x1 - sx0, height: h, rx: M.shelfR, filter: 'url(#card-up)', 'data-layer': L.id }, gShelves);
+      if (narrow) {
+        sv('text', { 'class': 'cap', x: sx0 + M.shelfPad, y: y + M.shelfPad + 10, text: L.label, 'data-caption': L.id, 'aria-label': L.label }, gLabels);
+      } else {
+        var cy = y + h / 2 + (L.hint ? -3 : 4);
+        var c = sv('text', { 'class': 'cap', x: x0 - M.capGap, y: cy, 'text-anchor': 'end', text: L.label, 'data-caption': L.id, 'aria-label': L.label }, gLabels);
+        shorten(c, L.label, M.capW);
+        if (L.hint) { var hn = sv('text', { 'class': 'hint', x: x0 - M.capGap, y: cy + 14, 'text-anchor': 'end', text: L.hint }, gLabels); shorten(hn, L.hint, M.capW); }
+      }
+      rows.forEach(function (row, r) {
+        var rowW = row.length * kw + (row.length - 1) * M.keyGap, kx = x0 + M.shelfPad + (areaW - rowW) / 2;
+        if (narrow) kx = M.pad + M.shelfPad + (x1 - M.pad - 2 * M.shelfPad - rowW) / 2;
+        var ky = y + M.shelfPad + capH + r * (M.keyH + M.rowGap);
+        row.forEach(function (p, j) {
+          var kxx = kx + j * (kw + M.keyGap), g = sv('g', { 'data-part': p.id, role: 'img', 'aria-label': p.label + (p.ext ? ', outside the repository' : '') + (p.entries.length ? ', entry point' : '') }, gKeys);
+          sv('title', { text: p.label }, g);
+          if (p.ext) sv('rect', { 'class': 'key-ext', x: kxx + .65, y: ky + .65, width: kw - 1.3, height: M.keyH - 1.3, rx: M.keyR }, g);
+          else sv('rect', { 'class': 'key', x: kxx, y: ky, width: kw, height: M.keyH, rx: M.keyR, filter: 'url(#card-key)' }, g);
+          sv('path', { 'class': 'glyph', d: GLYPH[p.role], transform: 'translate(' + (kxx + 10) + ' ' + (ky + M.keyH / 2 - 8) + ')' }, g);
+          var t = sv('text', { 'class': 'name' + (p.ext ? ' name-ext' : ''), x: kxx + 32, y: ky + M.keyH / 2 + 4, text: p.label }, g);
+          shorten(t, p.label, kw - 32 - (p.entries.length ? 16 : 8));
+          if (p.entries.length) sv('circle', { 'class': 'entry', cx: kxx + kw - 10, cy: ky + M.keyH / 2, r: 3.2 }, g);
+          at[p.id] = kxx + kw / 2;
+        });
+      });
+      shelves.push({ y0: y, y1: y + h });
+      y += h + M.gapH;
+    });
+    var H = y - M.gapH + M.pad + 8;
+    stackSvg.setAttribute('viewBox', '0 0 ' + W + ' ' + Math.round(H));
+    stackSvg.setAttribute('height', String(Math.round(H)));
+
+    /* risers: longest first, each at the free place nearest the middle of the parts it serves; risers whose
+       layers overlap stand a step apart */
+    var lo = x0 + M.riserEdge, hi = x1 - M.riserEdge;
+    if (narrow) lo = M.pad + M.riserEdge;
+    var placed = [];
+    buses.slice().sort(function (a, b) { return (b.t - b.s) - (a.t - a.s) || a.s - b.s || KINDS.indexOf(a.kind) - KINDS.indexOf(b.kind); }).forEach(function (b) {
+      var xs = b.parts.map(function (p) { return at[p.id]; }).sort(function (u, v) { return u - v; });
+      var ideal = Math.min(hi, Math.max(lo, xs[(xs.length - 1) >> 1]));
+      var free = function (x) { return placed.every(function (o) { return !(o.s <= b.t && b.s <= o.t) || Math.abs(o.x - x) >= M.riserStep - .01; }); };
+      var best = null;
+      for (var k = 0; best == null && k < 400; k++) {
+        var c1 = ideal + k * M.riserStep, c2 = ideal - k * M.riserStep;
+        if (c2 >= lo && free(c2)) best = c2; else if (c1 <= hi && free(c1)) best = c1;
+      }
+      b.x = best == null ? ideal : best; placed.push(b);
+      var ya = shelves[b.s].y1, yb = shelves[b.t].y0, g = sv('g', { 'data-bus': layers[b.s].id + '|' + layers[b.t].id + '|' + b.kind, 'data-count': b.count }, gRisers);
+      sv('title', { text: b.count + ' ' + (b.count === 1 && b.kind === 'call' ? 'call' : KIND[b.kind]) + ' from ' + layers[b.s].label + ' to ' + layers[b.t].label }, g);
+      sv('line', { 'class': 'riser k-' + b.kind, x1: b.x, y1: ya, x2: b.x, y2: yb }, g);
+      sv('circle', { 'class': 'joint k-' + b.kind, cx: b.x, cy: ya, r: M.joint }, g);
+      sv('circle', { 'class': 'joint k-' + b.kind, cx: b.x, cy: yb, r: M.joint }, g);
+      var ly = ya + M.gapH / 2;
+      sv('text', { 'class': 'rlabel', x: b.x, y: ly, 'text-anchor': 'middle', 'dominant-baseline': 'central', transform: 'rotate(-90 ' + b.x + ' ' + ly + ')', text: KIND[b.kind] + ' ' + b.count, 'data-label': '1' }, gLabels);
+    });
+  }
+  layout();
+  var lastW = 0, queued = false;
+  window.addEventListener('resize', function () {
+    if (queued) return; queued = true;
+    requestAnimationFrame(function () { queued = false; var w = Math.round(stackSvg.getBoundingClientRect().width); if (w !== lastW) { lastW = w; layout(); } });
+  });
+  lastW = Math.round(stackSvg.getBoundingClientRect().width);
+})();
+</script>
 </body>
 </html>

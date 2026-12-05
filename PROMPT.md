@@ -359,8 +359,11 @@ template; this prompt states the guarantees, and the tests in §9 hold the numbe
 - Label size follows the scene, not the screen. A label is full size when an average part is drawn at
   the width the style was designed for; it shrinks in proportion as the view pulls back, down to a floor
   of 70% (about 8 px), and grows to at most 120% close up. Size moves in 5% steps so text never shimmers.
-  At the floor, a label that no longer fits on or just above its part is dropped by priority (selected,
-  hovered, tour focus, entry point, weight) rather than pushed aside. Layer captions shrink to 80% at most
+  At the fitted view every top-level part and outside system is named: a label that does not fit on or
+  just above its part moves to another free slot with a leader line, and may ask one lower-priority
+  label to move. Only once the view is pulled back past the fitted view does a label that no longer
+  fits get dropped, by priority (selected, hovered, tour focus, entry point, weight), rather than pushed
+  aside. Layer captions shrink to 80% at most
   and lose their hint line. Scrolling over a label zooms the scene like scrolling anywhere else.
 
 ### 7.5 Camera and tours
@@ -414,7 +417,8 @@ buses, counts, top entry points, drawn as the flat view of §8.9. No Three.js, u
 
 The style is the only place appearance lives: tokens for both themes, typography, the solid for each
 role, how a layer is drawn, where wiring runs, the marks for selection and entry points, and the
-arrangement of layers in space. It contains nothing about any particular repository, and §7 does not
+arrangement of layers in space. The one exception is the card, which must be complete in itself and so
+carries its own copy of the tokens and role glyphs; a test keeps the two copies equal. It contains nothing about any particular repository, and §7 does not
 depend on it. repo3d ships this one style; there is no `--style` flag.
 
 The numbers below are the reference implementation's values and the starting contents of the `TUNING`
@@ -491,14 +495,16 @@ buttons, full pills for labels and chips.
 - **One tray per layer**, stacked surface at the top, foundation at the bottom. A tray is a slab 0.22
   thick and 2.7 deep with corners rounded at 0.62, and a rim 0.26 wide standing 0.12 above the floor
   the parts stand on. Every tray has the same width: inside the rim, the floor reaches 1.1 beyond the
-  outermost part centres of the widest row, and is never narrower than a row of five parts, so that a
-  map with few parts per layer still gives its risers room.
+  outermost part centres of the widest row, and is never narrower than a row of five parts nor than
+  0.7 times the stack's height, so that a map of many thin layers reads across the page rather than as
+  a column and still gives its risers room.
 - **Camera.** Orthographic, so trays stay parallel and equal in size. Default view: azimuth −30°,
   elevation 30°. Elevation is limited to 2° to 70°. The second view (`T`) is the front elevation at
   10°, in which trays read as shelves and risers as plumb lines. The view is fitted to the silhouette
   of the stack, its captions and its labels, not to a box around it, with a 3 % margin.
 - **Rows.** Parts stand in one row along each tray, 2.35 apart, 0.14 behind the tray's centre line so
-  wiring has room in front. The order within a row is chosen to keep wiring short: six alternating
+  wiring has room in front. A row shorter than the tray spreads out, up to 2.6 apart, so parts, labels
+  and risers do not bunch in the middle. The order within a row is chosen to keep wiring short: six alternating
   sweeps down and up the stack, each ordering a row by the mean position of what its parts link to on
   other trays (ties keep the authored order), then sliding the row toward that mean as far as the tray
   allows. The result is a pure function of the map.
@@ -662,8 +668,8 @@ draws each length as its own mesh).
 
 The page exposes a frozen, read-only `window.__r3d`. Calling it never changes state.
 
-- `seating()`: per top-level part and external `{id, layer, surfaceY, footY, topY, ceilingY, gap,
-  headroom, enclosed, isExternal, ok}`.
+- `seating()`: per top-level part and external `{id, layer, tray, surfaceY, footY, topY, ceilingY,
+  gap, headroom, enclosed, isExternal, ok}`; `layer` is the layer id, `tray` the tray (a shelf of it).
 - `links()`: per link `{id, kind, direct, bus, lane, route[], clearsParts, onAxis}`. `route` is the
   polyline from the base it leaves to the base it arrives at.
 - `wiring()`: `{buses: [{id, upper, lower, kind, slot, links[], taps[]}], lengths, lit[]}`. `lengths`
@@ -807,6 +813,7 @@ Each of these was tried on the same sample maps and is recorded so that it is no
 | Labels at a fixed pixel size | Crowded when the stack is small on screen | Size follows the scene, then labels thin out (§7.4) |
 | Fitting the camera to a bounding box | A slanted stack leaves half the view empty | Fit to the silhouette, captions and labels included |
 
-Still open, and the first things to look at when the real studio exists: a riser can pass in front of a
-lower tray in the default view; at rest a bus does not say which of its parts are linked, only that
-they take part; on a phone the stack is small.
+Still open: a riser can pass in front of a lower tray in the default view; at rest a bus does not say
+which of its parts are linked, only that they take part; on a phone the stack is small; opening and
+closing a part snaps instead of easing (the camera does stay still); the flat view has no flow beads
+and no second view; link filters by kind are not kept in the URL.

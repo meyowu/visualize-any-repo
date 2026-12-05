@@ -671,7 +671,11 @@
       settlePending = false;
       measureView();
       var q = clamp(Math.round(viewScale / LB.step) * LB.step, LB.floor, LB.ceil); q = Math.round(q * 100) / 100;
-      var far = viewScale < LB.far;
+      /* labels thin out with distance: once the view is pulled back past the fitted view, at the floor, a label
+         that does not fit on or just above its part is dropped by priority. At the fitted view itself, every
+         label that can be placed somewhere is placed, so the first screen names every part it can. */
+      var far = viewScale < LB.far, fitNow = fitAll(), curV = currentView();
+      var thin = far && (camera ? curV.zoom < fitNow.zoom * .98 : curV.s < fitNow.s * .98);
       if (q !== labelQ) {
         labelQ = q;
         overlay.style.setProperty('--r3-ls', q); overlay.style.setProperty('--r3-cs', Math.max(q, LB.captionFloor));
@@ -716,10 +720,11 @@
         r.hidden = true; r.why = null; r.box0 = null;
         if (r.off) { r.why = 'behind the camera'; return; }
         var order = [cur].concat(SL.map(function (_, i) { return i; }).filter(function (i) { return i !== cur; }));
-        if (far && !pinned) order = order.filter(function (i) { return i < LB.farSlots; });
+        if (thin && !pinned) order = order.filter(function (i) { return i < LB.farSlots; });
         for (var i = 0; i < order.length && !found; i++) { var bx = boxAt(r, order[i]); if (!blocker(bx)) found = bx; }
         if (found) put(r, found);
         else if (pinned) { r.slot = 0; r.dx = 0; r.dy = 0; r.hidden = false; }
+        else if (thin) r.why = 'dropped by priority at this distance';
         else left.push(r);
       });
       /* second pass: a label that found no room tries every slot, then asks one placed label of lower priority

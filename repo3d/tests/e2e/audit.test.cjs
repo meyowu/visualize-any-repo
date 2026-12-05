@@ -1,4 +1,4 @@
-// Source audit of the three studio templates (PROMPT.md section 8), and the footprint table against the geometry.
+// Source audit of the studio templates and the card (PROMPT.md section 8), and the footprint table against the geometry.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');
@@ -7,7 +7,7 @@ const path = require('node:path');
 const H = require('./harness.cjs');
 
 const DIR = path.join(__dirname, '..', '..', 'src', 'repo3d', 'templates');
-const FILES = ['engine.js', 'style.js', 'studio.css'];
+const FILES = ['engine.js', 'style.js', 'studio.css', 'card.html'];
 const read = (f) => fs.readFileSync(path.join(DIR, f), 'utf8');
 
 const BANNED = [
