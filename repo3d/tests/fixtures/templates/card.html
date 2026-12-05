@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html lang="__LANG__">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:">
+<title>__TITLE__</title>
+<style>body { font: 14px sans-serif; }</style>
+</head>
+<body>
+<ol id="layers"></ol>
+<script type="application/json" id="repo-map">__REPO_MAP__</script>
+<script>
+var map = JSON.parse(document.getElementById('repo-map').textContent);
+var list = document.getElementById('layers');
+map.layers.forEach(function (layer) {
+  var li = document.createElement('li');
+  li.textContent = layer.name;
+  list.appendChild(li);
+});
+</script>
+</body>
+</html>

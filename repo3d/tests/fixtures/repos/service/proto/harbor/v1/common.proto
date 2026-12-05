@@ -1,0 +1,7 @@
+syntax = "proto3";
+package harbor.v1;
+
+message Position {
+  double lat = 1;
+  double lon = 2;
+}

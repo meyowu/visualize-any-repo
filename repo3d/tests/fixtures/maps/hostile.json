@@ -1,0 +1,143 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "evil</script><!-- ",
+    "root": ".",
+    "archetype": "Svc</script><!-- ",
+    "tagline": "T</script><script>alert(1)</script> <!-- -->    & > < __TITLE__ /*__CSS__*/ \" ' \\ ${x} ]]>",
+    "purpose": "P</script><script>alert(1)</script> <!-- -->    & > < __TITLE__ /*__CSS__*/ \" ' \\ ${x} ]]>",
+    "lang": "en",
+    "unmapped": [
+      {
+        "path": "vendor/",
+        "why": "W</script><script>alert(1)</script> <!-- -->    & > < __TITLE__ /*__CSS__*/ \" ' \\ ${x} ]]>"
+      }
+    ]
+  },
+  "layers": [
+    {
+      "id": "top",
+      "label": "L</script><!-- ",
+      "hint": "H</script><!-- "
+    },
+    {
+      "id": "bottom",
+      "label": "B</script><!-- ",
+      "hint": "</style><!--"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "a",
+      "label": "A</script><!-- ",
+      "role": "service",
+      "layer": "top",
+      "summary": "S</script><script>alert(1)</script> <!-- -->    & > < __TITLE__ /*__CSS__*/ \" ' \\ ${x} ]]>",
+      "responsibilities": [
+        "R</script><script>alert(1)</script> <!-- -->    & > < __TITLE__ /*__CSS__*/ \" ' \\ ${x} ]]>"
+      ],
+      "paths": [
+        "src/a/"
+      ],
+      "entry_points": [
+        {
+          "path": "src/a/main.py",
+          "line": 1,
+          "match": "</script>",
+          "label": "E</script><!-- "
+        }
+      ],
+      "key_files": [
+        {
+          "path": "src/a/main.py",
+          "why": "K</script><script>alert(1)</script> <!-- -->    & > < __TITLE__ /*__CSS__*/ \" ' \\ ${x} ]]>"
+        }
+      ],
+      "children": [
+        {
+          "id": "a1",
+          "label": "C</script><!-- ",
+          "summary": "S</script><script>alert(1)</script> <!-- -->    & > < __TITLE__ /*__CSS__*/ \" ' \\ ${x} ]]>",
+          "paths": [
+            "src/a/one/"
+          ]
+        },
+        {
+          "id": "a2",
+          "label": "D</script><!-- ",
+          "summary": "S</script><script>alert(1)</script> <!-- -->    & > < __TITLE__ /*__CSS__*/ \" ' \\ ${x} ]]>",
+          "paths": [
+            "src/a/two/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "b",
+      "label": "B</script><!-- ",
+      "role": "storage",
+      "layer": "bottom",
+      "summary": "S</script><script>alert(1)</script> <!-- -->    & > < __TITLE__ /*__CSS__*/ \" ' \\ ${x} ]]>",
+      "paths": [
+        "src/b/"
+      ]
+    }
+  ],
+  "externals": [
+    {
+      "id": "x",
+      "label": "X</script><!-- ",
+      "role": "service",
+      "summary": "S</script><script>alert(1)</script> <!-- -->    & > < __TITLE__ /*__CSS__*/ \" ' \\ ${x} ]]>",
+      "location": "<!--</script><!-- "
+    }
+  ],
+  "edges": [
+    {
+      "from": "a1",
+      "to": "b",
+      "kind": "data",
+      "label": "</script></script><!-- ",
+      "evidence": {
+        "path": "src/a/one/x.py",
+        "line": 2,
+        "match": "<!--   -->",
+        "note": "N</script><script>alert(1)</script> <!-- -->    & > < __TITLE__ /*__CSS__*/ \" ' \\ ${x} ]]>"
+      }
+    },
+    {
+      "from": "a",
+      "to": "x",
+      "kind": "call",
+      "label": "<!--</script>",
+      "evidence": {
+        "path": "src/a/main.py",
+        "line": 3,
+        "match": "</script>",
+        "note": "N</script><script>alert(1)</script> <!-- -->    & > < __TITLE__ /*__CSS__*/ \" ' \\ ${x} ]]>"
+      }
+    }
+  ],
+  "tours": [
+    {
+      "title": "T</script><!-- ",
+      "steps": [
+        {
+          "title": "S</script><!-- ",
+          "body": "B</script><script>alert(1)</script> <!-- -->    & > < __TITLE__ /*__CSS__*/ \" ' \\ ${x} ]]>",
+          "focus": [
+            "a",
+            "b"
+          ]
+        },
+        {
+          "title": "</script></script><!-- ",
+          "body": "B</script><script>alert(1)</script> <!-- -->    & > < __TITLE__ /*__CSS__*/ \" ' \\ ${x} ]]>",
+          "focus": [
+            "x"
+          ]
+        }
+      ]
+    }
+  ]
+}

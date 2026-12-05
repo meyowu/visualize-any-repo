@@ -1,0 +1,202 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "acme",
+    "archetype": "Mixed monorepo",
+    "tagline": "Storefront, services, shared libraries and tooling",
+    "lang": "en"
+  },
+  "layers": [
+    {
+      "id": "products",
+      "label": "Products"
+    },
+    {
+      "id": "services",
+      "label": "Shared services"
+    },
+    {
+      "id": "libs",
+      "label": "Shared libraries"
+    },
+    {
+      "id": "tooling",
+      "label": "Tooling"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "storefront",
+      "label": "Storefront",
+      "role": "interface",
+      "layer": "products",
+      "paths": [
+        "apps/storefront/"
+      ],
+      "entry_points": [
+        {
+          "path": "apps/storefront/src/index.ts",
+          "line": 4,
+          "match": "document.body.append",
+          "label": "page bootstrap"
+        }
+      ]
+    },
+    {
+      "id": "cart",
+      "label": "Cart",
+      "role": "service",
+      "layer": "services",
+      "paths": [
+        "services/cart/"
+      ],
+      "entry_points": [
+        {
+          "path": "services/cart/main.go",
+          "line": 14,
+          "match": "http.ListenAndServe",
+          "label": "HTTP server"
+        }
+      ]
+    },
+    {
+      "id": "inventory",
+      "label": "Inventory",
+      "role": "service",
+      "layer": "services",
+      "paths": [
+        "services/inventory/"
+      ],
+      "children": [
+        {
+          "id": "inventory-api",
+          "label": "Inventory API",
+          "role": "interface",
+          "paths": [
+            "services/inventory/Inventory.Api/"
+          ]
+        },
+        {
+          "id": "inventory-core",
+          "label": "Stock rules",
+          "role": "library",
+          "paths": [
+            "services/inventory/Inventory.Core/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "billing",
+      "label": "Billing",
+      "role": "service",
+      "layer": "services",
+      "paths": [
+        "services/billing/"
+      ]
+    },
+    {
+      "id": "notify",
+      "label": "Notifications",
+      "role": "service",
+      "layer": "services",
+      "paths": [
+        "services/notify/"
+      ]
+    },
+    {
+      "id": "search",
+      "label": "Search",
+      "role": "service",
+      "layer": "services",
+      "paths": [
+        "services/search/"
+      ]
+    },
+    {
+      "id": "ui",
+      "label": "UI kit",
+      "role": "library",
+      "layer": "libs",
+      "paths": [
+        "packages/ui/"
+      ]
+    },
+    {
+      "id": "money",
+      "label": "Money",
+      "role": "library",
+      "layer": "libs",
+      "paths": [
+        "libs/money/"
+      ]
+    },
+    {
+      "id": "release",
+      "label": "Release tool",
+      "role": "tooling",
+      "layer": "tooling",
+      "paths": [
+        "tools/release/"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "storefront",
+      "to": "cart",
+      "kind": "call",
+      "label": "GET /api/cart",
+      "evidence": {
+        "path": "apps/storefront/src/cart.ts",
+        "line": 2,
+        "match": "fetch(\"/api/cart\")"
+      }
+    },
+    {
+      "from": "storefront",
+      "to": "ui",
+      "kind": "call",
+      "label": "Button()",
+      "evidence": {
+        "path": "apps/storefront/src/index.ts",
+        "line": 4,
+        "match": "Button(\"Checkout\""
+      }
+    },
+    {
+      "from": "cart",
+      "to": "money",
+      "kind": "call",
+      "label": "money.Format",
+      "evidence": {
+        "path": "services/cart/main.go",
+        "line": 12,
+        "match": "money.Format(1999"
+      }
+    }
+  ],
+  "tours": [
+    {
+      "title": "Checkout",
+      "steps": [
+        {
+          "title": "The storefront",
+          "body": "The page renders a checkout button from the UI kit.",
+          "focus": [
+            "storefront",
+            "ui"
+          ]
+        },
+        {
+          "title": "The cart",
+          "body": "Clicking it asks the cart service, which formats totals with the money library.",
+          "focus": [
+            "cart",
+            "money"
+          ]
+        }
+      ]
+    }
+  ]
+}

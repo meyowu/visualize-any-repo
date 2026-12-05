@@ -1,0 +1,181 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "tidepool",
+    "archetype": "Application",
+    "tagline": "Tide simulator for sailors, with native haptics",
+    "lang": "en"
+  },
+  "layers": [
+    {
+      "id": "screens",
+      "label": "Screens",
+      "hint": "Flutter widgets"
+    },
+    {
+      "id": "state",
+      "label": "State and logic"
+    },
+    {
+      "id": "engine",
+      "label": "Engine",
+      "hint": "Tide model"
+    },
+    {
+      "id": "platform",
+      "label": "Platform",
+      "hint": "Native iOS code"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "screens",
+      "label": "Screens",
+      "role": "interface",
+      "layer": "screens",
+      "summary": "Home and settings screens.",
+      "paths": [
+        "lib/main.dart",
+        "lib/screens/"
+      ],
+      "entry_points": [
+        {
+          "path": "lib/main.dart",
+          "line": 5,
+          "match": "runApp(",
+          "label": "App start"
+        }
+      ]
+    },
+    {
+      "id": "session",
+      "label": "Session",
+      "role": "library",
+      "layer": "state",
+      "summary": "Which harbour is selected and what the engine predicts for it.",
+      "paths": [
+        "lib/state/"
+      ]
+    },
+    {
+      "id": "engine",
+      "label": "Tide engine",
+      "role": "library",
+      "layer": "engine",
+      "summary": "Harmonic tide model, packaged separately.",
+      "paths": [
+        "packages/tide_engine/"
+      ],
+      "key_files": [
+        {
+          "path": "packages/tide_engine/lib/src/simulator.dart"
+        }
+      ]
+    },
+    {
+      "id": "native",
+      "label": "iOS native",
+      "role": "platform",
+      "layer": "platform",
+      "summary": "Swift and Objective-C code behind the haptics channel.",
+      "paths": [
+        "ios/"
+      ],
+      "children": [
+        {
+          "id": "bridge",
+          "label": "Channel bridge",
+          "role": "interface",
+          "paths": [
+            "ios/Sources/Bridge/"
+          ]
+        },
+        {
+          "id": "haptics",
+          "label": "Haptics",
+          "role": "library",
+          "paths": [
+            "ios/Sources/Haptics/",
+            "ios/Sources/HapticsCore/"
+          ]
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "screens",
+      "to": "session",
+      "kind": "call",
+      "label": "Session.start()",
+      "evidence": {
+        "path": "lib/screens/home_screen.dart",
+        "line": 9,
+        "match": "Session.start()"
+      }
+    },
+    {
+      "from": "session",
+      "to": "engine",
+      "kind": "call",
+      "label": "nextHighTide()",
+      "evidence": {
+        "path": "lib/state/session.dart",
+        "line": 10,
+        "match": "sim.nextHighTide()"
+      }
+    },
+    {
+      "from": "engine",
+      "to": "bridge",
+      "kind": "call",
+      "label": "tidepool/haptics",
+      "evidence": {
+        "path": "packages/tide_engine/lib/src/simulator.dart",
+        "line": 5,
+        "match": "MethodChannel('tidepool/haptics')"
+      }
+    },
+    {
+      "from": "bridge",
+      "to": "haptics",
+      "kind": "call",
+      "label": "pulse()",
+      "evidence": {
+        "path": "ios/Sources/Bridge/Bridge.swift",
+        "line": 8,
+        "match": "Haptics.shared.pulse()"
+      }
+    }
+  ],
+  "tours": [
+    {
+      "title": "From a tap to a buzz",
+      "steps": [
+        {
+          "title": "The home screen asks",
+          "body": "Building the home screen starts a session and asks it for the next high tide.",
+          "focus": [
+            "screens",
+            "session"
+          ]
+        },
+        {
+          "title": "The engine predicts",
+          "body": "The tide engine runs its harmonic model and pulses the haptics channel.",
+          "focus": [
+            "engine"
+          ]
+        },
+        {
+          "title": "iOS answers",
+          "body": "The Swift bridge receives the channel call and drives Core Haptics through the Objective-C engine.",
+          "focus": [
+            "bridge",
+            "haptics"
+          ]
+        }
+      ]
+    }
+  ]
+}

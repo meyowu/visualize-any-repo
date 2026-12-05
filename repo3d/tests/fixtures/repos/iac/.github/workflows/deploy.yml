@@ -1,0 +1,11 @@
+name: deploy
+on:
+  push:
+    branches: [main]
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: ./.github/actions/tf-plan
+      - run: ./scripts/plan.sh prod

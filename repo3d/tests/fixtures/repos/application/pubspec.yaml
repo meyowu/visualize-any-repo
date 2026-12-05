@@ -1,0 +1,16 @@
+name: tidepool_app
+description: Tide simulator
+version: 1.0.0
+
+environment:
+  sdk: ">=3.3.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  tide_engine:
+    path: packages/tide_engine
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter

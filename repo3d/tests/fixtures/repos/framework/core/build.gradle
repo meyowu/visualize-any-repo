@@ -1,0 +1,6 @@
+plugins { id 'java-library' }
+
+dependencies {
+    api project(':runtime')
+    testImplementation 'org.junit.jupiter:junit-jupiter:5.10.2'
+}

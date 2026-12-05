@@ -1,0 +1,207 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "thermo",
+    "archetype": "Firmware",
+    "tagline": "Thermostat firmware with PID control",
+    "lang": "en"
+  },
+  "layers": [
+    {
+      "id": "app",
+      "label": "Application"
+    },
+    {
+      "id": "control",
+      "label": "Control"
+    },
+    {
+      "id": "middleware",
+      "label": "Middleware"
+    },
+    {
+      "id": "drivers",
+      "label": "Drivers"
+    },
+    {
+      "id": "platform",
+      "label": "Platform"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "app",
+      "label": "Thermostat app",
+      "role": "interface",
+      "layer": "app",
+      "summary": "main() and the Lua heating profiles.",
+      "paths": [
+        "app/"
+      ],
+      "entry_points": [
+        {
+          "path": "app/main.c",
+          "line": 8,
+          "match": "int main(void)",
+          "label": "main()"
+        }
+      ]
+    },
+    {
+      "id": "pid",
+      "label": "PID loop",
+      "role": "library",
+      "layer": "control",
+      "paths": [
+        "control/"
+      ]
+    },
+    {
+      "id": "scheduler",
+      "label": "Scheduler",
+      "role": "service",
+      "layer": "middleware",
+      "summary": "Cooperative task loop driven by the millisecond tick.",
+      "paths": [
+        "middleware/"
+      ]
+    },
+    {
+      "id": "drivers",
+      "label": "Drivers",
+      "role": "library",
+      "layer": "drivers",
+      "paths": [
+        "drivers/"
+      ],
+      "children": [
+        {
+          "id": "heater",
+          "label": "Heater PWM",
+          "role": "library",
+          "paths": [
+            "drivers/heater.c",
+            "drivers/heater.h"
+          ]
+        },
+        {
+          "id": "thermistor",
+          "label": "Thermistor ADC",
+          "role": "library",
+          "paths": [
+            "drivers/thermistor.c",
+            "drivers/thermistor.h"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hal",
+      "label": "Board support",
+      "role": "platform",
+      "layer": "platform",
+      "summary": "Startup code, linker script and the HAL.",
+      "paths": [
+        "platform/"
+      ],
+      "entry_points": [
+        {
+          "path": "platform/startup.c",
+          "line": 3,
+          "match": "void Reset_Handler(void)",
+          "label": "Reset handler"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "app",
+      "to": "scheduler",
+      "kind": "call",
+      "label": "scheduler_add()",
+      "evidence": {
+        "path": "app/main.c",
+        "line": 9,
+        "match": "scheduler_add(control_task, 100)"
+      }
+    },
+    {
+      "from": "app",
+      "to": "pid",
+      "kind": "call",
+      "label": "pid_step()",
+      "evidence": {
+        "path": "app/main.c",
+        "line": 6,
+        "match": "pid_step(&loop"
+      }
+    },
+    {
+      "from": "pid",
+      "to": "heater",
+      "kind": "call",
+      "label": "heater_set_duty()",
+      "evidence": {
+        "path": "control/pid.c",
+        "line": 8,
+        "match": "heater_set_duty("
+      }
+    },
+    {
+      "from": "thermistor",
+      "to": "pid",
+      "kind": "data",
+      "label": "temperature",
+      "evidence": {
+        "path": "control/pid.c",
+        "line": 6,
+        "match": "thermistor_read_c()"
+      }
+    },
+    {
+      "from": "hal",
+      "to": "app",
+      "kind": "call",
+      "label": "main()",
+      "evidence": {
+        "path": "platform/startup.c",
+        "line": 5,
+        "match": "main();",
+        "note": "Startup hands over to the application."
+      }
+    }
+  ],
+  "tours": [
+    {
+      "title": "Power on to a warm room",
+      "steps": [
+        {
+          "title": "Reset",
+          "body": "The reset handler prepares memory and calls main().",
+          "focus": [
+            "hal",
+            "app"
+          ]
+        },
+        {
+          "title": "Schedule the loop",
+          "body": "main() registers the control task and runs the scheduler forever.",
+          "focus": [
+            "app",
+            "scheduler"
+          ]
+        },
+        {
+          "title": "Close the loop",
+          "body": "Each tick the PID loop reads the thermistor and sets the heater duty.",
+          "focus": [
+            "pid",
+            "heater",
+            "thermistor"
+          ]
+        }
+      ]
+    }
+  ]
+}

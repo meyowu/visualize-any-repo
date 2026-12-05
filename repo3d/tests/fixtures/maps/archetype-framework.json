@@ -1,0 +1,141 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "loom",
+    "archetype": "Framework or plugin host",
+    "tagline": "A plugin host for the JVM",
+    "lang": "en"
+  },
+  "layers": [
+    {
+      "id": "apps",
+      "label": "Apps and examples"
+    },
+    {
+      "id": "extensions",
+      "label": "Extensions"
+    },
+    {
+      "id": "core",
+      "label": "Core"
+    },
+    {
+      "id": "runtime",
+      "label": "Runtime"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "hello",
+      "label": "Hello example",
+      "role": "interface",
+      "layer": "apps",
+      "paths": [
+        "examples/"
+      ],
+      "entry_points": [
+        {
+          "path": "examples/hello/src/main/kotlin/dev/loom/examples/Hello.kt",
+          "line": 5,
+          "match": "fun main()",
+          "label": "main()"
+        }
+      ]
+    },
+    {
+      "id": "metrics",
+      "label": "Metrics plugin",
+      "role": "library",
+      "layer": "extensions",
+      "paths": [
+        "extensions/"
+      ]
+    },
+    {
+      "id": "core",
+      "label": "Plugin host",
+      "role": "library",
+      "layer": "core",
+      "summary": "The Plugin interface and the host that discovers plugins.",
+      "paths": [
+        "core/"
+      ]
+    },
+    {
+      "id": "runtime",
+      "label": "Scheduler",
+      "role": "service",
+      "layer": "runtime",
+      "paths": [
+        "runtime/"
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "hello",
+      "to": "core",
+      "kind": "call",
+      "label": "startAll()",
+      "evidence": {
+        "path": "examples/hello/src/main/kotlin/dev/loom/examples/Hello.kt",
+        "line": 7,
+        "match": "host.startAll()"
+      }
+    },
+    {
+      "from": "core",
+      "to": "metrics",
+      "kind": "call",
+      "label": "ServiceLoader",
+      "evidence": {
+        "path": "core/src/main/java/dev/loom/core/PluginHost.java",
+        "line": 10,
+        "match": "ServiceLoader.load(Plugin.class)",
+        "note": "Plugins are found at run time, not linked."
+      }
+    },
+    {
+      "from": "metrics",
+      "to": "runtime",
+      "kind": "call",
+      "label": "every(10s)",
+      "evidence": {
+        "path": "extensions/metrics/src/main/kotlin/dev/loom/metrics/MetricsPlugin.kt",
+        "line": 10,
+        "match": "host.scheduler().every"
+      }
+    }
+  ],
+  "tours": [
+    {
+      "title": "How a plugin starts",
+      "steps": [
+        {
+          "title": "The app starts the host",
+          "body": "The example creates a PluginHost and starts every plugin.",
+          "focus": [
+            "hello",
+            "core"
+          ]
+        },
+        {
+          "title": "Discovery",
+          "body": "The host asks ServiceLoader; the metrics plugin is registered in META-INF/services.",
+          "focus": [
+            "core",
+            "metrics"
+          ]
+        },
+        {
+          "title": "Scheduled work",
+          "body": "The plugin schedules a flush on the runtime scheduler.",
+          "focus": [
+            "metrics",
+            "runtime"
+          ]
+        }
+      ]
+    }
+  ]
+}

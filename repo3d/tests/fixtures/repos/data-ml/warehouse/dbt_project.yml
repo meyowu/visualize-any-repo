@@ -1,0 +1,4 @@
+name: wavelet
+version: "1.0.0"
+profile: wavelet
+model-paths: ["models"]

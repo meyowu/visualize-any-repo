@@ -1,0 +1,268 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "harbor",
+    "root": ".",
+    "archetype": "Service system",
+    "tagline": "Freight tracking for mid-size shippers",
+    "purpose": "A web dashboard reads shipments from a Go gateway; a Python worker polls carrier feeds and posts pings to the same gateway, which keeps everything in Postgres.",
+    "lang": "en"
+  },
+  "layers": [
+    {
+      "id": "experience",
+      "label": "Experience",
+      "hint": "What people touch"
+    },
+    {
+      "id": "services",
+      "label": "Services",
+      "hint": "Long-running processes"
+    },
+    {
+      "id": "domain",
+      "label": "Domain",
+      "hint": "What both sides agree on"
+    },
+    {
+      "id": "data",
+      "label": "Data",
+      "hint": "State at rest"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "web",
+      "label": "Web app",
+      "role": "interface",
+      "layer": "experience",
+      "summary": "React dashboard that lists shipments and their status.",
+      "paths": [
+        "web/"
+      ],
+      "entry_points": [
+        {
+          "path": "web/src/main.tsx",
+          "line": 4,
+          "match": "createRoot(",
+          "label": "SPA bootstrap"
+        }
+      ],
+      "key_files": [
+        {
+          "path": "web/src/api/client.ts",
+          "why": "Every call the UI makes to the gateway"
+        }
+      ]
+    },
+    {
+      "id": "gateway",
+      "label": "API gateway",
+      "role": "service",
+      "layer": "services",
+      "summary": "Go HTTP server: serves the shipments API and records pings in Postgres.",
+      "responsibilities": [
+        "Serve /api/shipments",
+        "Accept pings from the worker"
+      ],
+      "paths": [
+        "services/gateway/"
+      ],
+      "entry_points": [
+        {
+          "path": "services/gateway/cmd/server/main.go",
+          "line": 14,
+          "match": "http.ListenAndServe",
+          "label": "HTTP server"
+        }
+      ],
+      "children": [
+        {
+          "id": "gw-http",
+          "label": "HTTP routes",
+          "role": "interface",
+          "summary": "Route table and handlers.",
+          "paths": [
+            "services/gateway/internal/routes/",
+            "services/gateway/cmd/"
+          ]
+        },
+        {
+          "id": "gw-store",
+          "label": "Postgres store",
+          "role": "storage",
+          "summary": "SQL queries against the ledger tables.",
+          "paths": [
+            "services/gateway/internal/store/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "worker",
+      "label": "Carrier poller",
+      "role": "pipeline",
+      "layer": "services",
+      "summary": "Python job that polls carrier feeds every minute and forwards pings to the gateway.",
+      "paths": [
+        "services/worker/"
+      ],
+      "entry_points": [
+        {
+          "path": "services/worker/worker/main.py",
+          "line": 12,
+          "match": "__name__ == \"__main__\"",
+          "label": "Worker loop"
+        }
+      ]
+    },
+    {
+      "id": "contracts",
+      "label": "API contracts",
+      "role": "contract",
+      "layer": "domain",
+      "summary": "Protobuf messages and the OpenAPI description of the gateway.",
+      "paths": [
+        "proto/",
+        "api/"
+      ]
+    },
+    {
+      "id": "ledger",
+      "label": "Ledger schema",
+      "role": "storage",
+      "layer": "data",
+      "summary": "SQL migrations for shipments and pings.",
+      "paths": [
+        "db/"
+      ]
+    }
+  ],
+  "externals": [
+    {
+      "id": "carriers",
+      "label": "Carrier feeds",
+      "role": "service",
+      "summary": "Third-party position feeds polled over HTTPS.",
+      "location": "CARRIER_URL"
+    }
+  ],
+  "edges": [
+    {
+      "from": "web",
+      "to": "gw-http",
+      "kind": "call",
+      "label": "GET /api/shipments",
+      "evidence": {
+        "path": "web/src/api/client.ts",
+        "line": 7,
+        "match": "fetch(\"/api/shipments\")"
+      }
+    },
+    {
+      "from": "worker",
+      "to": "gw-http",
+      "kind": "call",
+      "label": "POST /api/pings",
+      "evidence": {
+        "path": "services/worker/worker/poll.py",
+        "line": 12,
+        "match": "\"/api/pings\""
+      }
+    },
+    {
+      "from": "worker",
+      "to": "carriers",
+      "kind": "call",
+      "label": "poll positions",
+      "evidence": {
+        "path": "services/worker/worker/poll.py",
+        "line": 10,
+        "match": "requests.get(CARRIER_URL"
+      }
+    },
+    {
+      "from": "gw-store",
+      "to": "ledger",
+      "kind": "data",
+      "label": "shipments, pings",
+      "evidence": {
+        "path": "services/gateway/internal/store/pg.go",
+        "line": 18,
+        "match": "FROM shipments"
+      }
+    },
+    {
+      "from": "gw-http",
+      "to": "contracts",
+      "kind": "data",
+      "label": "OpenAPI routes",
+      "evidence": {
+        "path": "services/gateway/internal/routes/routes.go",
+        "line": 10,
+        "match": "api/openapi.yaml",
+        "note": "The handlers implement the routes the OpenAPI file describes."
+      }
+    }
+  ],
+  "tours": [
+    {
+      "title": "A ping reaches the dashboard",
+      "steps": [
+        {
+          "title": "The worker polls carriers",
+          "body": "Every minute the poller asks each carrier feed for positions and forwards one ping per shipment to the gateway.",
+          "focus": [
+            "worker",
+            "carriers"
+          ]
+        },
+        {
+          "title": "The gateway records it",
+          "body": "The pings route writes a row into the ledger through the Postgres store.",
+          "focus": [
+            "gw-http",
+            "gw-store",
+            "ledger"
+          ]
+        },
+        {
+          "title": "The web app reads it back",
+          "body": "The dashboard calls GET /api/shipments and renders one row per shipment.",
+          "focus": [
+            "web",
+            "gateway"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Where to make a first change",
+      "steps": [
+        {
+          "title": "Add a field to a shipment",
+          "body": "Start in the contracts: the protobuf message and the OpenAPI schema describe what a shipment is.",
+          "focus": [
+            "contracts"
+          ]
+        },
+        {
+          "title": "Store and serve it",
+          "body": "Add a migration in the ledger, select it in the store, and return it from the route.",
+          "focus": [
+            "ledger",
+            "gw-store",
+            "gw-http"
+          ]
+        },
+        {
+          "title": "Show it",
+          "body": "The web app's API client and App component render the new field.",
+          "focus": [
+            "web"
+          ]
+        }
+      ]
+    }
+  ]
+}

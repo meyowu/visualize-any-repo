@@ -1,0 +1,5 @@
+name: tf-plan
+runs:
+  using: composite
+  steps:
+    - uses: hashicorp/setup-terraform@v3

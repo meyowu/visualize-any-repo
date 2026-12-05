@@ -1,0 +1,8 @@
+{
+  // paths let the app import the API client without ../../
+  "compilerOptions": {
+    "baseUrl": ".",
+    "paths": { "@api/*": ["src/api/*"] },
+    "jsx": "react-jsx",
+  }
+}

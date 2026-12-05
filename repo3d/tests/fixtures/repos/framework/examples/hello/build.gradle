@@ -1,0 +1,13 @@
+plugins {
+    id 'org.jetbrains.kotlin.jvm' version '2.0.0'
+    id 'application'
+}
+
+dependencies {
+    implementation project(':core')
+    runtimeOnly project(':extensions:metrics')
+}
+
+application {
+    mainClass = 'dev.loom.examples.HelloKt'
+}

@@ -1,0 +1,14 @@
+openapi: 3.0.3
+info:
+  title: Harbor gateway
+  version: 1.0.0
+paths:
+  /api/shipments:
+    get:
+      responses:
+        "200":
+          description: All shipments
+          content:
+            application/json:
+              schema:
+                $ref: "./schemas/shipment.yaml"

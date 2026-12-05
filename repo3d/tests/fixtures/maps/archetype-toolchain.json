@@ -1,0 +1,228 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "quill",
+    "archetype": "Language toolchain",
+    "tagline": "A small compiler: parse, optimise, emit",
+    "lang": "en"
+  },
+  "layers": [
+    {
+      "id": "drivers",
+      "label": "Drivers"
+    },
+    {
+      "id": "front",
+      "label": "Front end"
+    },
+    {
+      "id": "middle",
+      "label": "Middle end"
+    },
+    {
+      "id": "back",
+      "label": "Back end"
+    },
+    {
+      "id": "runtime",
+      "label": "Runtime"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "quillc",
+      "label": "quillc",
+      "role": "interface",
+      "layer": "drivers",
+      "summary": "The batch compiler: parse, optimise, emit.",
+      "paths": [
+        "driver/"
+      ],
+      "entry_points": [
+        {
+          "path": "driver/main.cpp",
+          "line": 6,
+          "match": "int main(int argc",
+          "label": "CLI main"
+        }
+      ]
+    },
+    {
+      "id": "frontend",
+      "label": "Lexer & parser",
+      "role": "library",
+      "layer": "front",
+      "paths": [
+        "frontend/"
+      ],
+      "children": [
+        {
+          "id": "lexer",
+          "label": "Lexer",
+          "role": "library",
+          "paths": [
+            "frontend/lexer.cpp",
+            "frontend/lexer.h"
+          ]
+        },
+        {
+          "id": "parser",
+          "label": "Parser",
+          "role": "library",
+          "paths": [
+            "frontend/parser.cpp",
+            "frontend/parser.h"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ir",
+      "label": "IR",
+      "role": "contract",
+      "layer": "middle",
+      "summary": "The module type every pass reads and writes.",
+      "paths": [
+        "ir/"
+      ]
+    },
+    {
+      "id": "optimizer",
+      "label": "Optimiser",
+      "role": "pipeline",
+      "layer": "middle",
+      "paths": [
+        "middle/"
+      ]
+    },
+    {
+      "id": "backend",
+      "label": "Emitter",
+      "role": "library",
+      "layer": "back",
+      "summary": "Writes assembly and invokes the system linker.",
+      "paths": [
+        "backend/"
+      ]
+    },
+    {
+      "id": "runtime",
+      "label": "Runtime",
+      "role": "library",
+      "layer": "runtime",
+      "summary": "Zig runtime every compiled program links against.",
+      "paths": [
+        "runtime/"
+      ]
+    }
+  ],
+  "externals": [
+    {
+      "id": "cc",
+      "label": "System linker",
+      "role": "tooling",
+      "summary": "cc, invoked as a subprocess."
+    }
+  ],
+  "edges": [
+    {
+      "from": "quillc",
+      "to": "parser",
+      "kind": "call",
+      "label": "parse_file()",
+      "evidence": {
+        "path": "driver/main.cpp",
+        "line": 8,
+        "match": "quill::parse_file(argv[1])"
+      }
+    },
+    {
+      "from": "quillc",
+      "to": "optimizer",
+      "kind": "call",
+      "label": "optimize()",
+      "evidence": {
+        "path": "driver/main.cpp",
+        "line": 9,
+        "match": "quill::optimize(module)"
+      }
+    },
+    {
+      "from": "quillc",
+      "to": "backend",
+      "kind": "call",
+      "label": "emit_object()",
+      "evidence": {
+        "path": "driver/main.cpp",
+        "line": 10,
+        "match": "quill::emit_object(module"
+      }
+    },
+    {
+      "from": "backend",
+      "to": "runtime",
+      "kind": "call",
+      "label": "rt_start",
+      "evidence": {
+        "path": "backend/emit.cpp",
+        "line": 8,
+        "match": "call rt_start"
+      }
+    },
+    {
+      "from": "backend",
+      "to": "cc",
+      "kind": "call",
+      "label": "link",
+      "evidence": {
+        "path": "backend/emit.cpp",
+        "line": 10,
+        "match": "std::system("
+      }
+    },
+    {
+      "from": "parser",
+      "to": "ir",
+      "kind": "data",
+      "label": "Module",
+      "evidence": {
+        "path": "frontend/parser.cpp",
+        "line": 6,
+        "match": "Module m;"
+      }
+    }
+  ],
+  "tours": [
+    {
+      "title": "A file becomes a binary",
+      "steps": [
+        {
+          "title": "The driver",
+          "body": "quillc parses its argument and runs the pipeline in order.",
+          "focus": [
+            "quillc"
+          ]
+        },
+        {
+          "title": "Text to IR",
+          "body": "The lexer splits the source; the parser builds an IR module.",
+          "focus": [
+            "lexer",
+            "parser",
+            "ir"
+          ]
+        },
+        {
+          "title": "Optimise and emit",
+          "body": "The optimiser rewrites the module, the emitter writes assembly and calls the linker with the runtime.",
+          "focus": [
+            "optimizer",
+            "backend",
+            "runtime",
+            "cc"
+          ]
+        }
+      ]
+    }
+  ]
+}

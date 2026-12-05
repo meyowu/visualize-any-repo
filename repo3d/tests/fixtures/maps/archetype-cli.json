@@ -1,0 +1,176 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "tidy",
+    "archetype": "CLI tool",
+    "tagline": "Notes in your terminal, synced when you want",
+    "lang": "en"
+  },
+  "layers": [
+    {
+      "id": "commands",
+      "label": "Commands"
+    },
+    {
+      "id": "core",
+      "label": "Core"
+    },
+    {
+      "id": "adapters",
+      "label": "Adapters"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "cli",
+      "label": "Command line",
+      "role": "interface",
+      "layer": "commands",
+      "summary": "argparse front end and one module per subcommand.",
+      "paths": [
+        "src/tidy/cli.py",
+        "src/tidy/__main__.py",
+        "src/tidy/__init__.py",
+        "src/tidy/commands/"
+      ],
+      "entry_points": [
+        {
+          "path": "src/tidy/cli.py",
+          "line": 6,
+          "match": "def main(argv=None)",
+          "label": "tidy"
+        }
+      ]
+    },
+    {
+      "id": "release",
+      "label": "Release scripts",
+      "role": "tooling",
+      "layer": "commands",
+      "summary": "Tags a release from the package version.",
+      "paths": [
+        "scripts/"
+      ],
+      "entry_points": [
+        {
+          "path": "scripts/release.sh",
+          "line": 6,
+          "match": "git tag \"v${version}\"",
+          "label": "release.sh"
+        }
+      ]
+    },
+    {
+      "id": "notes",
+      "label": "Notes model",
+      "role": "library",
+      "layer": "core",
+      "summary": "Note parsing and tag extraction. No I/O.",
+      "paths": [
+        "src/tidy/core/"
+      ]
+    },
+    {
+      "id": "adapters",
+      "label": "Adapters",
+      "role": "storage",
+      "layer": "adapters",
+      "summary": "Where notes go: a local SQLite file and an optional sync server.",
+      "paths": [
+        "src/tidy/adapters/"
+      ],
+      "children": [
+        {
+          "id": "store",
+          "label": "SQLite store",
+          "role": "storage",
+          "paths": [
+            "src/tidy/adapters/store.py"
+          ]
+        },
+        {
+          "id": "remote",
+          "label": "Sync client",
+          "role": "library",
+          "paths": [
+            "src/tidy/adapters/remote.py"
+          ]
+        }
+      ]
+    }
+  ],
+  "externals": [
+    {
+      "id": "sync-server",
+      "label": "Sync server",
+      "role": "service",
+      "summary": "Any HTTP endpoint that accepts POST /notes.",
+      "location": "TIDY_SYNC_URL"
+    }
+  ],
+  "edges": [
+    {
+      "from": "cli",
+      "to": "store",
+      "kind": "data",
+      "label": "save(note)",
+      "evidence": {
+        "path": "src/tidy/commands/add.py",
+        "line": 12,
+        "match": "save(Note.parse(args.text))"
+      }
+    },
+    {
+      "from": "remote",
+      "to": "sync-server",
+      "kind": "call",
+      "label": "POST /notes",
+      "evidence": {
+        "path": "src/tidy/adapters/remote.py",
+        "line": 9,
+        "match": "requests.post(url + \"/notes\""
+      }
+    },
+    {
+      "from": "release",
+      "to": "cli",
+      "kind": "call",
+      "label": "reads __version__",
+      "evidence": {
+        "path": "scripts/lib.sh",
+        "line": 2,
+        "match": "import tidy; print(tidy.__version__)"
+      }
+    }
+  ],
+  "tours": [
+    {
+      "title": "tidy add, then tidy sync",
+      "steps": [
+        {
+          "title": "Parse the command",
+          "body": "main() builds the parser; each subcommand registers itself and its run function.",
+          "focus": [
+            "cli"
+          ]
+        },
+        {
+          "title": "Store the note",
+          "body": "add parses tags with the notes model and saves one row in SQLite.",
+          "focus": [
+            "notes",
+            "store"
+          ]
+        },
+        {
+          "title": "Sync",
+          "body": "sync loads every note and posts them to the configured server.",
+          "focus": [
+            "remote",
+            "sync-server"
+          ]
+        }
+      ]
+    }
+  ]
+}

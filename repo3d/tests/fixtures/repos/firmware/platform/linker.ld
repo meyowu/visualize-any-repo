@@ -1,0 +1,2 @@
+MEMORY { FLASH (rx) : ORIGIN = 0x08000000, LENGTH = 256K }
+ENTRY(Reset_Handler)

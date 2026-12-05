@@ -1,0 +1,145 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "fastgeo",
+    "archetype": "Library or SDK",
+    "tagline": "Geodesic distances in Rust with a C ABI",
+    "lang": "en"
+  },
+  "layers": [
+    {
+      "id": "api",
+      "label": "Public API"
+    },
+    {
+      "id": "core",
+      "label": "Core"
+    },
+    {
+      "id": "internals",
+      "label": "Internals"
+    },
+    {
+      "id": "bindings",
+      "label": "Bindings"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "api",
+      "label": "fastgeo",
+      "role": "interface",
+      "layer": "api",
+      "summary": "The crate users depend on: re-exports Point and haversine.",
+      "paths": [
+        "crates/fastgeo/"
+      ],
+      "entry_points": [
+        {
+          "path": "crates/fastgeo/src/api.rs",
+          "line": 5,
+          "match": "pub fn haversine",
+          "label": "haversine()"
+        }
+      ]
+    },
+    {
+      "id": "core",
+      "label": "Geometry core",
+      "role": "library",
+      "layer": "core",
+      "summary": "Points and great-circle distance.",
+      "paths": [
+        "crates/fastgeo-core/"
+      ]
+    },
+    {
+      "id": "simd",
+      "label": "SIMD kernels",
+      "role": "library",
+      "layer": "internals",
+      "summary": "Vector maths the core calls in its inner loop.",
+      "paths": [
+        "crates/fastgeo-simd/"
+      ]
+    },
+    {
+      "id": "ffi",
+      "label": "C bindings",
+      "role": "platform",
+      "layer": "bindings",
+      "summary": "A cdylib, its header and a C demo.",
+      "paths": [
+        "crates/fastgeo-ffi/",
+        "include/",
+        "examples/"
+      ],
+      "entry_points": [
+        {
+          "path": "examples/demo.c",
+          "line": 4,
+          "match": "int main(void)",
+          "label": "C demo"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "api",
+      "to": "core",
+      "kind": "call",
+      "label": "great_circle()",
+      "evidence": {
+        "path": "crates/fastgeo/src/api.rs",
+        "line": 6,
+        "match": "distance::great_circle"
+      }
+    },
+    {
+      "from": "core",
+      "to": "simd",
+      "kind": "call",
+      "label": "dot()",
+      "evidence": {
+        "path": "crates/fastgeo-core/src/distance.rs",
+        "line": 7,
+        "match": "dot(&a.unit(), &b.unit())"
+      }
+    },
+    {
+      "from": "ffi",
+      "to": "api",
+      "kind": "call",
+      "label": "haversine()",
+      "evidence": {
+        "path": "crates/fastgeo-ffi/src/lib.rs",
+        "line": 5,
+        "match": "haversine(Point"
+      }
+    }
+  ],
+  "tours": [
+    {
+      "title": "One distance, top to bottom",
+      "steps": [
+        {
+          "title": "Callers start at haversine",
+          "body": "Rust users call fastgeo::haversine; C users call fastgeo_haversine, which wraps it.",
+          "focus": [
+            "api",
+            "ffi"
+          ]
+        },
+        {
+          "title": "The core does the maths",
+          "body": "Great-circle distance converts both points to unit vectors and takes the angle between them.",
+          "focus": [
+            "core",
+            "simd"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "handbook",
+    "archetype": "Docs or content",
+    "tagline": "The engineering handbook",
+    "lang": "en"
+  },
+  "layers": [
+    {
+      "id": "site",
+      "label": "Site"
+    },
+    {
+      "id": "content",
+      "label": "Content"
+    },
+    {
+      "id": "build",
+      "label": "Build"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "site",
+      "label": "Site server",
+      "role": "interface",
+      "layer": "site",
+      "summary": "Renders Markdown pages on request.",
+      "paths": [
+        "site/"
+      ],
+      "entry_points": [
+        {
+          "path": "site/server.js",
+          "line": 9,
+          "match": ".listen(4000)",
+          "label": "HTTP server"
+        }
+      ]
+    },
+    {
+      "id": "content",
+      "label": "Handbook pages",
+      "role": "storage",
+      "layer": "content",
+      "paths": [
+        "content/"
+      ]
+    },
+    {
+      "id": "checks",
+      "label": "Build checks",
+      "role": "pipeline",
+      "layer": "build",
+      "summary": "Index builder and link checker.",
+      "paths": [
+        "tools/"
+      ],
+      "entry_points": [
+        {
+          "path": "tools/build_index.py",
+          "line": 14,
+          "match": "if __name__ == \"__main__\":",
+          "label": "build index"
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "site",
+      "to": "content",
+      "kind": "data",
+      "label": "*.md",
+      "evidence": {
+        "path": "site/render.js",
+        "line": 6,
+        "match": "path.join(__dirname, \"..\", \"content\")"
+      }
+    },
+    {
+      "from": "checks",
+      "to": "content",
+      "kind": "data",
+      "label": "page list",
+      "evidence": {
+        "path": "tools/build_index.py",
+        "line": 6,
+        "match": "CONTENT = Path(\"content\")"
+      }
+    }
+  ],
+  "tours": [
+    {
+      "title": "From Markdown to a page",
+      "steps": [
+        {
+          "title": "Pages are Markdown",
+          "body": "Every page is a file under content/.",
+          "focus": [
+            "content"
+          ]
+        },
+        {
+          "title": "The server renders",
+          "body": "The site reads the file for the URL and wraps it in the layout.",
+          "focus": [
+            "site",
+            "content"
+          ]
+        },
+        {
+          "title": "Checks keep links honest",
+          "body": "The build tools index pages and fail on broken links.",
+          "focus": [
+            "checks"
+          ]
+        }
+      ]
+    }
+  ]
+}

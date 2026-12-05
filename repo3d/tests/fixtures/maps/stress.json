@@ -1,0 +1,2254 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "stress",
+    "root": ".",
+    "archetype": "Mixed monorepo",
+    "tagline": "Every budget at its maximum · stress fixture text that fills the field to its limit · stress fixture text that fills the",
+    "purpose": "A generated repository whose map sits exactly on every budget of schema v2. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field t",
+    "lang": "en",
+    "unmapped": [
+      {
+        "path": "wiring/",
+        "why": "Evidence lines for the generated links"
+      }
+    ]
+  },
+  "layers": [
+    {
+      "id": "l1",
+      "label": "Layer 1 abcdefghijklmnop",
+      "hint": "Hint 1 · stress fixture text that fills the field to its limit · stress fixture "
+    },
+    {
+      "id": "l2",
+      "label": "Layer 2 abcdefghijklmnop",
+      "hint": "Hint 2 · stress fixture text that fills the field to its limit · stress fixture "
+    },
+    {
+      "id": "l3",
+      "label": "Layer 3 abcdefghijklmnop",
+      "hint": "Hint 3 · stress fixture text that fills the field to its limit · stress fixture "
+    },
+    {
+      "id": "l4",
+      "label": "Layer 4 abcdefghijklmnop",
+      "hint": "Hint 4 · stress fixture text that fills the field to its limit · stress fixture "
+    },
+    {
+      "id": "l5",
+      "label": "Layer 5 abcdefghijklmnop",
+      "hint": "Hint 5 · stress fixture text that fills the field to its limit · stress fixture "
+    },
+    {
+      "id": "l6",
+      "label": "Layer 6 abcdefghijklmnop",
+      "hint": "Hint 6 · stress fixture text that fills the field to its limit · stress fixture "
+    }
+  ],
+  "nodes": [
+    {
+      "id": "t01",
+      "label": "東京大阪名古屋札幌福岡港",
+      "role": "library",
+      "layer": "l1",
+      "summary": "Summary of t01 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture ",
+      "paths": [
+        "t01/"
+      ],
+      "entry_points": [
+        {
+          "path": "t01/main.py",
+          "line": 3,
+          "match": "def main_t01(",
+          "label": "main abcdefghijklmnopqrs"
+        }
+      ],
+      "children": [
+        {
+          "id": "t01-c01",
+          "label": "Child 01.01 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t01/c01/"
+          ],
+          "children": [
+            {
+              "id": "t01-c01-g01",
+              "label": "Grandchild 01 abcdefghij",
+              "role": "library",
+              "paths": [
+                "t01/c01/g01/"
+              ]
+            },
+            {
+              "id": "t01-c01-g02",
+              "label": "Grandchild 02 abcdefghij",
+              "role": "library",
+              "paths": [
+                "t01/c01/g02/"
+              ]
+            },
+            {
+              "id": "t01-c01-g03",
+              "label": "Grandchild 03 abcdefghij",
+              "role": "library",
+              "paths": [
+                "t01/c01/g03/"
+              ]
+            },
+            {
+              "id": "t01-c01-g04",
+              "label": "Grandchild 04 abcdefghij",
+              "role": "library",
+              "paths": [
+                "t01/c01/g04/"
+              ]
+            },
+            {
+              "id": "t01-c01-g05",
+              "label": "Grandchild 05 abcdefghij",
+              "role": "library",
+              "paths": [
+                "t01/c01/g05/"
+              ]
+            },
+            {
+              "id": "t01-c01-g06",
+              "label": "Grandchild 06 abcdefghij",
+              "role": "library",
+              "paths": [
+                "t01/c01/g06/"
+              ]
+            },
+            {
+              "id": "t01-c01-g07",
+              "label": "Grandchild 07 abcdefghij",
+              "role": "library",
+              "paths": [
+                "t01/c01/g07/"
+              ]
+            },
+            {
+              "id": "t01-c01-g08",
+              "label": "Grandchild 08 abcdefghij",
+              "role": "library",
+              "paths": [
+                "t01/c01/g08/"
+              ]
+            },
+            {
+              "id": "t01-c01-g09",
+              "label": "Grandchild 09 abcdefghij",
+              "role": "library",
+              "paths": [
+                "t01/c01/g09/"
+              ]
+            },
+            {
+              "id": "t01-c01-g10",
+              "label": "Grandchild 10 abcdefghij",
+              "role": "library",
+              "paths": [
+                "t01/c01/g10/"
+              ]
+            },
+            {
+              "id": "t01-c01-g11",
+              "label": "Grandchild 11 abcdefghij",
+              "role": "library",
+              "paths": [
+                "t01/c01/g11/"
+              ]
+            },
+            {
+              "id": "t01-c01-g12",
+              "label": "Grandchild 12 abcdefghij",
+              "role": "library",
+              "paths": [
+                "t01/c01/g12/"
+              ]
+            }
+          ]
+        },
+        {
+          "id": "t01-c02",
+          "label": "Child 01.02 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t01/c02/"
+          ]
+        },
+        {
+          "id": "t01-c03",
+          "label": "Child 01.03 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t01/c03/"
+          ]
+        },
+        {
+          "id": "t01-c04",
+          "label": "Child 01.04 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t01/c04/"
+          ]
+        },
+        {
+          "id": "t01-c05",
+          "label": "Child 01.05 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t01/c05/"
+          ]
+        },
+        {
+          "id": "t01-c06",
+          "label": "Child 01.06 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t01/c06/"
+          ]
+        },
+        {
+          "id": "t01-c07",
+          "label": "Child 01.07 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t01/c07/"
+          ]
+        },
+        {
+          "id": "t01-c08",
+          "label": "Child 01.08 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t01/c08/"
+          ]
+        },
+        {
+          "id": "t01-c09",
+          "label": "Child 01.09 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t01/c09/"
+          ]
+        },
+        {
+          "id": "t01-c10",
+          "label": "Child 01.10 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t01/c10/"
+          ]
+        },
+        {
+          "id": "t01-c11",
+          "label": "Child 01.11 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t01/c11/"
+          ]
+        },
+        {
+          "id": "t01-c12",
+          "label": "Child 01.12 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t01/c12/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t02",
+      "label": "Top part 02 abcdefghijkl",
+      "role": "library",
+      "layer": "l1",
+      "summary": "Summary of t02 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture ",
+      "paths": [
+        "t02/"
+      ],
+      "entry_points": [
+        {
+          "path": "t02/main.py",
+          "line": 3,
+          "match": "def main_t02(",
+          "label": "main abcdefghijklmnopqrs"
+        }
+      ],
+      "children": [
+        {
+          "id": "t02-c01",
+          "label": "Child 02.01 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t02/c01/"
+          ]
+        },
+        {
+          "id": "t02-c02",
+          "label": "Child 02.02 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t02/c02/"
+          ]
+        },
+        {
+          "id": "t02-c03",
+          "label": "Child 02.03 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t02/c03/"
+          ]
+        },
+        {
+          "id": "t02-c04",
+          "label": "Child 02.04 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t02/c04/"
+          ]
+        },
+        {
+          "id": "t02-c05",
+          "label": "Child 02.05 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t02/c05/"
+          ]
+        },
+        {
+          "id": "t02-c06",
+          "label": "Child 02.06 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t02/c06/"
+          ]
+        },
+        {
+          "id": "t02-c07",
+          "label": "Child 02.07 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t02/c07/"
+          ]
+        },
+        {
+          "id": "t02-c08",
+          "label": "Child 02.08 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t02/c08/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t03",
+      "label": "Top part 03 abcdefghijkl",
+      "role": "library",
+      "layer": "l2",
+      "summary": "Summary of t03 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture ",
+      "paths": [
+        "t03/"
+      ],
+      "entry_points": [
+        {
+          "path": "t03/main.py",
+          "line": 3,
+          "match": "def main_t03(",
+          "label": "main abcdefghijklmnopqrs"
+        }
+      ],
+      "children": [
+        {
+          "id": "t03-c01",
+          "label": "Child 03.01 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t03/c01/"
+          ]
+        },
+        {
+          "id": "t03-c02",
+          "label": "Child 03.02 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t03/c02/"
+          ]
+        },
+        {
+          "id": "t03-c03",
+          "label": "Child 03.03 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t03/c03/"
+          ]
+        },
+        {
+          "id": "t03-c04",
+          "label": "Child 03.04 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t03/c04/"
+          ]
+        },
+        {
+          "id": "t03-c05",
+          "label": "Child 03.05 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t03/c05/"
+          ]
+        },
+        {
+          "id": "t03-c06",
+          "label": "Child 03.06 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t03/c06/"
+          ]
+        },
+        {
+          "id": "t03-c07",
+          "label": "Child 03.07 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t03/c07/"
+          ]
+        },
+        {
+          "id": "t03-c08",
+          "label": "Child 03.08 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t03/c08/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t04",
+      "label": "Top part 04 abcdefghijkl",
+      "role": "library",
+      "layer": "l2",
+      "summary": "Summary of t04 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture ",
+      "paths": [
+        "t04/"
+      ],
+      "entry_points": [
+        {
+          "path": "t04/main.py",
+          "line": 3,
+          "match": "def main_t04(",
+          "label": "main abcdefghijklmnopqrs"
+        }
+      ],
+      "children": [
+        {
+          "id": "t04-c01",
+          "label": "Child 04.01 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t04/c01/"
+          ]
+        },
+        {
+          "id": "t04-c02",
+          "label": "Child 04.02 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t04/c02/"
+          ]
+        },
+        {
+          "id": "t04-c03",
+          "label": "Child 04.03 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t04/c03/"
+          ]
+        },
+        {
+          "id": "t04-c04",
+          "label": "Child 04.04 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t04/c04/"
+          ]
+        },
+        {
+          "id": "t04-c05",
+          "label": "Child 04.05 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t04/c05/"
+          ]
+        },
+        {
+          "id": "t04-c06",
+          "label": "Child 04.06 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t04/c06/"
+          ]
+        },
+        {
+          "id": "t04-c07",
+          "label": "Child 04.07 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t04/c07/"
+          ]
+        },
+        {
+          "id": "t04-c08",
+          "label": "Child 04.08 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t04/c08/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t05",
+      "label": "Top part 05 abcdefghijkl",
+      "role": "library",
+      "layer": "l3",
+      "summary": "Summary of t05 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture ",
+      "paths": [
+        "t05/"
+      ],
+      "entry_points": [
+        {
+          "path": "t05/main.py",
+          "line": 3,
+          "match": "def main_t05(",
+          "label": "main abcdefghijklmnopqrs"
+        }
+      ],
+      "children": [
+        {
+          "id": "t05-c01",
+          "label": "Child 05.01 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t05/c01/"
+          ]
+        },
+        {
+          "id": "t05-c02",
+          "label": "Child 05.02 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t05/c02/"
+          ]
+        },
+        {
+          "id": "t05-c03",
+          "label": "Child 05.03 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t05/c03/"
+          ]
+        },
+        {
+          "id": "t05-c04",
+          "label": "Child 05.04 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t05/c04/"
+          ]
+        },
+        {
+          "id": "t05-c05",
+          "label": "Child 05.05 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t05/c05/"
+          ]
+        },
+        {
+          "id": "t05-c06",
+          "label": "Child 05.06 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t05/c06/"
+          ]
+        },
+        {
+          "id": "t05-c07",
+          "label": "Child 05.07 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t05/c07/"
+          ]
+        },
+        {
+          "id": "t05-c08",
+          "label": "Child 05.08 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t05/c08/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t06",
+      "label": "Top part 06 abcdefghijkl",
+      "role": "library",
+      "layer": "l3",
+      "summary": "Summary of t06 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture ",
+      "paths": [
+        "t06/"
+      ],
+      "entry_points": [
+        {
+          "path": "t06/main.py",
+          "line": 3,
+          "match": "def main_t06(",
+          "label": "main abcdefghijklmnopqrs"
+        }
+      ],
+      "children": [
+        {
+          "id": "t06-c01",
+          "label": "Child 06.01 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t06/c01/"
+          ]
+        },
+        {
+          "id": "t06-c02",
+          "label": "Child 06.02 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t06/c02/"
+          ]
+        },
+        {
+          "id": "t06-c03",
+          "label": "Child 06.03 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t06/c03/"
+          ]
+        },
+        {
+          "id": "t06-c04",
+          "label": "Child 06.04 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t06/c04/"
+          ]
+        },
+        {
+          "id": "t06-c05",
+          "label": "Child 06.05 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t06/c05/"
+          ]
+        },
+        {
+          "id": "t06-c06",
+          "label": "Child 06.06 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t06/c06/"
+          ]
+        },
+        {
+          "id": "t06-c07",
+          "label": "Child 06.07 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t06/c07/"
+          ]
+        },
+        {
+          "id": "t06-c08",
+          "label": "Child 06.08 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t06/c08/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t07",
+      "label": "Top part 07 abcdefghijkl",
+      "role": "library",
+      "layer": "l4",
+      "summary": "Summary of t07 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture ",
+      "paths": [
+        "t07/"
+      ],
+      "entry_points": [
+        {
+          "path": "t07/main.py",
+          "line": 3,
+          "match": "def main_t07(",
+          "label": "main abcdefghijklmnopqrs"
+        }
+      ],
+      "children": [
+        {
+          "id": "t07-c01",
+          "label": "Child 07.01 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t07/c01/"
+          ]
+        },
+        {
+          "id": "t07-c02",
+          "label": "Child 07.02 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t07/c02/"
+          ]
+        },
+        {
+          "id": "t07-c03",
+          "label": "Child 07.03 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t07/c03/"
+          ]
+        },
+        {
+          "id": "t07-c04",
+          "label": "Child 07.04 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t07/c04/"
+          ]
+        },
+        {
+          "id": "t07-c05",
+          "label": "Child 07.05 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t07/c05/"
+          ]
+        },
+        {
+          "id": "t07-c06",
+          "label": "Child 07.06 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t07/c06/"
+          ]
+        },
+        {
+          "id": "t07-c07",
+          "label": "Child 07.07 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t07/c07/"
+          ]
+        },
+        {
+          "id": "t07-c08",
+          "label": "Child 07.08 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t07/c08/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t08",
+      "label": "Top part 08 abcdefghijkl",
+      "role": "library",
+      "layer": "l4",
+      "summary": "Summary of t08 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture ",
+      "paths": [
+        "t08/"
+      ],
+      "entry_points": [
+        {
+          "path": "t08/main.py",
+          "line": 3,
+          "match": "def main_t08(",
+          "label": "main abcdefghijklmnopqrs"
+        }
+      ],
+      "children": [
+        {
+          "id": "t08-c01",
+          "label": "Child 08.01 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t08/c01/"
+          ]
+        },
+        {
+          "id": "t08-c02",
+          "label": "Child 08.02 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t08/c02/"
+          ]
+        },
+        {
+          "id": "t08-c03",
+          "label": "Child 08.03 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t08/c03/"
+          ]
+        },
+        {
+          "id": "t08-c04",
+          "label": "Child 08.04 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t08/c04/"
+          ]
+        },
+        {
+          "id": "t08-c05",
+          "label": "Child 08.05 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t08/c05/"
+          ]
+        },
+        {
+          "id": "t08-c06",
+          "label": "Child 08.06 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t08/c06/"
+          ]
+        },
+        {
+          "id": "t08-c07",
+          "label": "Child 08.07 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t08/c07/"
+          ]
+        },
+        {
+          "id": "t08-c08",
+          "label": "Child 08.08 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t08/c08/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t09",
+      "label": "Top part 09 abcdefghijkl",
+      "role": "library",
+      "layer": "l5",
+      "summary": "Summary of t09 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture ",
+      "paths": [
+        "t09/"
+      ],
+      "entry_points": [
+        {
+          "path": "t09/main.py",
+          "line": 3,
+          "match": "def main_t09(",
+          "label": "main abcdefghijklmnopqrs"
+        }
+      ],
+      "children": [
+        {
+          "id": "t09-c01",
+          "label": "Child 09.01 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t09/c01/"
+          ]
+        },
+        {
+          "id": "t09-c02",
+          "label": "Child 09.02 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t09/c02/"
+          ]
+        },
+        {
+          "id": "t09-c03",
+          "label": "Child 09.03 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t09/c03/"
+          ]
+        },
+        {
+          "id": "t09-c04",
+          "label": "Child 09.04 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t09/c04/"
+          ]
+        },
+        {
+          "id": "t09-c05",
+          "label": "Child 09.05 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t09/c05/"
+          ]
+        },
+        {
+          "id": "t09-c06",
+          "label": "Child 09.06 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t09/c06/"
+          ]
+        },
+        {
+          "id": "t09-c07",
+          "label": "Child 09.07 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t09/c07/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t10",
+      "label": "Top part 10 abcdefghijkl",
+      "role": "library",
+      "layer": "l5",
+      "summary": "Summary of t10 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture ",
+      "paths": [
+        "t10/"
+      ],
+      "entry_points": [
+        {
+          "path": "t10/main.py",
+          "line": 3,
+          "match": "def main_t10(",
+          "label": "main abcdefghijklmnopqrs"
+        }
+      ],
+      "children": [
+        {
+          "id": "t10-c01",
+          "label": "Child 10.01 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t10/c01/"
+          ]
+        },
+        {
+          "id": "t10-c02",
+          "label": "Child 10.02 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t10/c02/"
+          ]
+        },
+        {
+          "id": "t10-c03",
+          "label": "Child 10.03 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t10/c03/"
+          ]
+        },
+        {
+          "id": "t10-c04",
+          "label": "Child 10.04 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t10/c04/"
+          ]
+        },
+        {
+          "id": "t10-c05",
+          "label": "Child 10.05 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t10/c05/"
+          ]
+        },
+        {
+          "id": "t10-c06",
+          "label": "Child 10.06 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t10/c06/"
+          ]
+        },
+        {
+          "id": "t10-c07",
+          "label": "Child 10.07 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t10/c07/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t11",
+      "label": "Top part 11 abcdefghijkl",
+      "role": "library",
+      "layer": "l6",
+      "summary": "Summary of t11 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture ",
+      "paths": [
+        "t11/"
+      ],
+      "entry_points": [
+        {
+          "path": "t11/main.py",
+          "line": 3,
+          "match": "def main_t11(",
+          "label": "main abcdefghijklmnopqrs"
+        }
+      ],
+      "children": [
+        {
+          "id": "t11-c01",
+          "label": "Child 11.01 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t11/c01/"
+          ]
+        },
+        {
+          "id": "t11-c02",
+          "label": "Child 11.02 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t11/c02/"
+          ]
+        },
+        {
+          "id": "t11-c03",
+          "label": "Child 11.03 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t11/c03/"
+          ]
+        },
+        {
+          "id": "t11-c04",
+          "label": "Child 11.04 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t11/c04/"
+          ]
+        },
+        {
+          "id": "t11-c05",
+          "label": "Child 11.05 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t11/c05/"
+          ]
+        },
+        {
+          "id": "t11-c06",
+          "label": "Child 11.06 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t11/c06/"
+          ]
+        },
+        {
+          "id": "t11-c07",
+          "label": "Child 11.07 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t11/c07/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "t12",
+      "label": "Top part 12 abcdefghijkl",
+      "role": "library",
+      "layer": "l6",
+      "summary": "Summary of t12 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture ",
+      "paths": [
+        "t12/"
+      ],
+      "entry_points": [
+        {
+          "path": "t12/main.py",
+          "line": 3,
+          "match": "def main_t12(",
+          "label": "main abcdefghijklmnopqrs"
+        }
+      ],
+      "children": [
+        {
+          "id": "t12-c01",
+          "label": "Child 12.01 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t12/c01/"
+          ]
+        },
+        {
+          "id": "t12-c02",
+          "label": "Child 12.02 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t12/c02/"
+          ]
+        },
+        {
+          "id": "t12-c03",
+          "label": "Child 12.03 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t12/c03/"
+          ]
+        },
+        {
+          "id": "t12-c04",
+          "label": "Child 12.04 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t12/c04/"
+          ]
+        },
+        {
+          "id": "t12-c05",
+          "label": "Child 12.05 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t12/c05/"
+          ]
+        },
+        {
+          "id": "t12-c06",
+          "label": "Child 12.06 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t12/c06/"
+          ]
+        },
+        {
+          "id": "t12-c07",
+          "label": "Child 12.07 abcdefghijkl",
+          "role": "library",
+          "paths": [
+            "t12/c07/"
+          ]
+        }
+      ]
+    }
+  ],
+  "externals": [
+    {
+      "id": "x1",
+      "label": "Outside system 1 abcdefg",
+      "role": "service",
+      "summary": "External 1 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text",
+      "location": "region-1 · stress fixture text that fill"
+    },
+    {
+      "id": "x2",
+      "label": "Outside system 2 abcdefg",
+      "role": "service",
+      "summary": "External 2 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text",
+      "location": "region-2 · stress fixture text that fill"
+    },
+    {
+      "id": "x3",
+      "label": "Outside system 3 abcdefg",
+      "role": "service",
+      "summary": "External 3 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text",
+      "location": "region-3 · stress fixture text that fill"
+    },
+    {
+      "id": "x4",
+      "label": "Outside system 4 abcdefg",
+      "role": "service",
+      "summary": "External 4 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text",
+      "location": "region-4 · stress fixture text that fill"
+    },
+    {
+      "id": "x5",
+      "label": "Outside system 5 abcdefg",
+      "role": "service",
+      "summary": "External 5 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text",
+      "location": "region-5 · stress fixture text that fill"
+    },
+    {
+      "id": "x6",
+      "label": "Outside system 6 abcdefg",
+      "role": "service",
+      "summary": "External 6 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text",
+      "location": "region-6 · stress fixture text that fill"
+    },
+    {
+      "id": "x7",
+      "label": "Outside system 7 abcdefg",
+      "role": "service",
+      "summary": "External 7 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text",
+      "location": "region-7 · stress fixture text that fill"
+    },
+    {
+      "id": "x8",
+      "label": "Outside system 8 abcdefg",
+      "role": "service",
+      "summary": "External 8 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text",
+      "location": "region-8 · stress fixture text that fill"
+    }
+  ],
+  "edges": [
+    {
+      "from": "t01-c01",
+      "to": "t02-c03",
+      "kind": "call",
+      "label": "link 00 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 6,
+        "match": "connect(\"t01-c01\", \"t02-c03\", \"call\")",
+        "note": "Link 00 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t01-c01",
+      "to": "t04-c03",
+      "kind": "data",
+      "label": "link 01 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 7,
+        "match": "connect(\"t01-c01\", \"t04-c03\", \"data\")",
+        "note": "Link 01 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t01-c01",
+      "to": "t06-c03",
+      "kind": "call",
+      "label": "link 02 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 8,
+        "match": "connect(\"t01-c01\", \"t06-c03\", \"call\")",
+        "note": "Link 02 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t01-c01",
+      "to": "t08-c03",
+      "kind": "data",
+      "label": "link 03 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 9,
+        "match": "connect(\"t01-c01\", \"t08-c03\", \"data\")",
+        "note": "Link 03 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t01-c01",
+      "to": "t10-c03",
+      "kind": "call",
+      "label": "link 04 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 10,
+        "match": "connect(\"t01-c01\", \"t10-c03\", \"call\")",
+        "note": "Link 04 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t01-c01",
+      "to": "t12-c03",
+      "kind": "data",
+      "label": "link 05 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 11,
+        "match": "connect(\"t01-c01\", \"t12-c03\", \"data\")",
+        "note": "Link 05 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t03-c01",
+      "to": "t04-c03",
+      "kind": "call",
+      "label": "link 06 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 12,
+        "match": "connect(\"t03-c01\", \"t04-c03\", \"call\")",
+        "note": "Link 06 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t03-c01",
+      "to": "t06-c03",
+      "kind": "data",
+      "label": "link 07 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 13,
+        "match": "connect(\"t03-c01\", \"t06-c03\", \"data\")",
+        "note": "Link 07 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t03-c01",
+      "to": "t08-c03",
+      "kind": "call",
+      "label": "link 08 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 14,
+        "match": "connect(\"t03-c01\", \"t08-c03\", \"call\")",
+        "note": "Link 08 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t03-c01",
+      "to": "t10-c03",
+      "kind": "data",
+      "label": "link 09 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 15,
+        "match": "connect(\"t03-c01\", \"t10-c03\", \"data\")",
+        "note": "Link 09 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t03-c01",
+      "to": "t12-c03",
+      "kind": "call",
+      "label": "link 10 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 16,
+        "match": "connect(\"t03-c01\", \"t12-c03\", \"call\")",
+        "note": "Link 10 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t05-c01",
+      "to": "t06-c03",
+      "kind": "data",
+      "label": "link 11 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 17,
+        "match": "connect(\"t05-c01\", \"t06-c03\", \"data\")",
+        "note": "Link 11 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t05-c01",
+      "to": "t08-c03",
+      "kind": "call",
+      "label": "link 12 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 18,
+        "match": "connect(\"t05-c01\", \"t08-c03\", \"call\")",
+        "note": "Link 12 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t05-c01",
+      "to": "t10-c03",
+      "kind": "data",
+      "label": "link 13 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 19,
+        "match": "connect(\"t05-c01\", \"t10-c03\", \"data\")",
+        "note": "Link 13 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t05-c01",
+      "to": "t12-c03",
+      "kind": "call",
+      "label": "link 14 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 20,
+        "match": "connect(\"t05-c01\", \"t12-c03\", \"call\")",
+        "note": "Link 14 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t07-c01",
+      "to": "t08-c03",
+      "kind": "data",
+      "label": "link 15 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 21,
+        "match": "connect(\"t07-c01\", \"t08-c03\", \"data\")",
+        "note": "Link 15 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t07-c01",
+      "to": "t10-c03",
+      "kind": "call",
+      "label": "link 16 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 22,
+        "match": "connect(\"t07-c01\", \"t10-c03\", \"call\")",
+        "note": "Link 16 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t07-c01",
+      "to": "t12-c03",
+      "kind": "data",
+      "label": "link 17 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 23,
+        "match": "connect(\"t07-c01\", \"t12-c03\", \"data\")",
+        "note": "Link 17 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t09-c01",
+      "to": "t10-c03",
+      "kind": "call",
+      "label": "link 18 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 24,
+        "match": "connect(\"t09-c01\", \"t10-c03\", \"call\")",
+        "note": "Link 18 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t09-c01",
+      "to": "t12-c03",
+      "kind": "data",
+      "label": "link 19 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 25,
+        "match": "connect(\"t09-c01\", \"t12-c03\", \"data\")",
+        "note": "Link 19 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t11-c01",
+      "to": "t12-c03",
+      "kind": "call",
+      "label": "link 20 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 26,
+        "match": "connect(\"t11-c01\", \"t12-c03\", \"call\")",
+        "note": "Link 20 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t02-c02",
+      "to": "t01-c01-g03",
+      "kind": "data",
+      "label": "link 21 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 27,
+        "match": "connect(\"t02-c02\", \"t01-c01-g03\", \"data\")",
+        "note": "Link 21 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t02-c02",
+      "to": "t03-c04",
+      "kind": "call",
+      "label": "link 22 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 28,
+        "match": "connect(\"t02-c02\", \"t03-c04\", \"call\")",
+        "note": "Link 22 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t02-c02",
+      "to": "t05-c04",
+      "kind": "data",
+      "label": "link 23 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 29,
+        "match": "connect(\"t02-c02\", \"t05-c04\", \"data\")",
+        "note": "Link 23 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t02-c02",
+      "to": "t07-c04",
+      "kind": "call",
+      "label": "link 24 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 30,
+        "match": "connect(\"t02-c02\", \"t07-c04\", \"call\")",
+        "note": "Link 24 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t02-c02",
+      "to": "t09-c04",
+      "kind": "data",
+      "label": "link 25 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 31,
+        "match": "connect(\"t02-c02\", \"t09-c04\", \"data\")",
+        "note": "Link 25 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t02-c02",
+      "to": "t11-c04",
+      "kind": "call",
+      "label": "link 26 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 32,
+        "match": "connect(\"t02-c02\", \"t11-c04\", \"call\")",
+        "note": "Link 26 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t04-c02",
+      "to": "t03-c04",
+      "kind": "data",
+      "label": "link 27 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 33,
+        "match": "connect(\"t04-c02\", \"t03-c04\", \"data\")",
+        "note": "Link 27 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t04-c02",
+      "to": "t05-c04",
+      "kind": "call",
+      "label": "link 28 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 34,
+        "match": "connect(\"t04-c02\", \"t05-c04\", \"call\")",
+        "note": "Link 28 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t04-c02",
+      "to": "t07-c04",
+      "kind": "data",
+      "label": "link 29 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 35,
+        "match": "connect(\"t04-c02\", \"t07-c04\", \"data\")",
+        "note": "Link 29 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t04-c02",
+      "to": "t09-c04",
+      "kind": "call",
+      "label": "link 30 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 36,
+        "match": "connect(\"t04-c02\", \"t09-c04\", \"call\")",
+        "note": "Link 30 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t04-c02",
+      "to": "t11-c04",
+      "kind": "data",
+      "label": "link 31 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 37,
+        "match": "connect(\"t04-c02\", \"t11-c04\", \"data\")",
+        "note": "Link 31 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t06-c02",
+      "to": "t05-c04",
+      "kind": "call",
+      "label": "link 32 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 38,
+        "match": "connect(\"t06-c02\", \"t05-c04\", \"call\")",
+        "note": "Link 32 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t06-c02",
+      "to": "t07-c04",
+      "kind": "data",
+      "label": "link 33 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 39,
+        "match": "connect(\"t06-c02\", \"t07-c04\", \"data\")",
+        "note": "Link 33 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t06-c02",
+      "to": "t09-c04",
+      "kind": "call",
+      "label": "link 34 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 40,
+        "match": "connect(\"t06-c02\", \"t09-c04\", \"call\")",
+        "note": "Link 34 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t06-c02",
+      "to": "t11-c04",
+      "kind": "data",
+      "label": "link 35 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 41,
+        "match": "connect(\"t06-c02\", \"t11-c04\", \"data\")",
+        "note": "Link 35 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t08-c02",
+      "to": "t07-c04",
+      "kind": "call",
+      "label": "link 36 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 42,
+        "match": "connect(\"t08-c02\", \"t07-c04\", \"call\")",
+        "note": "Link 36 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t08-c02",
+      "to": "t09-c04",
+      "kind": "data",
+      "label": "link 37 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 43,
+        "match": "connect(\"t08-c02\", \"t09-c04\", \"data\")",
+        "note": "Link 37 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t08-c02",
+      "to": "t11-c04",
+      "kind": "call",
+      "label": "link 38 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 44,
+        "match": "connect(\"t08-c02\", \"t11-c04\", \"call\")",
+        "note": "Link 38 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t10-c02",
+      "to": "t09-c04",
+      "kind": "data",
+      "label": "link 39 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 45,
+        "match": "connect(\"t10-c02\", \"t09-c04\", \"data\")",
+        "note": "Link 39 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t10-c02",
+      "to": "t11-c04",
+      "kind": "call",
+      "label": "link 40 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 46,
+        "match": "connect(\"t10-c02\", \"t11-c04\", \"call\")",
+        "note": "Link 40 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t12-c02",
+      "to": "t11-c04",
+      "kind": "data",
+      "label": "link 41 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 47,
+        "match": "connect(\"t12-c02\", \"t11-c04\", \"data\")",
+        "note": "Link 41 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t01-c01-g02",
+      "to": "t02-c05",
+      "kind": "call",
+      "label": "link 42 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 48,
+        "match": "connect(\"t01-c01-g02\", \"t02-c05\", \"call\")",
+        "note": "Link 42 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t01-c01-g02",
+      "to": "t04-c05",
+      "kind": "data",
+      "label": "link 43 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 49,
+        "match": "connect(\"t01-c01-g02\", \"t04-c05\", \"data\")",
+        "note": "Link 43 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t01-c01-g02",
+      "to": "t06-c05",
+      "kind": "call",
+      "label": "link 44 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 50,
+        "match": "connect(\"t01-c01-g02\", \"t06-c05\", \"call\")",
+        "note": "Link 44 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t01-c01-g02",
+      "to": "t08-c05",
+      "kind": "data",
+      "label": "link 45 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 51,
+        "match": "connect(\"t01-c01-g02\", \"t08-c05\", \"data\")",
+        "note": "Link 45 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t01-c01-g02",
+      "to": "t10-c05",
+      "kind": "call",
+      "label": "link 46 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 52,
+        "match": "connect(\"t01-c01-g02\", \"t10-c05\", \"call\")",
+        "note": "Link 46 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t01-c01-g02",
+      "to": "t12-c05",
+      "kind": "data",
+      "label": "link 47 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 53,
+        "match": "connect(\"t01-c01-g02\", \"t12-c05\", \"data\")",
+        "note": "Link 47 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t03-c03",
+      "to": "t04-c05",
+      "kind": "call",
+      "label": "link 48 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 54,
+        "match": "connect(\"t03-c03\", \"t04-c05\", \"call\")",
+        "note": "Link 48 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t03-c03",
+      "to": "t06-c05",
+      "kind": "data",
+      "label": "link 49 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 55,
+        "match": "connect(\"t03-c03\", \"t06-c05\", \"data\")",
+        "note": "Link 49 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t03-c03",
+      "to": "t08-c05",
+      "kind": "call",
+      "label": "link 50 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 56,
+        "match": "connect(\"t03-c03\", \"t08-c05\", \"call\")",
+        "note": "Link 50 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t03-c03",
+      "to": "t10-c05",
+      "kind": "data",
+      "label": "link 51 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 57,
+        "match": "connect(\"t03-c03\", \"t10-c05\", \"data\")",
+        "note": "Link 51 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t04-c02",
+      "to": "x1",
+      "kind": "call",
+      "label": "link 52 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 58,
+        "match": "connect(\"t04-c02\", \"x1\", \"call\")",
+        "note": "Link 52 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t07-c03",
+      "to": "x2",
+      "kind": "data",
+      "label": "link 53 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 59,
+        "match": "connect(\"t07-c03\", \"x2\", \"data\")",
+        "note": "Link 53 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t10-c04",
+      "to": "x3",
+      "kind": "call",
+      "label": "link 54 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 60,
+        "match": "connect(\"t10-c04\", \"x3\", \"call\")",
+        "note": "Link 54 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t01-c01-g04",
+      "to": "x4",
+      "kind": "data",
+      "label": "link 55 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 61,
+        "match": "connect(\"t01-c01-g04\", \"x4\", \"data\")",
+        "note": "Link 55 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t04-c06",
+      "to": "x5",
+      "kind": "call",
+      "label": "link 56 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 62,
+        "match": "connect(\"t04-c06\", \"x5\", \"call\")",
+        "note": "Link 56 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t07-c07",
+      "to": "x6",
+      "kind": "data",
+      "label": "link 57 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 63,
+        "match": "connect(\"t07-c07\", \"x6\", \"data\")",
+        "note": "Link 57 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t10-c01",
+      "to": "x7",
+      "kind": "call",
+      "label": "link 58 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 64,
+        "match": "connect(\"t10-c01\", \"x7\", \"call\")",
+        "note": "Link 58 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    },
+    {
+      "from": "t01-c01-g08",
+      "to": "x8",
+      "kind": "data",
+      "label": "link 59 carries stress payloads carries ",
+      "evidence": {
+        "path": "wiring/links.py",
+        "line": 65,
+        "match": "connect(\"t01-c01-g08\", \"x8\", \"data\")",
+        "note": "Link 59 · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th"
+      }
+    }
+  ],
+  "tours": [
+    {
+      "title": "Tour 1 · stress fixture text that fills the field to its lim",
+      "steps": [
+        {
+          "title": "Step 1 · stress fixture text that fills the field to its lim",
+          "body": "Tour 1, step 1. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t01",
+            "t01-c01",
+            "t01-c01-g01",
+            "x1"
+          ]
+        },
+        {
+          "title": "Step 2 · stress fixture text that fills the field to its lim",
+          "body": "Tour 1, step 2. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t02",
+            "t05",
+            "t08",
+            "t11"
+          ]
+        },
+        {
+          "title": "Step 3 · stress fixture text that fills the field to its lim",
+          "body": "Tour 1, step 3. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t03",
+            "t06",
+            "t09",
+            "t12"
+          ]
+        },
+        {
+          "title": "Step 4 · stress fixture text that fills the field to its lim",
+          "body": "Tour 1, step 4. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t04",
+            "t07",
+            "t10",
+            "t01"
+          ]
+        },
+        {
+          "title": "Step 5 · stress fixture text that fills the field to its lim",
+          "body": "Tour 1, step 5. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t05",
+            "t08",
+            "t11",
+            "t02"
+          ]
+        },
+        {
+          "title": "Step 6 · stress fixture text that fills the field to its lim",
+          "body": "Tour 1, step 6. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t06",
+            "t09",
+            "t12",
+            "t03"
+          ]
+        },
+        {
+          "title": "Step 7 · stress fixture text that fills the field to its lim",
+          "body": "Tour 1, step 7. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t07",
+            "t10",
+            "t01",
+            "t04"
+          ]
+        },
+        {
+          "title": "Step 8 · stress fixture text that fills the field to its lim",
+          "body": "Tour 1, step 8. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t08",
+            "t11",
+            "t02",
+            "t05"
+          ]
+        },
+        {
+          "title": "Step 9 · stress fixture text that fills the field to its lim",
+          "body": "Tour 1, step 9. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t09",
+            "t12",
+            "t03",
+            "t06"
+          ]
+        },
+        {
+          "title": "Step 10 · stress fixture text that fills the field to its li",
+          "body": "Tour 1, step 10. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text t",
+          "focus": [
+            "t10",
+            "t01",
+            "t04",
+            "t07"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Tour 2 · stress fixture text that fills the field to its lim",
+      "steps": [
+        {
+          "title": "Step 1 · stress fixture text that fills the field to its lim",
+          "body": "Tour 2, step 1. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t11",
+            "t02",
+            "t05",
+            "t08"
+          ]
+        },
+        {
+          "title": "Step 2 · stress fixture text that fills the field to its lim",
+          "body": "Tour 2, step 2. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t12",
+            "t03",
+            "t06",
+            "t09"
+          ]
+        },
+        {
+          "title": "Step 3 · stress fixture text that fills the field to its lim",
+          "body": "Tour 2, step 3. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t01",
+            "t04",
+            "t07",
+            "t10"
+          ]
+        },
+        {
+          "title": "Step 4 · stress fixture text that fills the field to its lim",
+          "body": "Tour 2, step 4. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t02",
+            "t05",
+            "t08",
+            "t11"
+          ]
+        },
+        {
+          "title": "Step 5 · stress fixture text that fills the field to its lim",
+          "body": "Tour 2, step 5. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t03",
+            "t06",
+            "t09",
+            "t12"
+          ]
+        },
+        {
+          "title": "Step 6 · stress fixture text that fills the field to its lim",
+          "body": "Tour 2, step 6. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t04",
+            "t07",
+            "t10",
+            "t01"
+          ]
+        },
+        {
+          "title": "Step 7 · stress fixture text that fills the field to its lim",
+          "body": "Tour 2, step 7. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t05",
+            "t08",
+            "t11",
+            "t02"
+          ]
+        },
+        {
+          "title": "Step 8 · stress fixture text that fills the field to its lim",
+          "body": "Tour 2, step 8. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t06",
+            "t09",
+            "t12",
+            "t03"
+          ]
+        },
+        {
+          "title": "Step 9 · stress fixture text that fills the field to its lim",
+          "body": "Tour 2, step 9. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t07",
+            "t10",
+            "t01",
+            "t04"
+          ]
+        },
+        {
+          "title": "Step 10 · stress fixture text that fills the field to its li",
+          "body": "Tour 2, step 10. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text t",
+          "focus": [
+            "t08",
+            "t11",
+            "t02",
+            "t05"
+          ]
+        }
+      ]
+    },
+    {
+      "title": "Tour 3 · stress fixture text that fills the field to its lim",
+      "steps": [
+        {
+          "title": "Step 1 · stress fixture text that fills the field to its lim",
+          "body": "Tour 3, step 1. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t09",
+            "t12",
+            "t03",
+            "t06"
+          ]
+        },
+        {
+          "title": "Step 2 · stress fixture text that fills the field to its lim",
+          "body": "Tour 3, step 2. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t10",
+            "t01",
+            "t04",
+            "t07"
+          ]
+        },
+        {
+          "title": "Step 3 · stress fixture text that fills the field to its lim",
+          "body": "Tour 3, step 3. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t11",
+            "t02",
+            "t05",
+            "t08"
+          ]
+        },
+        {
+          "title": "Step 4 · stress fixture text that fills the field to its lim",
+          "body": "Tour 3, step 4. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t12",
+            "t03",
+            "t06",
+            "t09"
+          ]
+        },
+        {
+          "title": "Step 5 · stress fixture text that fills the field to its lim",
+          "body": "Tour 3, step 5. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t01",
+            "t04",
+            "t07",
+            "t10"
+          ]
+        },
+        {
+          "title": "Step 6 · stress fixture text that fills the field to its lim",
+          "body": "Tour 3, step 6. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t02",
+            "t05",
+            "t08",
+            "t11"
+          ]
+        },
+        {
+          "title": "Step 7 · stress fixture text that fills the field to its lim",
+          "body": "Tour 3, step 7. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t03",
+            "t06",
+            "t09",
+            "t12"
+          ]
+        },
+        {
+          "title": "Step 8 · stress fixture text that fills the field to its lim",
+          "body": "Tour 3, step 8. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t04",
+            "t07",
+            "t10",
+            "t01"
+          ]
+        },
+        {
+          "title": "Step 9 · stress fixture text that fills the field to its lim",
+          "body": "Tour 3, step 9. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text th",
+          "focus": [
+            "t05",
+            "t08",
+            "t11",
+            "t02"
+          ]
+        },
+        {
+          "title": "Step 10 · stress fixture text that fills the field to its li",
+          "body": "Tour 3, step 10. · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text that fills the field to its limit · stress fixture text t",
+          "focus": [
+            "t06",
+            "t09",
+            "t12",
+            "t03"
+          ]
+        }
+      ]
+    }
+  ]
+}

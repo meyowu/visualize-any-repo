@@ -1,0 +1,16 @@
+syntax = "proto3";
+package harbor.v1;
+
+import "harbor/v1/common.proto";
+
+message Shipment {
+  string id = 1;
+  string status = 2;
+  Position last_seen = 3;
+}
+
+service Shipments {
+  rpc List(ListRequest) returns (stream Shipment);
+}
+
+message ListRequest {}

@@ -1,0 +1,10 @@
+[project]
+name = "tidy-notes"
+version = "0.2.0"
+dependencies = ["requests>=2.31"]
+
+[project.scripts]
+tidy = "tidy.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,238 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "wavelet-lab",
+    "archetype": "Data or ML",
+    "tagline": "CNNs on device event streams",
+    "lang": "en",
+    "unmapped": [
+      {
+        "path": "wavelet/__init__.py",
+        "why": "empty package marker"
+      }
+    ]
+  },
+  "layers": [
+    {
+      "id": "experiments",
+      "label": "Experiments"
+    },
+    {
+      "id": "training",
+      "label": "Training"
+    },
+    {
+      "id": "data",
+      "label": "Data"
+    },
+    {
+      "id": "platform",
+      "label": "Platform"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "sweeps",
+      "label": "Sweeps",
+      "role": "tooling",
+      "layer": "experiments",
+      "summary": "Learning-rate sweeps over the training loop.",
+      "paths": [
+        "experiments/"
+      ],
+      "entry_points": [
+        {
+          "path": "experiments/sweep_lr.py",
+          "line": 3,
+          "match": "if __name__ == \"__main__\":",
+          "label": "LR sweep"
+        }
+      ]
+    },
+    {
+      "id": "training",
+      "label": "Training",
+      "role": "pipeline",
+      "layer": "training",
+      "paths": [
+        "wavelet/train/",
+        "wavelet/models/"
+      ],
+      "children": [
+        {
+          "id": "loop",
+          "label": "Training loop",
+          "role": "pipeline",
+          "paths": [
+            "wavelet/train/loop.py"
+          ]
+        },
+        {
+          "id": "models",
+          "label": "Models",
+          "role": "library",
+          "paths": [
+            "wavelet/models/cnn.py"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "loader",
+      "label": "Batch loader",
+      "role": "library",
+      "layer": "data",
+      "summary": "Reads feature rows from DuckDB in batches.",
+      "paths": [
+        "wavelet/data/"
+      ]
+    },
+    {
+      "id": "warehouse",
+      "label": "Feature models",
+      "role": "storage",
+      "layer": "data",
+      "summary": "dbt models that turn raw events into features.",
+      "paths": [
+        "warehouse/"
+      ]
+    },
+    {
+      "id": "ingest",
+      "label": "Event ingest",
+      "role": "pipeline",
+      "layer": "data",
+      "summary": "Spark job that lands raw events.",
+      "paths": [
+        "spark/"
+      ],
+      "entry_points": [
+        {
+          "path": "spark/src/main/scala/wavelet/etl/Ingest.scala",
+          "line": 7,
+          "match": "def main(args",
+          "label": "Spark main"
+        }
+      ]
+    },
+    {
+      "id": "launcher",
+      "label": "Job launcher",
+      "role": "platform",
+      "layer": "platform",
+      "summary": "Submits the ingest job and runs dbt.",
+      "paths": [
+        "platform/"
+      ]
+    }
+  ],
+  "externals": [
+    {
+      "id": "bucket",
+      "label": "Event bucket",
+      "role": "storage",
+      "summary": "Object storage the devices upload to."
+    }
+  ],
+  "edges": [
+    {
+      "from": "sweeps",
+      "to": "loop",
+      "kind": "call",
+      "label": "train(lr)",
+      "evidence": {
+        "path": "experiments/sweep_lr.py",
+        "line": 5,
+        "match": "train(lr=lr"
+      }
+    },
+    {
+      "from": "loop",
+      "to": "loader",
+      "kind": "call",
+      "label": "load_batches()",
+      "evidence": {
+        "path": "wavelet/train/loop.py",
+        "line": 8,
+        "match": "load_batches(\"features\")"
+      }
+    },
+    {
+      "from": "warehouse",
+      "to": "loader",
+      "kind": "data",
+      "label": "features",
+      "evidence": {
+        "path": "wavelet/data/loader.py",
+        "line": 6,
+        "match": "SELECT * FROM features"
+      }
+    },
+    {
+      "from": "ingest",
+      "to": "warehouse",
+      "kind": "data",
+      "label": "raw.events",
+      "evidence": {
+        "path": "spark/src/main/scala/wavelet/etl/Ingest.scala",
+        "line": 10,
+        "match": "saveAsTable(\"raw.events\")"
+      }
+    },
+    {
+      "from": "bucket",
+      "to": "ingest",
+      "kind": "data",
+      "label": "landing/*.json",
+      "evidence": {
+        "path": "spark/src/main/scala/wavelet/etl/Ingest.scala",
+        "line": 9,
+        "match": "spark.read.json("
+      }
+    },
+    {
+      "from": "launcher",
+      "to": "ingest",
+      "kind": "call",
+      "label": "spark-submit",
+      "evidence": {
+        "path": "platform/launch.sh",
+        "line": 5,
+        "match": "--class wavelet.etl.Ingest"
+      }
+    }
+  ],
+  "tours": [
+    {
+      "title": "Events to a trained model",
+      "steps": [
+        {
+          "title": "Land the events",
+          "body": "The launcher submits the Spark job, which reads device uploads and appends them to raw.events.",
+          "focus": [
+            "launcher",
+            "ingest",
+            "bucket"
+          ]
+        },
+        {
+          "title": "Build features",
+          "body": "dbt cleans raw events and aggregates them per device.",
+          "focus": [
+            "warehouse"
+          ]
+        },
+        {
+          "title": "Train",
+          "body": "A sweep calls the training loop, which pulls feature batches through the loader.",
+          "focus": [
+            "sweeps",
+            "loop",
+            "loader",
+            "models"
+          ]
+        }
+      ]
+    }
+  ]
+}

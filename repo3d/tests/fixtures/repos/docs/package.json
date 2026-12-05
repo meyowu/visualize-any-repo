@@ -1,0 +1,11 @@
+{
+  "name": "handbook-site",
+  "private": true,
+  "scripts": {
+    "start": "node site/server.js",
+    "build": "python3 tools/build_index.py"
+  },
+  "dependencies": {
+    "marked": "^12.0.0"
+  }
+}

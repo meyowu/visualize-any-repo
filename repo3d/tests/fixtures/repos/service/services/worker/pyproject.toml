@@ -1,0 +1,10 @@
+[project]
+name = "harbor-worker"
+version = "0.1.0"
+dependencies = ["requests>=2.31"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[project.scripts]
+harbor-worker = "worker.main:run"

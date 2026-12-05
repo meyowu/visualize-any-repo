@@ -1,0 +1,5 @@
+rootProject.name = 'loom'
+
+include 'runtime', 'core'
+include 'extensions:metrics'
+include 'examples:hello'

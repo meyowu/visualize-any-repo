@@ -1,0 +1,19 @@
+services:
+  web:
+    build: ./web
+    ports: ["3000:3000"]
+    depends_on:
+      - gateway
+  gateway:
+    build:
+      context: ./services/gateway
+    environment:
+      DATABASE_URL: postgres://harbor@db/harbor
+    depends_on: [db]
+  worker:
+    build: ./services/worker
+    depends_on:
+      gateway:
+        condition: service_started
+  db:
+    image: postgres:16

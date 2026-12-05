@@ -1,0 +1,53 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "tidy",
+    "lang": "en"
+  },
+  "layers": [
+    {
+      "id": "app",
+      "label": "App"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "tidy",
+      "label": "tidy",
+      "layer": "app",
+      "role": "interface",
+      "paths": [
+        "."
+      ],
+      "entry_points": [
+        {
+          "path": "src/tidy/cli.py",
+          "line": 6,
+          "match": "def main(argv=None)",
+          "label": "main()"
+        }
+      ]
+    }
+  ],
+  "tours": [
+    {
+      "title": "The whole thing",
+      "steps": [
+        {
+          "title": "One part",
+          "body": "Everything lives in one package.",
+          "focus": [
+            "tidy"
+          ]
+        },
+        {
+          "title": "Start here",
+          "body": "Read cli.py first.",
+          "focus": [
+            "tidy"
+          ]
+        }
+      ]
+    }
+  ]
+}

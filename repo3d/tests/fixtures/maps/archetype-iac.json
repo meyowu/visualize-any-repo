@@ -1,0 +1,219 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "acme-infra",
+    "archetype": "Infrastructure as code",
+    "tagline": "Terraform and Helm for the acme platform",
+    "lang": "en"
+  },
+  "layers": [
+    {
+      "id": "envs",
+      "label": "Environments"
+    },
+    {
+      "id": "stacks",
+      "label": "Stacks"
+    },
+    {
+      "id": "modules",
+      "label": "Modules"
+    },
+    {
+      "id": "providers",
+      "label": "Providers"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "envs",
+      "label": "Environments",
+      "role": "platform",
+      "layer": "envs",
+      "paths": [
+        "environments/"
+      ],
+      "children": [
+        {
+          "id": "prod",
+          "label": "prod",
+          "role": "platform",
+          "paths": [
+            "environments/prod/"
+          ]
+        },
+        {
+          "id": "staging",
+          "label": "staging",
+          "role": "platform",
+          "paths": [
+            "environments/staging/"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ci",
+      "label": "Deploy pipeline",
+      "role": "tooling",
+      "layer": "envs",
+      "summary": "GitHub Actions workflow and the plan script it runs.",
+      "paths": [
+        ".github/",
+        "scripts/"
+      ],
+      "entry_points": [
+        {
+          "path": ".github/workflows/deploy.yml",
+          "line": 11,
+          "match": "run: ./scripts/plan.sh prod",
+          "label": "deploy workflow"
+        }
+      ]
+    },
+    {
+      "id": "web-stack",
+      "label": "Web stack",
+      "role": "platform",
+      "layer": "stacks",
+      "paths": [
+        "stacks/web/"
+      ]
+    },
+    {
+      "id": "charts",
+      "label": "Helm charts",
+      "role": "platform",
+      "layer": "stacks",
+      "summary": "The app chart and its shared library chart.",
+      "paths": [
+        "charts/"
+      ]
+    },
+    {
+      "id": "network",
+      "label": "Network",
+      "role": "platform",
+      "layer": "modules",
+      "paths": [
+        "modules/network/"
+      ]
+    },
+    {
+      "id": "cluster",
+      "label": "Cluster",
+      "role": "platform",
+      "layer": "modules",
+      "paths": [
+        "modules/cluster/"
+      ]
+    },
+    {
+      "id": "aws",
+      "label": "AWS provider",
+      "role": "platform",
+      "layer": "providers",
+      "paths": [
+        "providers/aws/"
+      ]
+    }
+  ],
+  "externals": [
+    {
+      "id": "aws-api",
+      "label": "AWS",
+      "role": "platform",
+      "summary": "The cloud account every module provisions into.",
+      "location": "eu-west-1"
+    }
+  ],
+  "edges": [
+    {
+      "from": "prod",
+      "to": "web-stack",
+      "kind": "call",
+      "label": "module web_stack",
+      "evidence": {
+        "path": "environments/prod/main.tf",
+        "line": 2,
+        "match": "source       = \"../../stacks/web\""
+      }
+    },
+    {
+      "from": "web-stack",
+      "to": "network",
+      "kind": "call",
+      "label": "module network",
+      "evidence": {
+        "path": "stacks/web/main.tf",
+        "line": 9,
+        "match": "\"../../modules/network\""
+      }
+    },
+    {
+      "from": "web-stack",
+      "to": "cluster",
+      "kind": "call",
+      "label": "module cluster",
+      "evidence": {
+        "path": "stacks/web/main.tf",
+        "line": 14,
+        "match": "\"../../modules/cluster\""
+      }
+    },
+    {
+      "from": "ci",
+      "to": "prod",
+      "kind": "call",
+      "label": "terraform plan",
+      "evidence": {
+        "path": "scripts/plan.sh",
+        "line": 6,
+        "match": "terraform -chdir="
+      }
+    },
+    {
+      "from": "aws",
+      "to": "aws-api",
+      "kind": "call",
+      "label": "provider aws",
+      "evidence": {
+        "path": "providers/aws/provider.tf",
+        "line": 10,
+        "match": "provider \"aws\""
+      }
+    }
+  ],
+  "tours": [
+    {
+      "title": "A merge reaches prod",
+      "steps": [
+        {
+          "title": "CI plans",
+          "body": "The deploy workflow runs plan.sh for prod.",
+          "focus": [
+            "ci",
+            "prod"
+          ]
+        },
+        {
+          "title": "The stack composes modules",
+          "body": "prod instantiates the web stack, which wires network and cluster modules.",
+          "focus": [
+            "web-stack",
+            "network",
+            "cluster"
+          ]
+        },
+        {
+          "title": "Everything lands in AWS",
+          "body": "The AWS provider turns resources into API calls.",
+          "focus": [
+            "aws",
+            "aws-api"
+          ]
+        }
+      ]
+    }
+  ]
+}

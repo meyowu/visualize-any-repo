@@ -1,0 +1,9 @@
+{
+  "name": "acme/billing",
+  "require": {
+    "php": ">=8.2"
+  },
+  "autoload": {
+    "psr-4": { "Acme\\Billing\\": "src/" }
+  }
+}

@@ -1,0 +1,4 @@
+#!/usr/bin/env ruby
+require "release"
+
+Release.run(ARGV)
