@@ -123,13 +123,8 @@ for (const [rname, rhash] of H.RENDERERS) {
         assert.equal((await H.hook(t.page, 'state')).morphing, false);
         /* once there, it comes to rest (colours may still ease for a few frames on a slow renderer) and then
            draws nothing: no frames while idle */
-        let ca = await H.hook(t.page, 'counters'), rested = false;
-        for (let i = 0; i < 20 && !rested; i++) {
-          await t.page.waitForTimeout(400);
-          const cb = await H.hook(t.page, 'counters');
-          rested = cb.frames === ca.frames; ca = cb;
-        }
-        assert.ok(rested, 'the page never came to rest after the morph');
+        assert.ok(await H.rested(t.page), 'the page never came to rest after the morph');
+        const ca = await H.hook(t.page, 'counters');
         await t.page.waitForTimeout(500);
         assert.equal((await H.hook(t.page, 'counters')).frames, ca.frames, 'frames after the morph came to rest');
         /* and the scene is the scene a fresh page draws for the same scope */

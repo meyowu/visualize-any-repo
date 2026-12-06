@@ -58,10 +58,36 @@ async function open(browser, name, hash = '', opts = {}) {
   page.on('request', (r) => { if (r.url().split(/[?#]/)[0] !== url) requests.push(r.url()); });
   page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push('pageerror: ' + e.message));
+  if (opts.clock) {
+    /* a page on a fake clock, which runs as usual until freeze() stops it */
+    await page.clock.install();
+    /* the fake clock's animation frames carry a time on another base than performance.now(): pass the page's own */
+    await page.addInitScript(() => { const raf = window.requestAnimationFrame.bind(window); window.requestAnimationFrame = (cb) => raf(() => cb(performance.now())); });
+  }
   await page.goto(url + (opts.query ? '?' + opts.query : '') + (hash ? '#' + hash : ''));
   await page.waitForFunction(() => window.__r3d && window.__r3d.state().ready, null, { timeout: 20000 });
   await settled(page);
   return { page, context, requests, errors, close: () => context.close() };
+}
+
+/* stop a page opened with { clock: true }: from here its time moves only by page.clock.runFor(ms), so an
+   animation reaches the same point however slowly the frames are drawn */
+async function freeze(page) {
+  await page.clock.pauseAt(await page.evaluate(() => Date.now()) + 1000);
+  await page.clock.runFor(500);
+}
+
+/* wait until the page stops drawing: no frame for `still` ms. Under software rendering every animation is
+   stretched (a frame advances it by at most 50 ms), so a fixed wait is not enough. False if it never rests. */
+async function rested(page, still = 400, max = 12000) {
+  let a = await hook(page, 'counters');
+  for (let waited = 0; waited < max; waited += still) {
+    await page.waitForTimeout(still);
+    const b = await hook(page, 'counters');
+    if (b.frames === a.frames) return true;
+    a = b;
+  }
+  return false;
 }
 
 /* wait until the camera rests and the labels have been solved */
@@ -108,4 +134,4 @@ async function screenOf(page, p) {
 
 function boxesOverlap(a, b) { return a[0] < b[2] && a[2] > b[0] && a[1] < b[3] && a[3] > b[1]; }
 
-module.exports = { MAPS, EXAMPLES, THEMES, RENDERERS, STYLE, STYLES, onlyIn, loadMap, pageFor, launch, open, settled, hook, setHash, shot, emptySpot, screenOf, boxesOverlap, OUT };
+module.exports = { MAPS, EXAMPLES, THEMES, RENDERERS, STYLE, STYLES, onlyIn, loadMap, pageFor, launch, open, settled, freeze, rested, hook, setHash, shot, emptySpot, screenOf, boxesOverlap, OUT };

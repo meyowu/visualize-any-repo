@@ -52,24 +52,28 @@ for (const theme of H.THEMES) {
 }
 
 test('any user input cancels a glide at once, without a snap', async () => {
-  const t = await H.open(browser, 'dense', 'tour=2');
+  /* on a fake clock, so that the input lands at the same point of the glide however slow the frames are */
+  const t = await H.open(browser, 'dense', 'tour=2', { clock: true });
   try {
     const before = await H.hook(t.page, 'cameraState');
     const [x, y] = await H.emptySpot(t.page);
-    await t.page.click('.r3-tour >> text=Frame this step');
-    await t.page.waitForTimeout(120);
+    await H.freeze(t.page);
+    const glide = await H.hook(t.page, 'tuning').then((u) => u.camera.glide);
+    await t.page.$eval('.r3-tour', (el) => [...el.querySelectorAll('button')].find((b) => b.textContent.trim() === 'Frame this step').click());
+    await t.page.clock.runFor(Math.round(glide * 0.3));
     const mid = await H.hook(t.page, 'cameraState');
     assert.equal(mid.gliding, true, 'a glide is under way');
     await t.page.mouse.move(x, y); await t.page.mouse.down();
     const cut = await H.hook(t.page, 'cameraState');
     assert.equal(cut.gliding, false, 'pressing the pointer ends it');
     await t.page.mouse.up();
-    await H.settled(t.page);
+    await t.page.clock.runFor(glide * 3);
     const rest = await H.hook(t.page, 'cameraState');
     /* the uninterrupted glide, for comparison */
     await t.page.keyboard.press('f');
-    await H.settled(t.page);
+    await t.page.clock.runFor(glide * 3);
     const full = await H.hook(t.page, 'cameraState');
+    assert.equal(full.gliding, false, 'the glide ends in its own time');
     const span = Math.abs(full.zoom - before.zoom);
     assert.ok(span > 1e-3, 'framing changes the zoom');
     assert.ok(Math.abs(rest.zoom - cut.zoom) < span * 0.05, 'the camera stays where the input caught it');
@@ -77,7 +81,7 @@ test('any user input cancels a glide at once, without a snap', async () => {
 
     /* the wheel cancels too */
     await t.page.keyboard.press('r');
-    await t.page.waitForTimeout(100);
+    await t.page.clock.runFor(Math.round(glide * 0.3));
     assert.equal((await H.hook(t.page, 'cameraState')).gliding, true);
     await t.page.mouse.move(x, y); await t.page.mouse.wheel(0, 40);
     assert.equal((await H.hook(t.page, 'cameraState')).gliding, false);
@@ -129,7 +133,7 @@ for (const [label, hash, opts] of [['motion=0', 'motion=0', {}], ['reduced motio
         await t.page.keyboard.press('p');
       } else assert.equal((await H.hook(t.page, 'state')).flow, false, 'no flow beads without motion');
       await t.page.mouse.move(2, 890);
-      await t.page.waitForTimeout(500);
+      assert.ok(await H.rested(t.page), 'the page comes to rest');
       const a = await H.hook(t.page, 'counters');
       await t.page.waitForTimeout(2000);
       const b = await H.hook(t.page, 'counters');
@@ -137,7 +141,7 @@ for (const [label, hash, opts] of [['motion=0', 'motion=0', {}], ['reduced motio
       assert.equal(b.frames - a.frames, 0, 'frames scheduled while idle');
       /* a selection eases (or snaps, with motion off), then the page is idle again */
       await H.setHash(t.page, hash + '&select=orders');
-      await t.page.waitForTimeout(700);
+      assert.ok(await H.rested(t.page), 'the page comes to rest after the selection');
       const c = await H.hook(t.page, 'counters');
       await t.page.waitForTimeout(1500);
       assert.equal((await H.hook(t.page, 'counters')).frames, c.frames);
