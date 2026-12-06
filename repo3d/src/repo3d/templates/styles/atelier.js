@@ -47,7 +47,7 @@
     flow: { radius: .05, speed: 1.5, per: 3.2, max: 3, edge: 8 },
     camera: {
       projection: 'orthographic', az: -30, el: 18, secondAz: 0, secondEl: 5, minEl: 2, maxEl: 70, margin: 1.03,
-      glide: 700, fitMaxScale: 1.2, minZoom: .2, maxZoom: 8, frameMinSpan: 6, near: .01, far: 600, distance: 120,
+      glide: 700, fitMaxScale: 1.2, minZoom: .2, maxZoom: 8, frameMinSpan: 6, tourSpan: 1.6, near: .01, far: 600, distance: 120,
       damping: .09, rotateSpeed: .6, zoomSpeed: .7, padTop: 84, padBottom: 76, narrow: 880, maxPadTop: .45, maxPadBottom: .2,
       lightEl: 52, lightTurn: 40, lightDistance: 40, labelAllow: [.95, 1.3], captionAllow: [.5, 3.1]
     },

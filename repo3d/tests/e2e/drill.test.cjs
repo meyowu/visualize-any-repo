@@ -15,6 +15,10 @@ const cam = (c) => JSON.stringify([c.az, c.el, c.zoom, c.target]);
 const same = (a, b) => cam(a) === cam(b);
 const openParam = (hash) => new URLSearchParams(hash.replace(/^#/, '')).get('open');
 /* state and URL agree: the open list in the state is the open list in the hash */
+function isIn(map, id, anc) {
+  const walk = (ns, chain) => { for (const n of ns) { if (n.id === id) return chain; const r = walk(n.children || [], chain.concat(n.id)); if (r) return r; } return null; };
+  return (walk(map.nodes, []) || []).includes(anc);
+}
 async function agree(t, want, what) {
   const st = await H.hook(t.page, 'state');
   assert.deepEqual(st.open, want, what + ': state');
@@ -334,17 +338,52 @@ test('an opened part in focus lights everything in its well, at any depth, and a
   }
 });
 
-test('a tour step that names a child opens its container, and never moves the camera', async () => {
+test('a tour opens one scope for all its steps, and gives back the scope from before it', async () => {
   const map = H.loadMap('stress');
-  let ti = -1, si = -1;
-  map.tours.forEach((tour, i) => tour.steps.forEach((s, j) => { if (ti < 0 && s.focus.includes('orders-checkout')) { ti = i; si = j; } }));
+  const ti = map.tours.findIndex((tour) => tour.steps.some((s) => s.focus.includes('orders-checkout')));
   assert.ok(ti >= 0);
-  const t = await H.open(browser, 'stress', '');
+  const t = await H.open(browser, 'stress', 'open=model');
   try {
-    const w0 = await H.hook(t.page, 'cameraWrites');
-    await H.setHash(t.page, 'tour=' + (ti ? ti + 1 + '.' : '') + (si + 1));
-    const st = await agree(t, ['orders'], 'the tour step');
-    assert.ok(st.focus.parts.includes('orders-checkout'), 'the child is lit');
-    assert.equal(await H.hook(t.page, 'cameraWrites'), w0);
+    const builds = (await H.hook(t.page, 'counters')).sceneBuilds;
+    await H.setHash(t.page, 'tour=' + (ti + 1) + '.1');
+    const first = await H.hook(t.page, 'state');
+    assert.deepEqual(first.open, first.tour.scope, 'the tour opens its scope');
+    assert.ok(first.open.includes('orders'), 'the container of a child it names');
+    for (let s = 1; s < map.tours[ti].steps.length; s++) {
+      await t.page.click('.r3-tour >> text=Next'); await H.settled(t.page);
+      const st = await H.hook(t.page, 'state');
+      assert.deepEqual(st.open, first.open, `step ${s + 1}: the same scope`);
+      for (const id of st.tour.focus) {
+        const lit = st.focus.parts.includes(id) || st.focus.parts.some((p) => st.tour.parts.includes(p) && isIn(map, id, p));
+        assert.ok(lit, `step ${s + 1}: ${id} is lit, or the closed part it is in`);
+      }
+    }
+    assert.equal((await H.hook(t.page, 'counters')).sceneBuilds, builds + 1, 'one scene build for the whole tour');
+    await t.page.click('.r3-tour >> text=Finish');
+    await agree(t, ['model'], 'after the tour');
+  } finally { await t.close(); }
+});
+
+test('two containers on one layer: the tour opens the one its steps name most, and lights the other closed', async () => {
+  const map = H.loadMap('stress');
+  map.nodes.find((n) => n.id === 'model').layer = 'services';
+  map.tours = [{ title: 'Two rivals', steps: [
+    { title: 'One', body: 'One.', focus: ['orders-cart', 'model-entities'] },
+    { title: 'Two', body: 'Two.', focus: ['orders-checkout', 'model-policies'] },
+    { title: 'Three', body: 'Three.', focus: ['orders-refunds', 'notify'] }] }];
+  const t = await H.open(browser, 'stress', '', { map, tag: 'stress-rivals' });
+  try {
+    await t.page.click('.r3-cta'); await H.settled(t.page);
+    for (let s = 0; s < 3; s++) {
+      if (s) { await t.page.click('.r3-tour >> text=Next'); await H.settled(t.page); }
+      const st = await H.hook(t.page, 'state');
+      assert.deepEqual(st.open, ['orders'], `step ${s + 1}: only the container named most is open`);
+      if (s < 2) assert.ok(st.focus.parts.includes('model'), `step ${s + 1}: the other is lit, closed`);
+    }
+    const st = await H.hook(t.page, 'state');
+    assert.deepEqual(st.tour.arrive, ['orders-refunds', 'notify'], 'the parts the step has just reached');
+    const marked = await t.page.$$eval('.r3-label.is-arriving', (ls) => ls.map((l) => l.dataset.id).sort());
+    assert.deepEqual(marked, ['notify', 'orders-refunds'], 'and their labels are marked');
+    assert.deepEqual(t.errors, []);
   } finally { await t.close(); }
 });

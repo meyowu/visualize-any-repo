@@ -44,7 +44,7 @@
     morphWires: { outBy: .25, inFrom: .55 },
     camera: {
       projection: 'orthographic', az: -30, el: 30, secondAz: 0, secondEl: 10, minEl: 2, maxEl: 70, margin: 1.03,
-      glide: 700, fitMaxScale: 1.2, minZoom: .2, maxZoom: 8, frameMinSpan: 6, near: .01, far: 600, distance: 120,
+      glide: 700, fitMaxScale: 1.2, minZoom: .2, maxZoom: 8, frameMinSpan: 6, tourSpan: 1.6, near: .01, far: 600, distance: 120,
       damping: .09, rotateSpeed: .6, zoomSpeed: .7, padTop: 84, padBottom: 44, narrow: 880, maxPadTop: .45, maxPadBottom: .2,
       lightKey: 48, lightRim: 15, lightTurn: 45, lightDistance: 40, labelAllow: [.95, 1.3], captionAllow: [.5, 3.1]
     },

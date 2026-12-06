@@ -63,7 +63,11 @@ one evidenced link. Name hosts and environment variable names in `location`, nev
 
 **6. Write tours.** One is required: the main path (a request, a build, a compile, a drawing). Useful
 second and third: "where to make your first change" and "how it ships". 2 to 10 steps of two or three
-sentences, each lighting 1 to 4 parts. Say only what you have read in the code.
+sentences, each lighting 1 to 4 parts. Say only what you have read in the code. List a step's parts in
+the order its path passes through them, starting from the part it carries on from: the page marks the
+parts a step adds as where the story has gone, and lists the step's links in that order. A tour keeps
+one part per layer open throughout, the one whose children its steps name most, so prefer naming the
+children of one part per layer; a child of another part there is shown as its closed part.
 
 **7. Close the loop.**
 

@@ -311,6 +311,10 @@
       motionParam: P.motion === '0' ? false : P.motion === '1' ? true : null,
       flowPaused: false, webgl: P.webgl !== '0', panel: P.panel !== '0',
       sel: null, hover: null, tour: null, open: [], allStatic: false, trace: null,
+      /* paused: the tour step to go back to after the user stepped aside to look at something; tourFrom: the
+         scope and view from before the tour, given back when it ends; arrive: the parts the current step adds
+         to the one shown before it, which is where the story has just gone */
+      paused: null, tourFrom: null, arrive: [],
       kinds: { call: true, data: true, 'static': true }, help: false,
       view: 'default', ready: false,
       lang: langOf(P.lang) || readerLang(), langExplicit: !!langOf(P.lang)
@@ -376,7 +380,7 @@
     var brand = h('div', { 'class': 'r3-brand' });
     var scopeBar = h('nav', { 'class': 'r3-scope', 'aria-label': 'Scope', hidden: true });
     var btn = function (text, onclick, extra) { return h('button', Object.assign({ 'class': 'r3-btn', type: 'button', text: text, onclick: onclick }, extra || {})); };
-    var tourBtn = btn('Tour', function () { if (st.tour) dispatch({ type: 'tour', tour: null }); else dispatch({ type: 'tour', tour: { t: 0, s: 0 } }); }, { 'aria-pressed': 'false' });
+    var tourBtn = btn('Tour', function () { dispatch({ type: 'tour', tour: st.tour ? null : st.paused || { t: 0, s: 0 } }); }, { 'aria-pressed': 'false' });
     var viewSeg = h('div', { 'class': 'r3-seg', role: 'group', 'aria-label': 'View' },
       ['default', 'second'].map(function (v) { return h('button', { type: 'button', 'data-view': v, text: style.camera.viewNames[v], onclick: function () { goView(v); } }); }));
     var flowBtn = btn('Pause flow', function () { dispatch({ type: 'flow' }); }, { 'aria-pressed': 'false', title: 'P' });
@@ -574,28 +578,70 @@
       if (sel.type === 'bus') return plan.busById[sel.id] ? sel : null;
       return null;
     }
-    /* the parts a tour step needs opened: the parents of every child it names */
-    function openFor(step) {
-      var need = [];
-      (step ? step.focus : []).forEach(function (id) { var n = model.all[id]; if (n && n.parent && need.indexOf(n.parent) < 0) need.push(n.parent); });
-      return need;
+    /* a tour keeps one scope from its first step to its last, so nothing moves under the reader while the story
+       goes on. On each layer it opens the part whose insides its steps name most often (the first one named
+       wins a tie), inside that the child named most often, and so on, within the rule of one open part per
+       layer and per container. A step that names a part inside a part left closed lights the closed part. */
+    function tourScope(t) {
+      var score = {}, first = {}, order = 0;
+      model.tours[t].steps.forEach(function (step) {
+        step.focus.forEach(function (id) {
+          chainOf(model, id).forEach(function (c) { score[c] = (score[c] || 0) + 1; if (first[c] == null) first[c] = order++; });
+        });
+      });
+      var ids = Object.keys(score).filter(function (c) { var n = model.all[c]; return n && !n.isExternal && n.children.length; });
+      ids.sort(function (a, b) { return model.all[a].depth - model.all[b].depth || score[b] - score[a] || first[a] - first[b]; });
+      var out = [];
+      ids.forEach(function (c) {
+        var n = model.all[c];
+        if (n.parent && out.indexOf(n.parent) < 0) return;
+        var rival = out.some(function (o) { var on = model.all[o]; return n.parent ? on.parent === n.parent : !on.parent && trayOfRoot(o) === trayOfRoot(c); });
+        if (!rival) out.push(c);
+      });
+      return normOpen(out);
     }
+    /* the parts a step lights, as drawn: a part inside a closed part is its closed part; in the step's order */
+    function stepParts(step) {
+      var out = [];
+      (step ? step.focus : []).forEach(function (id) { var v = V.vis(id); if (v && out.indexOf(v) < 0) out.push(v); });
+      return out;
+    }
+    function pauseTour() { if (st.tour) { st.paused = { t: st.tour.t, s: st.tour.s }; st.tour = null; st.arrive = []; } }
     function dispatch(a) {
       var prev = { sel: st.sel, tour: st.tour, hover: st.hover, trace: st.trace, open: st.open.join(',') }, rebuild = false, fromPlan = plan, openBefore = st.open.slice();
       switch (a.type) {
         case 'select':
-          st.sel = validSel(a.sel); if (st.sel) st.tour = null;
+          /* looking at something during a tour steps aside from it: the tour waits at its step */
+          st.sel = validSel(a.sel); if (st.sel) pauseTour();
           if (!sameSel(prev.sel, st.sel)) st.trace = null;
           break;
         case 'hover': if (sameSel(st.hover, a.hover)) return; st.hover = a.hover; break;
         case 'tour':
           if (a.tour && model.tours[a.tour.t]) {
-            var steps = model.tours[a.tour.t].steps; st.tour = { t: a.tour.t, s: clamp(a.tour.s, 0, steps.length - 1) }; st.sel = null; st.trace = null;
-            var need = openFor(stepOf(st.tour));
-            if (need.length && need.some(function (id) { return st.open.indexOf(id) < 0; })) { st.open = normOpen(st.open.concat(need)); rebuild = true; }
-          } else st.tour = null;
+            var steps = model.tours[a.tour.t].steps, was = st.tour, resuming = !!st.paused;
+            if (!was && !st.paused) st.tourFrom = { open: st.open.slice(), view: glide ? glide.to : currentView(), userMoved: userMoved, urlView: urlView, named: st.view };
+            st.tour = { t: a.tour.t, s: clamp(a.tour.s, 0, steps.length - 1) }; st.sel = null; st.trace = null; st.paused = null;
+            var scope = tourScope(st.tour.t);
+            if (scope.join(',') !== st.open.join(',')) {
+              st.open = scope; rebuild = true;
+              /* what the user opened while the tour waited has no way back of its own once the tour takes over */
+              if (resuming) while (zoomStack.length && zoomStack[zoomStack.length - 1].depth >= scope.length) zoomStack.pop();
+            }
+            /* where the story has just gone: the parts this step adds to the step shown before it in the same tour */
+            if (!sameTour(was, st.tour)) {
+              var before = was && was.t === st.tour.t && !rebuild ? stepParts(stepOf(was)) : null;
+              st.arrive = before ? stepParts(stepOf(st.tour)).filter(function (id) { return before.indexOf(id) < 0; }) : [];
+            }
+          } else if (st.tour || st.paused) {
+            /* the end of a tour gives back the scope and the view from before it; stepping out of a paused tour, or a
+               URL without one, leaves things as they are */
+            var back = st.tour && !a.keep ? st.tourFrom : null;
+            if (back && normOpen(back.open).join(',') !== st.open.join(',')) { st.open = normOpen(back.open); rebuild = true; }
+            st.tour = null; st.paused = null; st.tourFrom = null; st.arrive = []; a.back = back;
+          }
           break;
         case 'open':
+          pauseTour();
           st.open = normOpen(a.open); rebuild = true;
           if (a.sel !== undefined) { st.pendingSel = a.sel; }
           break;
@@ -615,6 +661,7 @@
         if (st.trace && !plan.parts[st.trace.id]) st.trace = null;
         if (a.zoom) zoomScope(openBefore);
       }
+      if (a.type === 'tour') tourCamera(prev.tour, a);
       var focusChanged = rebuild || a.type === 'kinds' || !sameSel(prev.sel, st.sel) || !sameTour(prev.tour, st.tour) || !sameSel(prev.hover, st.hover) || prev.trace !== st.trace;
       /* a rebuilt scene starts at its final colours, unless it is being carried there: then they ease too */
       if (handle && focusChanged) handle.setFocus(focusOf(), !motionOn() || (rebuild && !morph));
@@ -695,7 +742,7 @@
       if (st.motionParam != null) put('motion', st.motionParam ? '1' : '0');
       if (!st.webgl) put('webgl', '0');
       put('az', urlView.az); put('el', urlView.el);
-      if (st.open.length) put('open', st.open.join(','));
+      if (st.open.length && !st.tour) put('open', st.open.join(',')); /* a tour stands for its own scope */
       put('select', selToParam(st.sel));
       if (st.tour) put('tour', (st.tour.t ? (st.tour.t + 1) + '.' : '') + (st.tour.s + 1));
       if (!st.panel) put('panel', '0');
@@ -710,16 +757,20 @@
       st.motionParam = Q.motion === '0' ? false : Q.motion === '1' ? true : null;
       if (controls) controls.enableDamping = motionOn();
       st.panel = Q.panel !== '0'; app.classList.toggle('is-panel-hidden', !st.panel);
-      var open = normOpen(Q.open ? Q.open.split(',').filter(Boolean) : []);
-      if (open.join(',') !== st.open.join(',')) dispatch({ type: 'open', open: open });
       var tour = null;
       if (Q.tour) {
         var m = /^(?:(\d+)\.)?(\d+)$/.exec(Q.tour);
         if (m && model.tours[(+m[1] || 1) - 1]) tour = { t: (+m[1] || 1) - 1, s: +m[2] - 1 };
       }
+      /* a tour brings its own scope; without one, the URL's scope and selection */
       if (tour) dispatch({ type: 'tour', tour: tour });
-      else { if (st.tour) dispatch({ type: 'tour', tour: null }); dispatch({ type: 'select', sel: paramToSel(Q.select) }); }
-      if (!first && camera && (Q.az != null || Q.el != null)) { urlView = { az: Q.az, el: Q.el }; setCamera(fitAll(), false); }
+      else {
+        if (st.tour || st.paused) dispatch({ type: 'tour', tour: null, keep: true });
+        var open = normOpen(Q.open ? Q.open.split(',').filter(Boolean) : []);
+        if (open.join(',') !== st.open.join(',')) dispatch({ type: 'open', open: open });
+        dispatch({ type: 'select', sel: paramToSel(Q.select) });
+      }
+      if (!first && camera && (Q.az != null || Q.el != null)) { urlView = { az: Q.az, el: Q.el }; if (st.tour) tourView(false, viewAngles()); else setCamera(fitAll(), false); }
     }
     window.addEventListener('hashchange', function () { applyParams(readParams(), false); });
 
@@ -826,10 +877,30 @@
     }
     /* F, and "Frame this step": fit what is in focus, at the current angle */
     function frameFocus() {
+      if (st.tour) { tourView(true); return; } /* a tour step is framed as the tour frames it */
       var f = focusOf(), ids = f ? Array.from(f.parts) : Object.keys(plan.parts), v;
       if (camera) { var cur = currentView(); v = fitView({ az: cur.az, el: cur.el }, framePoints(ids), CAM.frameMinSpan); }
       else v = fitFlat(framePoints(ids), CAM.frameMinSpan);
       userMoved = true; setCamera(v, true);
+    }
+
+    /* the camera follows a tour: each step glides to frame what it lights, at the angle the view has, so the
+       move itself shows where the story goes next; the layout morphs into the tour's scope during the first
+       glide. The end of a tour glides back to the view from before it (refitted to the whole map if the user
+       had not moved it). Loading a page into a tour step frames it at once. */
+    function tourView(smooth, ang) {
+      var ids = stepParts(stepOf(st.tour)), cur = glide ? glide.to : currentView(), span = CAM.frameMinSpan * (CAM.tourSpan || 1);
+      if (!ids.length) return;
+      setCamera(camera ? fitView(ang || { az: cur.az, el: cur.el }, framePoints(ids), span) : fitFlat(framePoints(ids), span), smooth);
+    }
+    function tourCamera(was, a) {
+      if (st.tour) { if (!sameTour(was, st.tour) || a.frame) tourView(st.ready); }
+      else if (a.back) {
+        userMoved = a.back.userMoved; urlView = a.back.urlView; st.view = a.back.named;
+        setCamera(userMoved ? a.back.view : fitAll(), true);
+      }
+      else return;
+      if (glide && morph) glide.t0 = morph.t0; /* the camera and the layout arrive together */
     }
 
     /* the camera on a change of scope the user asked for: into the part just opened, framing its well and
@@ -1057,6 +1128,9 @@
         r.el.classList.toggle('is-dim', !!(f && !f.parts.has(id)));
         r.el.classList.toggle('is-selected', id === selId);
         r.el.classList.toggle('is-hot', id === hov && id !== selId);
+        var arriving = !!st.tour && st.arrive.indexOf(id) >= 0;
+        r.el.classList.toggle('is-arriving', arriving);
+        r.el.classList.toggle('is-pulse', arriving && motionOn());
         r.el.setAttribute('aria-pressed', String(id === selId));
       });
     }
@@ -1158,11 +1232,12 @@
       else if (hit && hit.type === 'run') sel = hit.run.members.length === 1 ? { type: 'link', id: hit.run.members[0] } : { type: 'bus', id: hit.run.bus };
       dispatch({ type: 'select', sel: sel });
     });
-    /* double-click opens a part, closes an open one, and on empty space goes back out */
+    /* double-click opens a part, closes an open one, and on empty space goes back out: out of a tour, as Esc
+       does, or out of the innermost opened part */
     surface.addEventListener('dblclick', function (ev) {
       var p = local(ev), hit = pickAt(p[0], p[1]);
       if (hit && hit.type === 'part') { if (plan.parts[hit.id].open) closePart(hit.id); else openPart(hit.id); }
-      else if (!hit) closeInnermost();
+      else if (!hit) { if (st.tour) dispatch({ type: 'tour', tour: null }); else closeInnermost(); }
     });
     surface.addEventListener('wheel', function (ev) {
       cancelGlide();
@@ -1202,15 +1277,17 @@
       }
       if (next && next !== cur.id) dispatch({ type: 'select', sel: { type: 'part', id: next } });
     }
-    /* Esc goes back one step: help, then a trace, then out of an opened part that is selected, then the
-       selection, then out of the innermost opened part, then out of the tour */
+    /* Esc goes back one step: help; out of a tour, or back into a tour that is waiting while the user looks
+       at something; then a trace, then out of an opened part that is selected, then the selection, then out
+       of the innermost opened part */
     function goBack() {
       if (st.help) dispatch({ type: 'help', help: false });
+      else if (st.tour) dispatch({ type: 'tour', tour: null });
+      else if (st.paused) dispatch({ type: 'tour', tour: st.paused });
       else if (st.trace) dispatch({ type: 'trace', trace: null });
       else if (st.sel && st.sel.type === 'part' && st.open.length && st.sel.id === st.open[st.open.length - 1]) closeInnermost();
       else if (st.sel) dispatch({ type: 'select', sel: null });
       else if (st.open.length) closeInnermost();
-      else if (st.tour) dispatch({ type: 'tour', tour: null });
       else return false;
       return true;
     }
@@ -1300,7 +1377,7 @@
     searchInput.addEventListener('focus', function () { if (search.q) renderSearch(); });
 
     /* ---------- help */
-    var KEYS = [['/', 'Search parts, paths and entry points'], ['← → ↑ ↓', 'Move between parts'], ['Enter', 'Open the selected part'], ['Esc', 'Go back: out of a part, a selection or a tour'],
+    var KEYS = [['/', 'Search parts, paths and entry points'], ['← → ↑ ↓', 'Move between parts'], ['Enter', 'Open the selected part'], ['Esc', 'Go back: out of a part, a selection or a tour, or back to a paused tour'],
       ['R', 'Reset the view'], ['T', 'Switch to the ' + style.camera.viewNames.second.toLowerCase() + ' view and back'], ['F', 'Frame the selection'], ['P', 'Pause or play flow'],
       ['I', 'Show or hide the inspector']].concat(model.langs.length > 1 ? [['L', 'Read the map in its next language']] : [], [['?', 'This help'], ['Tab', 'Walk the outline of the map, then the controls']]);
     function renderHelp() {
@@ -1408,7 +1485,7 @@
       var go = function (k) { return function () { dispatch({ type: 'tour', tour: { t: st.tour.t, s: k } }); }; };
       return h('div', { 'class': 'r3-tour', role: 'region', 'aria-label': 'Guided tour', 'aria-live': 'polite' },
         h('small', { text: tour.title + ' · ' + (i + 1) + ' / ' + steps.length }),
-        h('h3', { text: step.title }), h('p', { text: step.body }),
+        h('h3', { text: step.title }), h('p', { text: step.body }), routeList(),
         h('nav', null,
           h('button', { 'class': 'r3-btn', type: 'button', text: 'Back', disabled: i === 0, onclick: go(i - 1) }),
           h('i', { 'class': 'r3-pips' }, steps.map(function (_, k) { return h('button', { type: 'button', 'class': k === i ? 'on' : k < i ? 'done' : '', 'aria-label': 'Step ' + (k + 1), 'aria-current': k === i ? 'step' : null, onclick: go(k) }); })),
@@ -1416,6 +1493,29 @@
             : h('button', { 'class': 'r3-btn is-on', type: 'button', text: 'Finish', onclick: function () { dispatch({ type: 'tour', tour: null }); } })),
         h('div', { 'class': 'r3-tour-foot' },
           h('button', { 'class': 'r3-frame', type: 'button', text: 'Frame this step', onclick: frameFocus }),
+          h('button', { 'class': 'r3-frame r3-leave', type: 'button', text: 'Leave tour', onclick: function () { dispatch({ type: 'tour', tour: null }); } })));
+    }
+    /* where the step goes: its calls and data flows between the parts it lights, in the step's order, the parts
+       it has just reached in the accent; each opens its evidence, and the tour waits */
+    function routeList() {
+      var f = focusOf(), order = stepParts(stepOf(st.tour)), max = 6;
+      var ls = plan.links.filter(function (l) { return f && f.links.has(l.id) && l.kind !== 'static' && st.kinds[l.kind]; });
+      if (!ls.length) return null;
+      ls.sort(function (a, b) { return order.indexOf(a.from) - order.indexOf(b.from) || order.indexOf(a.to) - order.indexOf(b.to) || (a.id < b.id ? -1 : 1); });
+      var name = function (id) { return h('b', { 'class': st.arrive.indexOf(id) >= 0 ? 'is-arriving' : null, text: model.all[id].label }); };
+      return h('ul', { 'class': 'r3-route', 'aria-label': 'Where this step goes' }, ls.slice(0, max).map(function (l) {
+        return h('li', null, h('button', { 'class': 'r3-row', type: 'button', 'data-link': l.id, title: linkTitle(l), onclick: function () { dispatch({ type: 'select', sel: { type: 'link', id: l.id } }); } },
+          kindMark(l.kind, 20), h('span', null, name(l.from), ' → ', name(l.to))));
+      }).concat(ls.length > max ? [h('li', { 'class': 'r3-small', text: '+ ' + (ls.length - max) + ' more' })] : []));
+    }
+    /* a tour waiting while the user looks at something: one click (or Esc) goes back to its step */
+    function pausedCard() {
+      var tour = model.tours[st.paused.t], step = tour.steps[st.paused.s];
+      return h('div', { 'class': 'r3-tour is-paused', role: 'region', 'aria-label': 'Guided tour, paused' },
+        h('small', { text: tour.title + ' · ' + (st.paused.s + 1) + ' / ' + tour.steps.length + ' · paused' }),
+        h('b', { 'class': 'r3-tour-title', text: step.title }),
+        h('div', { 'class': 'r3-tour-foot' },
+          h('button', { 'class': 'r3-btn is-on r3-resume', type: 'button', text: '← Back to the tour', onclick: function () { dispatch({ type: 'tour', tour: st.paused }); } }),
           h('button', { 'class': 'r3-frame r3-leave', type: 'button', text: 'Leave tour', onclick: function () { dispatch({ type: 'tour', tour: null }); } })));
     }
     function back() { return h('button', { 'class': 'r3-back', type: 'button', text: '← ' + (str(model.repo.name) || 'Repository') + ' overview', onclick: function () { dispatch({ type: 'select', sel: null }); } }); }
@@ -1427,7 +1527,9 @@
     }
     function renderInspector() {
       var kids = [], repo = model.repo, sel = st.sel;
-      if (st.open.length) kids.push(scopeBack());
+      if (st.paused) kids.push(pausedCard());
+      /* a tour's own scope is left with the tour, not part by part */
+      if (st.open.length && !st.tour && !(st.paused && st.open.join(',') === tourScope(st.paused.t).join(','))) kids.push(scopeBack());
       if (st.tour) kids.push(tourCard());
       if (sel && sel.type === 'part') kids = kids.concat(partView(model.all[sel.id]));
       else if (sel && sel.type === 'link') kids = kids.concat(linkView(V.byId[sel.id]));
@@ -1581,11 +1683,13 @@
     new ResizeObserver(function () {
       sizeView();
       if (!sized) return;
-      if (!userMoved && !zoomStack.length) setCamera(fitAll(), false); else { needsRender = true; settlePending = true; wake(); }
+      if (st.tour) tourView(false);
+      else if (!userMoved && !zoomStack.length) setCamera(fitAll(), false); else { needsRender = true; settlePending = true; wake(); }
     }).observe(stage);
 
     /* ================================================================ start */
     app.classList.toggle('is-panel-hidden', !st.panel);
+    app.style.setProperty('--r3-glide', CAM.glide + 'ms');
     makeLabels(); makeOutline(); renderChrome(); renderInspector(); renderOutlineState();
     sizeView(); sized = true; handle.setFocus(null, true); setCamera(fitAll(), false);
     applyParams(P, true);
@@ -1688,7 +1792,8 @@
       var step = st.tour ? stepOf(st.tour) : null;
       return { ready: st.ready, theme: st.theme, lang: st.lang, langs: model.langs.slice(), motion: motionOn(), flow: flowOn(), flowPaused: st.flowPaused, webgl: st.webgl, renderer: mode,
         selection: st.sel ? { type: st.sel.type, id: st.sel.id } : null, hover: st.hover ? { type: st.hover.type, id: st.hover.id } : null,
-        tour: st.tour ? { index: st.tour.t, step: st.tour.s, title: model.tours[st.tour.t].title, focus: step.focus.slice() } : null,
+        tour: st.tour ? { index: st.tour.t, step: st.tour.s, title: model.tours[st.tour.t].title, focus: step.focus.slice(), parts: stepParts(step), arrive: st.arrive.slice(), scope: tourScope(st.tour.t) } : null,
+        paused: st.paused ? { index: st.paused.t, step: st.paused.s } : null,
         focus: (function () { var f = focusOf(); return f ? { parts: Array.from(f.parts).sort(), links: Array.from(f.links).sort() } : null; })(),
         open: st.open.slice(), scope: scopeChain(), trace: st.trace ? { id: st.trace.id, dir: st.trace.dir } : null, kinds: Object.assign({}, st.kinds),
         help: st.help, search: { query: search.q, results: search.results.map(function (r) { return r.id; }) },

@@ -382,8 +382,8 @@ template; this prompt states the guarantees, and the tests in §9 hold the numbe
   also glides the camera, at the same time and pace, to frame the opened container and what stands in
   it; the way back out glides to the view from before. A part opened another way has no view before:
   closing it refits the whole map, unless the user has moved the camera, which then stays. A change
-  of scope from the URL or a tour morphs the scene and never moves the camera. With reduced motion or
-  `motion=0` the change is one step and the camera stays.
+  of scope from the URL morphs the scene and never moves the camera; a tour moves it as §7.5 says.
+  With reduced motion or `motion=0` the change is one step and the camera stays.
 
 ### 7.4 Labels that do not flicker
 
@@ -409,11 +409,28 @@ template; this prompt states the guarantees, and the tests in §9 hold the numbe
 
 - The style declares the camera: its projection, its default view and one second view. Every
   programmatic camera change goes through one function that counts its calls.
-- Starting a tour, changing step and leaving a tour light up parts and links and open containers as
-  needed. They never move the camera. Only an explicit "Frame this step" control does. Any user input
-  cancels a camera glide at once, without a snap. The glide into and out of a part the user opens
-  (§7.3) goes through the same function. Only a drag or a scroll makes the view the user's own; a
-  click does not.
+- A tour keeps one scope from its first step to its last, so nothing moves under the reader while the
+  story goes on. Starting it opens, on each layer, the part whose insides its steps name most often
+  (the first named wins a tie), inside that the child named most often, and so on, within the rule
+  of one open part per layer and per container; a step that names a part inside a part left closed
+  lights the closed part. The scene is built once for the whole tour. Leaving it gives back the scope
+  and the view from before it (refitted to the whole map if the user had not moved the view). While
+  a tour runs the URL carries `tour` and not `open`: the tour stands for its scope.
+- The camera follows the tour: every step glides, at the view's current angle and the camera's glide
+  time, to frame the parts it lights, so the move itself shows where the story goes next; the first
+  step's glide runs together with the morph into the tour's scope. A page loaded into a step frames
+  it at once; with reduced motion every change is one step. "Frame this step" and `F` frame the
+  current step again, the same way. Any user input cancels a camera glide at once, without a snap.
+  The glide into and out of a part the user opens (§7.3) goes through the same function. Only a drag
+  or a scroll makes the view the user's own; a click does not.
+- A step shows where the story has gone: the labels of the parts it adds to the step shown before it
+  take the accent and, with motion on, a ring that spreads twice as the camera arrives. The step card
+  lists the step's calls and data flows between its parts as "from → to", in the order the step names
+  its parts, the parts just reached in the accent; each opens its link's evidence.
+- Looking at something during a tour never loses the reader's place. Selecting a part, a link or a
+  bus, or opening or closing a part, pauses the tour: the inspector keeps a card for the waiting step
+  at its top with "Back to the tour", which, like Esc and the toolbar's Tour button, returns to that
+  step in the tour's scope and framed as before. Leaving a paused tour leaves the user where they are.
 - When nothing is animating, the page schedules no animation frames.
 - Light and dark themes follow `prefers-color-scheme`, a URL parameter and a toggle, and switch
   without rebuilding the scene.
@@ -987,8 +1004,12 @@ per archetype, in both themes, with WebGL and with the SVG fallback:
   resting scene matches a page loaded straight into that scope. With reduced motion there is no morph
   and no camera write. An opened part that is selected has every part in its container, at any depth,
   in focus with its accent and an undimmed label, and every link of theirs lit.
-- Tours: start, next, previous, jump and exit change `cameraWrites()` by zero; "Frame this step"
-  changes it by one; user input during a glide cancels it.
+- Tours: start, next, previous, jump and exit each change `cameraWrites()` by one; a step is framed
+  the same way each time it is shown; exit returns to the view and scope from before the tour; the
+  scope is the same at every step and the scene is built once; a container named less than its rival
+  on the same layer stays closed and lit; selecting a part, a link of the step or opening a part pauses
+  the tour, and "Back to the tour", Esc and the Tour button return to the same step, scope and view;
+  with reduced motion there is no glide, morph or pulse; user input during a glide cancels it.
 - Idle: with flow paused or `motion=0`, `framesWhileIdle` stays at zero for two seconds.
 - Theme: toggling leaves `sceneBuilds` at one.
 - Keyboard: every action in §7.6 is reachable without a pointer; focus order follows the outline.
