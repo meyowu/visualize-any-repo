@@ -2,8 +2,8 @@
 
 See how a codebase fits together. repo3d turns any repository into **one offline HTML page**: an
 interactive 3D picture of its architecture, with the layers, the parts on them, the links between parts
-and guided tours for newcomers. Every link cites a real line of code, and the tool checks each citation
-before it builds the page.
+and guided tours for newcomers. Every call and data link cites a real line of code, and the tool checks
+each citation before it builds the page; import links come straight from a scan of the code.
 
 ![Excalidraw mapped by repo3d: four layers from the apps down to geometry, links wired as shared rails and risers](repo3d/examples/excalidraw/screenshot.jpg)
 
