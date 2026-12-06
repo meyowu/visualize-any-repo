@@ -40,6 +40,8 @@
     },
     focus: { fade: .07, ease: 11, settle: .003 },
     flow: { radius: .058, speed: 1.5, per: 3.2, max: 3, edge: 8 },
+    /* a change of scope: the old wiring is gone by this share of the glide, the new one starts after this share */
+    morphWires: { outBy: .25, inFrom: .55 },
     camera: {
       projection: 'orthographic', az: -30, el: 30, secondAz: 0, secondEl: 10, minEl: 2, maxEl: 70, margin: 1.03,
       glide: 700, fitMaxScale: 1.2, minZoom: .2, maxZoom: 8, frameMinSpan: 6, near: .01, far: 600, distance: 120,
@@ -968,8 +970,11 @@
          small within that base and grow as it widens. Closing plays the same in reverse, with the old well
          and its parts drawn for the length of the change only;
        - each tray stretches from its old width to its new one, corners kept round;
-       - the old wiring fades out early and the new wiring fades in late; flow rests until the end.
-       step(k) poses everything at k (0 = the previous plan, 1 = this plan); at(id, which, out) says where
+       - the old wiring fades out before the parts have moved and the new wiring fades in once they have
+         nearly arrived, both by the clock rather than by k, so no wire is seen hanging off a part that left
+         it; flow rests until the end.
+       step(k, t) poses everything at k (0 = the previous plan, 1 = this plan), t being the uneased share of
+       the time gone (k when not given); at(id, which, out) says where
        a part's label anchor or centre is now; end() poses k = 1 and drops what was only passing through. */
     function morph(from, old) {
       if (!from || !from.parts || !from.trays) return null;
@@ -1088,13 +1093,14 @@
       /* the wiring: the old plan's fades out, this plan's fades in */
       var oldWires = wire(from, bag).meshes;
       oldWires.forEach(function (im) { passing.push(im); });
-      var wireIn = function (k) { return smooth(clamp((k - .5) / .5, 0, 1)); }, wireOut = function (k) { return 1 - smooth(clamp(k / .35, 0, 1)); };
+      var MW = TUNING.morphWires;
+      var wireIn = function (t) { return smooth(clamp((t - MW.inFrom) / (1 - MW.inFrom), 0, 1)); }, wireOut = function (t) { return 1 - smooth(clamp(t / MW.outBy, 0, 1)); };
 
       morphing = true;
       Object.keys(regs).forEach(function (id) { regs[id].ring.visible = false; });
       var v = new T.Vector3();
-      function step(k) {
-        kNow = k;
+      function step(k, t) {
+        kNow = k; if (t == null) t = k;
         jobs.forEach(function (j) { var o = j.attr.array; for (var i = 0; i < o.length; i++) o[i] = j.a[i] + (j.b[i] - j.a[i]) * k; j.attr.needsUpdate = true; });
         movers.forEach(function (m) {
           m.grp.position.set(lerp(m.p0[0], m.p1[0], k), lerp(m.p0[1], m.p1[1], k), lerp(m.p0[2], m.p1[2], k));
@@ -1114,7 +1120,7 @@
           dotJob.attr.needsUpdate = true;
         }
         /* a wire at no opacity is hidden outright, or it would still hide what lies behind it */
-        var wi = wireIn(k), wo = wireOut(k);
+        var wi = wireIn(t), wo = wireOut(t);
         wireMeshes.forEach(function (im) { im.material.opacity = wi; im.visible = wi > .001 && !!kindsOn[im.userData.kind]; });
         oldWires.forEach(function (im) { im.material.opacity = wo; im.visible = wo > .001 && !!kindsOn[im.userData.kind]; });
       }

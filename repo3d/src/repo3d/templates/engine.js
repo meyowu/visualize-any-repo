@@ -403,7 +403,7 @@
     function stepMorph(now) {
       var M = morph, t = clamp((now - M.t0) / M.dur, 0, 1);
       M.k = t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
-      if (M.m) M.m.step(M.k);
+      if (M.m) M.m.step(M.k, t);
       if (M.ghost) { flatRoot.style.opacity = String(M.k); M.ghost.style.opacity = String(1 - M.k); }
       return t >= 1;
     }
@@ -462,8 +462,11 @@
       }
       return { parts: parts, links: links };
     }
-    /* focus: the hovered or selected part with its links and the parts at their other ends; a link and its
-       ends; a bus and everything on it; a trace; or the parts of the current tour step and the links between them */
+    /* an opened part stands for what is in its well: the parts shown inside it, at any depth */
+    function insideOf(id) { return Object.keys(plan.parts).filter(function (c) { return isUnder(model, c, id); }); }
+    /* focus: the hovered or selected part with its links and the parts at their other ends (an opened part
+       with everything in its well and all of their links); a link and its ends; a bus and everything on it;
+       a trace; or the parts of the current tour step and the links between them */
     function focusOf() {
       var parts = new Set(), links = new Set(), selected = null;
       if (st.tour) {
@@ -479,8 +482,9 @@
       var f = st.sel || (st.hover && st.hover.type === 'part' ? st.hover : null);
       if (!f) return null;
       if (f.type === 'part') {
-        parts.add(f.id); selected = st.sel ? f.id : null;
-        plan.links.forEach(function (l) { if (st.kinds[l.kind] && (l.from === f.id || l.to === f.id)) { links.add(l.id); parts.add(l.from); parts.add(l.to); } });
+        var group = new Set([f.id].concat(insideOf(f.id)));
+        group.forEach(function (id) { parts.add(id); }); selected = st.sel ? f.id : null;
+        plan.links.forEach(function (l) { if (st.kinds[l.kind] && (group.has(l.from) || group.has(l.to))) { links.add(l.id); parts.add(l.from); parts.add(l.to); } });
       } else if (f.type === 'link') {
         var l = plan.linkById[f.id]; if (l) { links.add(l.id); parts.add(l.from); parts.add(l.to); }
       } else if (f.type === 'bus') {

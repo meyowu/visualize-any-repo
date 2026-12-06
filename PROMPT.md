@@ -351,9 +351,13 @@ template; this prompt states the guarantees, and the tests in §9 hold the numbe
 - Opening and closing are one continuous movement, never a cut. Over the camera's glide time the scene
   morphs from the old scope to the new one: the opened part shrinks into its place in the container
   while the container grows out of the base the part had, its children growing with it; parts outside
-  slide to their new seats and layers stretch; the old wiring fades out early and the new fades in
-  late. Closing plays the same in reverse. Labels of parts shown before and after stay up and follow
-  their parts; others fade. A style that cannot morph its own pieces cross-fades the two scenes.
+  slide to their new seats and layers stretch; the old wiring is gone before the parts have moved far
+  and the new fades in as they arrive, so no wire is seen hanging off a part that has left it.
+  Closing plays the same in reverse. Labels of parts shown before and after stay up and follow their
+  parts; others fade. A style that cannot morph its own pieces cross-fades the two scenes.
+- An opened part stands for everything in its container. Hovering or selecting it lights its
+  children, at any depth, and all of their links, so opening the part a user selected keeps what it
+  revealed in colour; a child in focus lights its own links only.
 - A way in the user takes (double-click, Enter, the inspector or outline buttons, a search result)
   also glides the camera, at the same time and pace, to frame the opened container and what stands in
   it; the way back out glides to the view from before. A part opened another way has no view before:
@@ -946,7 +950,8 @@ per archetype, in both themes, with WebGL and with the SVG fallback:
   one more and returns the camera to where it was. A change of scope is one morph and one scene build,
   keeps the label element of a part shown before and after, and ends with no frames while idle; the
   resting scene matches a page loaded straight into that scope. With reduced motion there is no morph
-  and no camera write.
+  and no camera write. An opened part that is selected has every part in its container, at any depth,
+  in focus with its accent and an undimmed label, and every link of theirs lit.
 - Tours: start, next, previous, jump and exit change `cameraWrites()` by zero; "Frame this step"
   changes it by one; user input during a glide cancels it.
 - Idle: with flow paused or `motion=0`, `framesWhileIdle` stays at zero for two seconds.

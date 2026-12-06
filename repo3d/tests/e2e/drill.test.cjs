@@ -315,6 +315,30 @@ test('one open part per tray, and one per well: opening a rival closes the first
   } finally { await u.close(); }
 });
 
+test('an opened part in focus lights everything in its well, at any depth, and all of their links', async () => {
+  const inside = ['orders-cart', 'orders-checkout', 'orders-refunds', 'orders-fulfilment', 'orders-checkout-quote', 'orders-checkout-charge'];
+  for (const [rname, rhash] of H.RENDERERS) {
+    const t = await H.open(browser, 'stress', 'open=orders,orders-checkout&select=orders' + (rhash ? '&' + rhash : ''));
+    try {
+      const st = await H.hook(t.page, 'state');
+      for (const id of ['orders', ...inside]) assert.ok(st.focus.parts.includes(id), `${rname}: ${id} is in focus`);
+      const acc = (await H.hook(t.page, 'scope')).accents;
+      for (const id of inside) assert.equal(acc[id], 1, `${rname}: ${id} keeps its accent`);
+      const dim = (await H.hook(t.page, 'labelMetrics')).items.filter((l) => inside.includes(l.id) && l.dim).map((l) => l.id);
+      assert.deepEqual(dim, [], `${rname}: no label in the well is dimmed`);
+      const links = await H.hook(t.page, 'links');
+      const theirs = links.filter((l) => inside.includes(l.from) || inside.includes(l.to)).map((l) => l.id);
+      assert.ok(theirs.length > 0, `${rname}: the well has links`);
+      for (const id of theirs) assert.ok(st.focus.links.includes(id), `${rname}: ${id} is lit`);
+      /* a child in focus is a part like any other: its own links only */
+      await H.setHash(t.page, 'open=orders,orders-checkout&select=orders-cart');
+      const one = await H.hook(t.page, 'state');
+      const mine = links.filter((l) => l.from === 'orders-cart' || l.to === 'orders-cart');
+      assert.deepEqual(one.focus.links, mine.map((l) => l.id).sort(), `${rname}: a child lights its own links`);
+    } finally { await t.close(); }
+  }
+});
+
 test('a tour step that names a child opens its container, and never moves the camera', async () => {
   const map = H.loadMap('stress');
   let ti = -1, si = -1;
