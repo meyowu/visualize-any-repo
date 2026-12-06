@@ -48,7 +48,8 @@ async function open(browser, name, hash = '', opts = {}) {
   const context = await browser.newContext({
     viewport: opts.viewport || { width: 1440, height: 900 },
     colorScheme: opts.colorScheme || 'light',
-    reducedMotion: opts.reducedMotion || 'no-preference'
+    reducedMotion: opts.reducedMotion || 'no-preference',
+    locale: opts.locale || 'en-US'
   });
   const page = await context.newPage();
   const url = 'file://' + file;

@@ -8,7 +8,7 @@
 **Contents.** §0 what "any repository" means · §1 principles · §2 the model: layers, roles, scale ·
 §3 pipeline and CLI · §4 `scan` · §5 `repo_map.json` schema, budgets, grounding · §6 `build` ·
 §7 the studio: layout, links, drill-down, labels, camera and tours, inspector, fallback, performance,
-card · §8 the default style, Neumorph: character, tokens, light, the stack, parts, wiring, focus,
+card, languages · §8 the default style, Neumorph: character, tokens, light, the stack, parts, wiring, focus,
 chrome, open parts and the flat view, reference implementation · §8A the optional style, Atelier: the
 same headings for a tower of glass floors · §9 QA contract and acceptance · §10 the agent skill ·
 §11 order of work · Appendix A changes from v1 · Appendix B decisions behind the styles
@@ -225,9 +225,24 @@ Strict: unknown keys are errors, with the key path in the message.
   "externals": [{ "id": "", "label": "", "role": "", "summary": "", "location": "" }],
   "edges": [{ "from": "", "to": "", "kind": "call | data", "label": "",
               "evidence": { "path": "", "line": 1, "match": "", "note": "" } }],
-  "tours": [{ "title": "", "steps": [{ "title": "", "body": "", "focus": ["<id>"] }] }]
+  "tours": [{ "title": "", "steps": [{ "title": "", "body": "", "focus": ["<id>"] }] }],
+  "translations": { "<lang>": {
+    "repo": { "name": "", "tagline": "", "purpose": "" },
+    "layers": { "<layer id>": { "label": "", "hint": "" } },
+    "nodes": { "<node or external id>": { "label": "", "summary": "", "responsibilities": [""],
+               "entry_points": ["<label> | null"], "key_files": ["<why> | null"], "location": "" } },
+    "edges": { "<from>><to>:<kind>": { "label": "", "note": "" } },
+    "tours": [{ "title": "", "steps": [{ "title": "", "body": "" }] }] } }
 }
 ```
+
+**Translations** (optional). `repo.lang` names the language the map is written in. A map may carry the
+same text in up to four other languages, each under `translations.<lang>`: it restates text only, keyed
+by id (an authored link by `from>to:kind`; lists and tours item by item, `null` keeping an item as it
+is), and never carries structure, paths or evidence. Every key is optional; whatever a translation
+leaves out is read in the map's own language, and a lint says how much that is. The text budgets apply
+to each translation as they do to the map; the size budget counts the map without its translations,
+and each translation has 128 KiB of its own.
 
 **Ownership.** The author writes everything above. `derive` writes, idempotently and in place:
 `repo.revision`, `repo.stats`, every `node.stats` (files, lines, languages, test files, rolled up by
@@ -405,10 +420,11 @@ template; this prompt states the guarantees, and the tests in §9 hold the numbe
   the scene. Part: role, layer, summary, responsibilities, children, entry points and key
   files with copy buttons, links in and out, trace upstream or downstream. Link: label, evidence as
   `path:line` with the matched text. Bus: the two layers, the kind, and its links as a list to pick from.
-- Search (`/`) over part names, paths and entry points. Link filters by kind. Keys: arrows to move
-  between parts, Enter to open, Esc to go back, `R` reset view, `T` the style's second view, `F` frame selection,
-  `P` pause flow, `I` toggle inspector, `?` help.
-- State round-trips through the URL (`theme`, `motion`, `webgl`, `az`, `el`, `open`, `select`,
+- Search (`/`) over part names, in every language the map has, paths and entry points. Link filters
+  by kind. Keys: arrows to move between parts, Enter to open, Esc to go back, `R` reset view, `T` the
+  style's second view, `F` frame selection, `P` pause flow, `I` toggle inspector, `L` the next
+  language (§7.10), `?` help.
+- State round-trips through the URL (`theme`, `lang`, `motion`, `webgl`, `az`, `el`, `open`, `select`,
   `tour`, `panel`), which is also how tests drive the page.
 
 ### 7.7 Fallback and accessibility
@@ -433,6 +449,20 @@ orbiting stays at display refresh rate on integrated graphics.
 
 `<slug>.card.html` is a small, responsive, static SVG summary for READMEs and docs: layers, parts,
 buses, counts, top entry points, drawn as the flat view of §8.9. No Three.js, under 150 KiB, same offline rules.
+It is drawn in the map's own language.
+
+### 7.10 Languages
+
+- A map with translations (§5) can be read in each of its languages. The top bar shows a switch, each
+  language named in itself (中文, English, 日本語); a map in one language shows none.
+- The page opens in the language the URL names (`lang`), else in the reader's own when the map has it
+  (by the browser's preferred languages, exactly or by the first part of the tag: `zh-CN` reads `zh`),
+  else in the map's own. The URL names a language only once the reader has chosen one.
+- Switching changes words only: labels, layer captions, the inspector, the tour, the outline, the
+  scope bar and search results take the new text, and the labels are measured and placed again. The
+  scene is not rebuilt, the camera does not move and the selection, the open parts and the tour stay.
+  `<html lang>` follows, so that wide glyphs are drawn in the right font.
+- The chrome itself (buttons, headings, hints) is the tool's and stays in English.
 
 ## 8. The style: Neumorph, a stack of trays
 
@@ -957,6 +987,10 @@ per archetype, in both themes, with WebGL and with the SVG fallback:
 - Idle: with flow paused or `motion=0`, `framesWhileIdle` stays at zero for two seconds.
 - Theme: toggling leaves `sceneBuilds` at one.
 - Keyboard: every action in §7.6 is reachable without a pointer; focus order follows the outline.
+- Languages: a map in one language has no switch. Switching to a translation relabels every label,
+  caption, the inspector, the outline and the tour with the translated text, keeps the selection, and
+  changes neither `sceneBuilds` nor `cameraWrites()`; search finds a part by its name in either language;
+  the opening language follows the URL, then the reader's browser, then the map.
 - Fallback: the same selection, drill-down, search, wiring and tour tests pass with `webgl=0`, and a
   link's route visits the same bus in both views.
 - Style: in both themes every text token of §8.2 (§8A.2) measures 4.5:1 or more on the base and the
@@ -1001,7 +1035,8 @@ The body is a workflow the agent follows on any repository:
    the code does; select the busiest part and check that every route it lights is a link you can
    defend.
 9. **Hand over.** Give the output path, the three most uncertain claims, the lints left standing and
-   the coverage figure. Write authored text in the user's language; set `repo.lang`.
+   the coverage figure. Write authored text in the user's language; set `repo.lang`. If readers need
+   another language too, add it under `translations` (§5), restating every text within its budget.
 
 When a `repo_map.json` already exists, update it: keep ids stable, run `check` to find what drifted,
 and change only what the code changed.

@@ -55,7 +55,7 @@ button:disabled { cursor: default; }
 /* layer captions: plain text in ink 2, right-aligned at each tray's front left corner; never dropped */
 .r3-caption { position: absolute; left: 0; top: 0; display: flex; flex-direction: column; align-items: flex-end; text-align: right; gap: 1px; white-space: nowrap; color: var(--r3-ink-2); will-change: transform; }
 .r3-caption b { font: 700 10.5px/1.2 var(--r3-font); font-size: calc(10.5px * var(--r3-cs, 1)); letter-spacing: var(--r3-caps); text-transform: uppercase; }
-.r3-caption i { font: 400 11px/1.3 var(--r3-font); font-size: calc(11px * var(--r3-cs, 1)); font-style: normal; }
+.r3-caption i { font: 400 11px/1.3 var(--r3-font); font-size: calc(11px * var(--r3-cs, 1)); font-style: normal; white-space: normal; max-width: 16em; }
 .r3-overlay.is-far .r3-caption i { display: none; }
 
 /* ---------- the flat view: the same plan drawn as a front elevation */

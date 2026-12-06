@@ -131,7 +131,8 @@
 
   /* map -> model: structure only, no positions, colours or sizes. Every derived field may be missing. */
   function normalize(map, roles, unknownWeight) {
-    var repo = map.repo || {};
+    var repo = Object.assign({}, map.repo || {});
+    var own = function (list) { return arr(list).map(function (x) { return x && typeof x === 'object' ? Object.assign({}, x) : x; }); };
     var layers = arr(map.layers).map(function (l, i) { return { id: str(l.id), label: str(l.label || l.id), hint: str(l.hint), index: i }; });
     if (!layers.length) layers.push({ id: 'all', label: 'Repository', hint: '', index: 0 });
     var li = {}; layers.forEach(function (l) { li[l.id] = l.index; });
@@ -140,7 +141,7 @@
       var o = {
         id: str(n.id), label: str(n.label || n.id), role: roles.indexOf(n.role) >= 0 ? n.role : 'library', roleInferred: !!n.role_inferred,
         summary: str(n.summary), responsibilities: arr(n.responsibilities).map(str), paths: arr(n.paths).map(str),
-        entryPoints: arr(n.entry_points), keyFiles: arr(n.key_files), stats: n.stats || null,
+        entryPoints: own(n.entry_points), keyFiles: own(n.key_files), stats: n.stats || null,
         parent: parent ? parent.id : null, depth: depth, children: [], isExternal: false,
         layerIndex: parent ? parent.layerIndex : (li[n.layer] != null ? li[n.layer] : 0)
       };
@@ -171,17 +172,70 @@
       var f = str(e.from), t = str(e.to), kind = e.kind === 'data' || e.kind === 'static' ? e.kind : 'call', id = f + '>' + t + ':' + kind;
       if (!all[f] || !all[t] || f === t || seen[id]) return;
       seen[id] = true;
-      edges.push({ index: edges.length, id: id, from: f, to: t, kind: kind, label: str(e.label), weight: +e.weight || 0, evidence: e.evidence || null });
+      edges.push({ index: edges.length, id: id, from: f, to: t, kind: kind, label: str(e.label), weight: +e.weight || 0, evidence: e.evidence ? Object.assign({}, e.evidence) : null, src: e });
     });
     var topOf = function (id) { var n = all[id]; while (n && n.parent) n = all[n.parent]; return n; };
     externals.forEach(function (x) { /* an outside system stands by the layer of the first part it is linked to */
       var e = edges.filter(function (q) { return q.from === x.id || q.to === x.id; }).map(function (q) { return topOf(q.from === x.id ? q.to : q.from); }).filter(function (o) { return o && !o.isExternal; })[0];
       x.layerIndex = e ? e.layerIndex : 0;
     });
-    var tours = arr(map.tours).map(function (t) {
-      return { title: str(t.title), steps: arr(t.steps).map(function (q) { return { title: str(q.title), body: str(q.body), focus: arr(q.focus).map(str).filter(function (id) { return all[id]; }) }; }) };
+    var tours = arr(map.tours).map(function (t, i) {
+      return { src: i, title: str(t.title), steps: arr(t.steps).map(function (q) { return { title: str(q.title), body: str(q.body), focus: arr(q.focus).map(str).filter(function (id) { return all[id]; }) }; }) };
     }).filter(function (t) { return t.steps.length; });
-    return { repo: repo, layers: layers, tops: tops, externals: externals, all: all, edges: edges, tours: tours, topOf: topOf };
+    /* the languages the map's text can be read in: its own first, then each translation it carries */
+    var primary = LANG_RX.test(str(repo.lang)) ? str(repo.lang) : 'en', langs = [primary];
+    Object.keys(map.translations && typeof map.translations === 'object' ? map.translations : {}).forEach(function (l) {
+      if (LANG_RX.test(l) && map.translations[l] && typeof map.translations[l] === 'object' && langs.every(function (o) { return o.toLowerCase() !== l.toLowerCase(); })) langs.push(l);
+    });
+    return { repo: repo, layers: layers, tops: tops, externals: externals, all: all, edges: edges, tours: tours, topOf: topOf, primary: primary, langs: langs };
+  }
+  var LANG_RX = /^[A-Za-z]{2,3}(?:-[A-Za-z0-9]{1,8})*$/;
+  /* put the map's text in one of its languages into the model: a translation over the map's own text, which
+     stays wherever the translation is silent. Only text changes; ids, structure and evidence never do. */
+  function localize(model, map, lang) {
+    var T = lang !== model.primary && map.translations && map.translations[lang] || {};
+    var text = function (v) { return typeof v === 'string' && v.trim() ? v : null; };
+    var pick = function (t, key, base) { return (t && text(t[key])) || base; };
+    var item = function (t, key, i, base) { var a = t && Array.isArray(t[key]) ? t[key] : null; return (a && text(a[i])) || base; };
+    var group = function (key) { var g = T[key]; return g && typeof g === 'object' ? g : {}; };
+    var R = map.repo || {}, tr = group('repo');
+    ['name', 'tagline', 'purpose'].forEach(function (k) { model.repo[k] = pick(tr, k, R[k]); });
+    var TL = group('layers');
+    arr(map.layers).forEach(function (l, i) {
+      var L = model.layers[i]; if (!L || L.id !== str(l.id)) return;
+      L.label = pick(TL[L.id], 'label', str(l.label || l.id)); L.hint = pick(TL[L.id], 'hint', str(l.hint));
+    });
+    var TN = group('nodes');
+    var walk = function (list) {
+      arr(list).forEach(function (n) {
+        var o = model.all[str(n.id)]; if (!o || o.isExternal) return;
+        var t = TN[o.id];
+        o.label = pick(t, 'label', str(n.label || n.id)); o.summary = pick(t, 'summary', str(n.summary));
+        o.responsibilities = arr(n.responsibilities).map(function (x, i) { return item(t, 'responsibilities', i, str(x)); });
+        arr(n.entry_points).forEach(function (e, i) { var c = o.entryPoints[i]; if (c && typeof c === 'object') c.label = item(t, 'entry_points', i, e && e.label); });
+        arr(n.key_files).forEach(function (e, i) { var c = o.keyFiles[i]; if (c && typeof c === 'object') c.why = item(t, 'key_files', i, e && e.why); });
+        walk(n.children);
+      });
+    };
+    walk(map.nodes);
+    arr(map.externals).forEach(function (x) {
+      var o = model.all[str(x.id)]; if (!o || !o.isExternal) return;
+      var t = TN[o.id];
+      o.label = pick(t, 'label', str(x.label || x.id)); o.summary = pick(t, 'summary', str(x.summary)); o.location = pick(t, 'location', str(x.location));
+    });
+    var TE = group('edges');
+    model.edges.forEach(function (e) {
+      var t = TE[e.id];
+      e.label = pick(t, 'label', str(e.src.label));
+      if (e.evidence) e.evidence.note = pick(t, 'note', e.src.evidence && e.src.evidence.note);
+    });
+    var TT = Array.isArray(T.tours) ? T.tours : [];
+    model.tours.forEach(function (tour) {
+      var t = TT[tour.src], src = arr(map.tours)[tour.src] || {};
+      tour.title = pick(t, 'title', str(src.title));
+      var ts = t && Array.isArray(t.steps) ? t.steps : [];
+      tour.steps.forEach(function (q, j) { var o = arr(src.steps)[j] || {}; q.title = pick(ts[j], 'title', str(o.title)); q.body = pick(ts[j], 'body', str(o.body)); });
+    });
   }
   /* the ids around a node, outermost first */
   function chainOf(model, id) { var out = []; for (var n = model.all[id] && model.all[model.all[id].parent]; n; n = model.all[n.parent]) out.unshift(n.id); return out; }
@@ -236,6 +290,18 @@
     var style = R3.def, TUNING = style.TUNING, LB = TUNING.labels, CAM = TUNING.camera, FLAT = TUNING.flat;
     var THREE = window.THREE;
     var map = readMap(), model = normalize(map, style.roles, TUNING.parts.unknownWeight), P = readParams();
+    /* the language the text is read in: the one the URL names, else the reader's own when the map offers it
+       (exactly, or by its first part: zh-CN reads zh), else the map's own */
+    var langOf = function (tag) { tag = str(tag).toLowerCase(); return model.langs.filter(function (l) { return l.toLowerCase() === tag; })[0] || null; };
+    var readerLang = function () {
+      var want = (navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language]).map(function (l) { return str(l).toLowerCase(); });
+      for (var i = 0; i < want.length; i++) {
+        var hit = langOf(want[i]) || model.langs.filter(function (l) { return l.toLowerCase().split('-')[0] === want[i].split('-')[0]; })[0];
+        if (hit) return hit;
+      }
+      return model.primary;
+    };
+    var baseNames = {}; Object.keys(model.all).forEach(function (id) { baseNames[id] = model.all[id].label; });
     var counters = { sceneBuilds: 0, framesWhileIdle: 0, drawCalls: 0, frames: 0, renders: 0, morphs: 0 };
     var mqDark = window.matchMedia('(prefers-color-scheme: dark)'), mqCalm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -246,8 +312,10 @@
       flowPaused: false, webgl: P.webgl !== '0', panel: P.panel !== '0',
       sel: null, hover: null, tour: null, open: [], allStatic: false, trace: null,
       kinds: { call: true, data: true, 'static': true }, help: false,
-      view: 'default', ready: false
+      view: 'default', ready: false,
+      lang: langOf(P.lang) || readerLang(), langExplicit: !!langOf(P.lang)
     };
+    localize(model, map, st.lang); document.documentElement.lang = st.lang;
     var motionOn = function () { return st.motionParam != null ? st.motionParam : !mqCalm.matches; };
     var flowOn = function () { return motionOn() && !st.flowPaused; };
 
@@ -313,6 +381,13 @@
       ['default', 'second'].map(function (v) { return h('button', { type: 'button', 'data-view': v, text: style.camera.viewNames[v], onclick: function () { goView(v); } }); }));
     var flowBtn = btn('Pause flow', function () { dispatch({ type: 'flow' }); }, { 'aria-pressed': 'false', title: 'P' });
     var themeBtn = btn('', function () { dispatch({ type: 'theme', theme: st.theme === 'dark' ? 'light' : 'dark' }); });
+    /* each language by its own name: 中文, English, 日本語 */
+    var langName = function (tag) {
+      try { var n = new Intl.DisplayNames([tag], { type: 'language' }).of(tag); if (n && n.toLowerCase() !== tag.toLowerCase()) return n.charAt(0).toLocaleUpperCase(tag) + n.slice(1); } catch (err) { /* an old browser: the tag itself */ }
+      return tag.toUpperCase();
+    };
+    var langSeg = model.langs.length > 1 ? h('div', { 'class': 'r3-seg r3-langswitch', role: 'group', 'aria-label': 'Language', title: 'L' },
+      model.langs.map(function (l) { return h('button', { type: 'button', 'data-lang': l, lang: l, text: langName(l), onclick: function () { if (l !== st.lang) dispatch({ type: 'lang', lang: l }); } }); })) : null;
     var resetBtn = btn('Reset view', function () { resetView(); }, { title: 'R' });
     var panelBtn = btn('Inspector', function () { dispatch({ type: 'panel' }); }, { 'aria-pressed': 'true', title: 'I' });
     var helpBtn = btn('?', function () { dispatch({ type: 'help' }); }, { 'aria-label': 'Keyboard help', title: '?', 'aria-pressed': 'false' });
@@ -321,7 +396,7 @@
       role: 'combobox', 'aria-expanded': 'false', 'aria-controls': 'r3-results', 'aria-autocomplete': 'list' });
     var searchList = h('ul', { 'class': 'r3-results', id: 'r3-results', role: 'listbox', 'aria-label': 'Search results', hidden: true });
     var searchBox = h('div', { 'class': 'r3-search' }, searchInput, searchList);
-    var controlsBar = h('div', { 'class': 'r3-controls' }, searchBox, model.tours.length ? tourBtn : null, viewSeg, flowBtn, themeBtn, resetBtn, panelBtn, helpBtn);
+    var controlsBar = h('div', { 'class': 'r3-controls' }, searchBox, model.tours.length ? tourBtn : null, viewSeg, flowBtn, langSeg, themeBtn, resetBtn, panelBtn, helpBtn);
     var topBar = h('header', { 'class': 'r3-top' }, h('div', { 'class': 'r3-head' }, brand, scopeBar), controlsBar);
     var kindBtns = {};
     KIND_IDS.forEach(function (k) {
@@ -527,6 +602,7 @@
         case 'trace': st.trace = a.trace && plan.parts[a.trace.id] ? a.trace : null; break;
         case 'kinds': finishMorph(); st.kinds[a.kind] = !st.kinds[a.kind]; handle.setKinds(st.kinds); break;
         case 'theme': st.theme = a.theme; st.themeExplicit = a.explicit !== false; applyTheme(); break;
+        case 'lang': if (!langOf(a.lang)) return; st.lang = langOf(a.lang); st.langExplicit = a.explicit !== false; applyLang(); break;
         case 'flow': st.flowPaused = !st.flowPaused; break;
         case 'panel': st.panel = a.panel != null ? a.panel : !st.panel; break;
         case 'help': st.help = a.help != null ? a.help : !st.help; break;
@@ -590,6 +666,14 @@
       if (handle) handle.setTheme(st.theme);
       needsRender = true;
     }
+    /* ---------- language: new words in the same scene; nothing is rebuilt and the camera stays */
+    function applyLang() {
+      finishMorph();
+      localize(model, map, st.lang); document.documentElement.lang = st.lang;
+      makeLabels(); placeLabels(false);
+      makeOutline(); indexSearch();
+      if (search.q) { runSearch(search.q); renderSearch(); }
+    }
     mqDark.addEventListener('change', function () { if (!st.themeExplicit) dispatch({ type: 'theme', theme: mqDark.matches ? 'dark' : 'light', explicit: false }); });
     mqCalm.addEventListener('change', function () { if (controls) controls.enableDamping = motionOn(); if (handle) handle.setFocus(focusOf(), true); renderChrome(); wake(); });
 
@@ -607,6 +691,7 @@
       var kv = [];
       var put = function (k, v) { if (v != null && v !== '') kv.push(encodeURIComponent(k) + '=' + encodeURIComponent(v).replace(/%2C/g, ',').replace(/%3A/g, ':').replace(/%3E/g, '>').replace(/%7E/g, '~').replace(/%2F/g, '/')); };
       if (st.themeExplicit) put('theme', st.theme);
+      if (st.langExplicit) put('lang', st.lang);
       if (st.motionParam != null) put('motion', st.motionParam ? '1' : '0');
       if (!st.webgl) put('webgl', '0');
       put('az', urlView.az); put('el', urlView.el);
@@ -621,6 +706,7 @@
     }
     function applyParams(Q, first) {
       if (Q.theme === 'dark' || Q.theme === 'light') { if (Q.theme !== st.theme || !st.themeExplicit) { st.theme = Q.theme; st.themeExplicit = true; applyTheme(); } }
+      if (langOf(Q.lang) && (langOf(Q.lang) !== st.lang || !st.langExplicit)) dispatch({ type: 'lang', lang: Q.lang });
       st.motionParam = Q.motion === '0' ? false : Q.motion === '1' ? true : null;
       if (controls) controls.enableDamping = motionOn();
       st.panel = Q.panel !== '0'; app.classList.toggle('is-panel-hidden', !st.panel);
@@ -1147,6 +1233,7 @@
       else if (k === 't' || k === 'T') goView(st.view === 'second' ? 'default' : 'second');
       else if (k === 'f' || k === 'F') frameFocus();
       else if (k === 'p' || k === 'P') dispatch({ type: 'flow' });
+      else if ((k === 'l' || k === 'L') && model.langs.length > 1) dispatch({ type: 'lang', lang: model.langs[(model.langs.indexOf(st.lang) + 1) % model.langs.length] });
       else if (k === 'i' || k === 'I') dispatch({ type: 'panel' });
       else if (st.tour && !st.sel && k === 'ArrowRight') dispatch({ type: 'tour', tour: { t: st.tour.t, s: st.tour.s + 1 } });
       else if (st.tour && !st.sel && k === 'ArrowLeft') dispatch({ type: 'tour', tour: { t: st.tour.t, s: st.tour.s - 1 } });
@@ -1157,17 +1244,29 @@
 
     /* ---------- search over part names, paths and entry points */
     var search = { q: '', results: [], active: 0 };
-    var searchIndex = Object.keys(model.all).map(function (id) {
-      var n = model.all[id];
-      return { id: id, n: n, label: n.label.toLowerCase(), paths: n.paths.map(function (p) { return p.toLowerCase(); }),
-        entries: n.entryPoints.map(function (e) { return (str(e.path) + ' ' + str(e.label)).toLowerCase(); }) };
-    });
+    var searchIndex = [];
+    /* a part is found by its name in the language shown, and by its name in the map's other languages */
+    function indexSearch() {
+      searchIndex = Object.keys(model.all).map(function (id) {
+        var n = model.all[id], others = [];
+        model.langs.forEach(function (l) {
+          if (l === st.lang) return;
+          var t = l !== model.primary && map.translations[l].nodes, o = t && t[id] && typeof t[id].label === 'string' && t[id].label.trim() ? t[id].label : baseNames[id];
+          if (o && o !== n.label && others.indexOf(o) < 0) others.push(o);
+        });
+        return { id: id, n: n, label: n.label.toLowerCase(), others: others, othersLow: others.map(function (o) { return o.toLowerCase(); }),
+          paths: n.paths.map(function (p) { return p.toLowerCase(); }),
+          entries: n.entryPoints.map(function (e) { return (str(e.path) + ' ' + str(e.label)).toLowerCase(); }) };
+      });
+    }
+    indexSearch();
     function runSearch(q) {
       q = q.trim().toLowerCase(); search.q = q; search.active = 0;
       if (!q) { search.results = []; return; }
       var out = [];
       searchIndex.forEach(function (x) {
         var score = x.label.indexOf(q) === 0 ? 0 : x.label.indexOf(q) > 0 ? 1 : -1, why = '';
+        if (score < 0) { var o = x.othersLow.filter(function (t) { return t.indexOf(q) >= 0; })[0]; if (o != null) { score = 1; why = x.others[x.othersLow.indexOf(o)]; } }
         if (score < 0) { var p = x.paths.filter(function (t) { return t.indexOf(q) >= 0; })[0]; if (p != null) { score = 2; why = x.n.paths[x.paths.indexOf(p)]; } }
         if (score < 0) { var e = x.entries.filter(function (t) { return t.indexOf(q) >= 0; })[0]; if (e != null) { score = 3; var ep = x.n.entryPoints[x.entries.indexOf(e)]; why = str(ep.path) + (ep.line ? ':' + ep.line : ''); } }
         if (score >= 0) out.push({ id: x.id, score: score, why: why || (x.n.paths[0] || (x.n.isExternal ? 'outside the repository' : '')), depth: x.n.depth });
@@ -1203,7 +1302,7 @@
     /* ---------- help */
     var KEYS = [['/', 'Search parts, paths and entry points'], ['← → ↑ ↓', 'Move between parts'], ['Enter', 'Open the selected part'], ['Esc', 'Go back: out of a part, a selection or a tour'],
       ['R', 'Reset the view'], ['T', 'Switch to the ' + style.camera.viewNames.second.toLowerCase() + ' view and back'], ['F', 'Frame the selection'], ['P', 'Pause or play flow'],
-      ['I', 'Show or hide the inspector'], ['?', 'This help'], ['Tab', 'Walk the outline of the map, then the controls']];
+      ['I', 'Show or hide the inspector']].concat(model.langs.length > 1 ? [['L', 'Read the map in its next language']] : [], [['?', 'This help'], ['Tab', 'Walk the outline of the map, then the controls']]);
     function renderHelp() {
       helpBox.hidden = !st.help; helpBtn.setAttribute('aria-pressed', String(st.help));
       if (!st.help) return;
@@ -1254,6 +1353,7 @@
       tourBtn.setAttribute('aria-pressed', String(!!st.tour));
       viewSeg.hidden = !camera;
       [].forEach.call(viewSeg.children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.view === st.view)); });
+      if (langSeg) [].forEach.call(langSeg.children, function (b) { b.setAttribute('aria-pressed', String(b.dataset.lang === st.lang)); });
       themeBtn.textContent = st.theme === 'dark' ? 'Light' : 'Dark';
       themeBtn.setAttribute('aria-label', 'Switch to ' + (st.theme === 'dark' ? 'light' : 'dark') + ' theme');
       flowBtn.hidden = !handle || !handle.flowing() || !motionOn();
@@ -1586,7 +1686,7 @@
     }
     function state() {
       var step = st.tour ? stepOf(st.tour) : null;
-      return { ready: st.ready, theme: st.theme, motion: motionOn(), flow: flowOn(), flowPaused: st.flowPaused, webgl: st.webgl, renderer: mode,
+      return { ready: st.ready, theme: st.theme, lang: st.lang, langs: model.langs.slice(), motion: motionOn(), flow: flowOn(), flowPaused: st.flowPaused, webgl: st.webgl, renderer: mode,
         selection: st.sel ? { type: st.sel.type, id: st.sel.id } : null, hover: st.hover ? { type: st.hover.type, id: st.hover.id } : null,
         tour: st.tour ? { index: st.tour.t, step: st.tour.s, title: model.tours[st.tour.t].title, focus: step.focus.slice() } : null,
         focus: (function () { var f = focusOf(); return f ? { parts: Array.from(f.parts).sort(), links: Array.from(f.links).sort() } : null; })(),

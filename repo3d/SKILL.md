@@ -88,9 +88,13 @@ Open it in a browser if you have one, and check:
 
 Headless review works: the page exposes `window.__r3d` (`state()`, `links()`, `labelMetrics()`,
 `seating()`, `wiring()`), and URL hashes such as `#select=<id>`, `#tour=2.3` and `#theme=dark` open a
-given view. Fix the map until the review passes.
+given view (`#lang=en` reads a translated map in English). Fix the map until the review passes.
 
-**9. Hand over.** Write authored text in the user's language and set `repo.lang`. Report:
+**9. Hand over.** Write authored text in the user's language and set `repo.lang`. If the page will be
+read in another language too, add it under `translations.<lang>` (docs/schema.md, "Translations"):
+the same text restated per id, each within the budget of the text it restates, so English usually
+needs compressing rather than translating word for word. The page then shows a language switch and
+opens in the reader's browser language when the map has it. Report:
 - the output path, and the commit the map was grounded on;
 - the coverage figure and the lints left standing, each with why it is true;
 - the three claims you are least sure of, with what would settle them.

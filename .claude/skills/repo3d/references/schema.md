@@ -26,6 +26,7 @@ and zero-width characters count 0, everything else 1. Characters are Unicode cod
 | `externals` | array of external | no | 0 to 8 outside systems |
 | `edges` | array of edge | no | authored links (0 to 60) and, after `derive`, static edges |
 | `tours` | array of tour | yes | 1 to 3 |
+| `translations` | object | no | the map's text in other languages, below |
 
 ### `repo`
 
@@ -114,6 +115,33 @@ applies the structural rules to them, but they do not count toward the 60 author
 A step is `{title, body, focus}`, all required: `title` 60 characters, `body` 320 characters, `focus` an
 array of 1 to 4 ids of nodes (any depth) or externals.
 
+### Translations
+
+`repo.lang` is the language the map is written in. `translations` holds the same text in up to four
+other languages (`budget.translations`), keyed by BCP 47 tag (`schema.lang`); a key equal to
+`repo.lang` is `translation.primary`. A translation restates text only. It carries no structure, paths
+or evidence, and every key in it is optional: whatever it leaves out is read in the map's own language.
+
+| Key | Shape | Restates |
+|---|---|---|
+| `repo` | `{name, tagline, purpose}` | the same keys of `repo` |
+| `layers` | `{<layer id>: {label, hint}}` | a layer |
+| `nodes` | `{<node or external id>: {...}}` | a node at any depth: `label`, `summary`, `responsibilities`, `entry_points`, `key_files`; an external: `label`, `summary`, `location` |
+| `edges` | `{"<from>><to>:<kind>": {label, note}}` | an authored link's `label` and its evidence's `note` |
+| `tours` | `[{title, steps: [{title, body}]}]` | the tours, item by item |
+
+- `responsibilities`, `entry_points` and `key_files` are arrays item for item with the node's own: a
+  responsibility, an entry point's `label`, a key file's `why`. `null` keeps an item as the map has it.
+  A different length, or a different number of tours or steps, is `translation.shape`.
+- A key naming an id, layer or link the map does not have is `translation.unknown_id`; text where the map
+  has none to translate (a `location` for an external without one, a label for an entry point without
+  one) is `translation.no_source`.
+- Every text has the same limit as the text it restates (`budget.label`, `budget.edge_label`,
+  `budget.text`).
+- `budget.size` counts the map without `translations`; each translation has 128 KiB of its own.
+- `lint.translation_incomplete` says how many texts a translation leaves in the map's own language and
+  names the first. `validate` reports the languages in `info.languages`, the map's own first.
+
 ### Budgets
 
 Errors when exceeded. The first group is `PROMPT.md` §5; the second is what repo3d adds where §5 is
@@ -131,7 +159,8 @@ silent, so that no free-text field is unbounded.
 | tours · steps per tour · focus per step | 1 to 3 · 2 to 10 · 1 to 4 | `budget.tours`, `budget.steps`, `budget.focus` |
 | `label` (layers, nodes, externals, entry points) · `edge.label` | 24 · 40 columns | `budget.label`, `budget.edge_label` |
 | `tagline` · `summary` · `purpose` · step `body` | 120 · 200 · 400 · 320 characters | `budget.text` |
-| serialized map: UTF-8 bytes of the compact JSON (no indentation) | 256 KiB | `budget.size` |
+| serialized map without `translations`: UTF-8 bytes of the compact JSON (no indentation) | 256 KiB | `budget.size` |
+| translations · each translation, serialized the same way | 4 · 128 KiB | `budget.translations`, `budget.size` |
 | repo3d: `repo.name` 60, `archetype` 40, layer `hint` 80, tour and step `title` 60, `match` 120, `note` / `why` / `location` 200, responsibility 120 characters | | `budget.text` |
 | repo3d: `paths` 12, `entry_points` 8, `key_files` 12, `responsibilities` 8, `repo.unmapped` 50 entries | | `budget.list` |
 
@@ -194,6 +223,7 @@ Warnings, with the same `{code, path, message, hint}` shape. A map with lints is
 | `lint.vague_label` | A part labelled `utils`, `util`, `utilities`, `common`, `misc`, `miscellaneous`, `shared`, `helpers`, `helper`, `stuff`, `other`, `general` or `base` (case and punctuation ignored) |
 | `lint.tour_without_entry` | A tour that never focuses a part with entry points (itself or a descendant) |
 | `lint.crowded_layer` | A layer with more than six top-level parts: it is drawn on two shelves and usually wants to be two layers |
+| `lint.translation_incomplete` | A translation leaves some of the map's text untranslated (it is read in the map's own language there) |
 | `ground.partial` | With `--root`: the tree listing was truncated |
 
 ## Fields written by `derive`
@@ -321,9 +351,10 @@ against the suggested order and becomes a `lint.inversion` if the map keeps that
 | `schema.path_format` | A path is absolute, uses backslashes, climbs out with `..`, or a citation path does not name a file |
 | `schema.range` | An integer is below its minimum (`line` ≥ 1, `weight` ≥ 1) |
 | `schema.match` | `match` is shorter than 3 characters or spans lines |
-| `schema.lang` | `repo.lang` is not a language tag |
+| `schema.lang` | `repo.lang`, or a key of `translations`, is not a language tag |
 | `schema.stats` | A hand-written `stats` that `derive` would never write |
-| `budget.*` | A budget above was exceeded: `layers`, `top_nodes`, `children`, `depth`, `total_nodes`, `externals`, `edges`, `tours`, `steps`, `focus`, `label`, `edge_label`, `text`, `list`, `size` |
+| `budget.*` | A budget above was exceeded: `layers`, `top_nodes`, `children`, `depth`, `total_nodes`, `externals`, `edges`, `tours`, `steps`, `focus`, `label`, `edge_label`, `text`, `list`, `size`, `translations` |
+| `translation.*` | A translation does not fit the map: `primary`, `unknown_id`, `shape`, `no_source` |
 | `struct.*` | A structural rule above was broken: `duplicate_id`, `duplicate_layer`, `unknown_layer`, `layer_on_child`, `empty_layer`, `child_path_outside`, `unknown_endpoint`, `self_link`, `ancestor_link`, `external_pair`, `static_external`, `duplicate_edge`, `external_unlinked`, `unknown_focus`, `role_inferred` |
 | `secret.credential` | `match` or `note` looks like a credential |
 | `ground.path_missing` | A cited path, `paths[]` entry, `repo.root` or `repo.unmapped` path does not exist |

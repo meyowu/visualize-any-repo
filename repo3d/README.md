@@ -15,6 +15,9 @@ Neumorph, above, is the default.
 
 ![The Excalidraw example in the Atelier style: four glass floors in a tower, wired around their rims](examples/excalidraw/screenshot-atelier.jpg)
 
+A map can carry its text in more than one language (`translations` in [`docs/schema.md`](docs/schema.md)).
+The page then has a language switch, and opens in the reader's browser language when the map has it.
+
 ## Install and run
 
 Python 3.11 or later; no dependencies.

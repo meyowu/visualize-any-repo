@@ -60,6 +60,8 @@ MAX_ENTRY_POINTS = 8
 MAX_KEY_FILES = 12
 MAX_PATHS = 12
 MAX_UNMAPPED = 50
+MAX_TRANSLATIONS = 4
+MAX_TRANSLATION_BYTES = 128 * 1024
 
 
 @dataclass
@@ -241,14 +243,15 @@ def validate(doc, root: str | None = None, analysis=None, report: Report | None 
     r = report or Report()
     S = _Shape(r)
     if not S.obj(doc, "$", {"schema_version": True, "repo": True, "layers": True, "nodes": True,
-                            "externals": False, "edges": False, "tours": True}):
+                            "externals": False, "edges": False, "tours": True, "translations": False}):
         return r
     sv = doc.get("schema_version")
     if "schema_version" in doc and sv != SCHEMA_VERSION:
         r.err("schema.version", "$.schema_version", f"schema_version is {json.dumps(sv)}; this tool reads version {SCHEMA_VERSION}",
               f"Set schema_version to {SCHEMA_VERSION} and follow docs/schema.md.")
 
-    size = len(json.dumps(doc, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+    # the budget is for the map in its own language; each translation has an allowance of its own
+    size = len(json.dumps({k: v for k, v in doc.items() if k != "translations"}, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
     if size > MAX_MAP_BYTES:
         r.err("budget.size", "$", f"the map serializes to {size} bytes; the limit is {MAX_MAP_BYTES}",
               "Group parts, shorten summaries and drop low-value links; the fix is to group, not to shrink text.")
@@ -375,6 +378,7 @@ def validate(doc, root: str | None = None, analysis=None, report: Report | None 
                   "Put at least one top-level part on it, or remove the layer.")
 
     _check_tours(S, doc, tours, flat, ext_ids)
+    _check_translations(S, doc, layers, flat, externals, authored, tours)
     _lints(r, doc, layers, flat, order, authored, static, tours)
     r.info.update({"layers": len(layers), "nodes": total, "top_nodes": len(nodes), "externals": len(externals),
                    "edges": len(authored), "static_edges": len(static), "tours": len(tours)})
@@ -664,6 +668,208 @@ def _check_tours(S, doc, tours, flat, ext_ids):
 
 # =============================================================================================
 # Lints
+
+def _check_translations(S: _Shape, doc, layers, flat, externals, authored, tours):
+    """`translations.<lang>` restates the authored text in another language, keyed by id. It carries no
+    structure, paths or evidence; whatever it leaves out is shown in the map's own language."""
+    r = S.r
+    primary = _primary_lang(doc)
+    r.info["languages"] = [primary]
+    if "translations" not in doc:
+        return
+    tr = doc["translations"]
+    if not isinstance(tr, dict):
+        S.obj(tr, "$.translations", {})
+        return
+    if len(tr) > MAX_TRANSLATIONS:
+        r.err("budget.translations", "$.translations", f"{len(tr)} translations; the limit is {MAX_TRANSLATIONS}",
+              "Offer the languages your readers need; each one is a second copy of all the text.")
+    layer_by = {l["id"]: l for l in layers if isinstance(l, dict) and isinstance(l.get("id"), str)}
+    ext_by = {e["id"]: e for e in externals if isinstance(e, dict) and isinstance(e.get("id"), str)}
+    edge_by = {f"{e['from']}>{e['to']}:{e.get('kind')}": e for _, e in authored
+               if isinstance(e.get("from"), str) and isinstance(e.get("to"), str)}
+    for lang, t in tr.items():
+        p = f"$.translations.{lang}"
+        if not LANG_RX.match(lang):
+            r.err("schema.lang", p, f"'{preview(lang)}' is not a language tag", "Key each translation by a BCP 47 tag such as 'en', 'ja' or 'pt-BR'.")
+        elif lang.lower() == primary.lower():
+            r.err("translation.primary", p, f"'{lang}' is the map's own language (repo.lang)",
+                  "Write the map's own text in the map itself; translations are for other languages.")
+        if not S.obj(t, p, {"repo": False, "layers": False, "nodes": False, "edges": False, "tours": False}):
+            continue
+        size = len(json.dumps(t, ensure_ascii=False, separators=(",", ":")).encode("utf-8"))
+        if size > MAX_TRANSLATION_BYTES:
+            r.err("budget.size", p, f"the '{lang}' translation serializes to {size} bytes; the limit is {MAX_TRANSLATION_BYTES}",
+                  "A translation restates the map's text; keep it as short as the original.")
+        c = _TrCheck(S)
+        rp = t.get("repo")
+        if "repo" in t and S.obj(rp, f"{p}.repo", {"name": False, "tagline": False, "purpose": False}):
+            S.string(rp, "name", f"{p}.repo", chars=NAME_CHARS)
+        src_repo = doc.get("repo") if isinstance(doc.get("repo"), dict) else {}
+        rp = rp if isinstance(rp, dict) else None
+        c.field(src_repo, rp, f"{p}.repo", "tagline", chars=TAGLINE_CHARS)
+        c.field(src_repo, rp, f"{p}.repo", "purpose", chars=PURPOSE_CHARS)
+
+        tl = c.keyed(t, p, "layers", layer_by, "layer")
+        for lid, layer in layer_by.items():
+            q = f"{p}.layers.{lid}"
+            d = c.entry(tl, lid, q, {"label", "hint"})
+            c.field(layer, d, q, "label", cols=LABEL_COLS, code="budget.label")
+            c.field(layer, d, q, "hint", chars=HINT_CHARS)
+
+        tn = c.keyed(t, p, "nodes", set(flat) | set(ext_by), "node or external")
+        for nid in list(flat) + list(ext_by):
+            q = f"{p}.nodes.{nid}"
+            if nid in ext_by:
+                src = ext_by[nid]
+                d = c.entry(tn, nid, q, {"label", "summary", "location"})
+                c.field(src, d, q, "label", cols=LABEL_COLS, code="budget.label")
+                c.field(src, d, q, "summary", chars=SUMMARY_CHARS)
+                c.field(src, d, q, "location", chars=LOCATION_CHARS)
+                continue
+            src = flat[nid]["node"]
+            d = c.entry(tn, nid, q, {"label", "summary", "responsibilities", "entry_points", "key_files"})
+            c.field(src, d, q, "label", cols=LABEL_COLS, code="budget.label")
+            c.field(src, d, q, "summary", chars=SUMMARY_CHARS)
+            c.items([_text(x) for x in _list(src, "responsibilities")], d, q, "responsibilities", chars=RESPONSIBILITY_CHARS)
+            c.items([_text(x.get("label")) if isinstance(x, dict) else None for x in _list(src, "entry_points")], d, q, "entry_points",
+                    cols=LABEL_COLS, code="budget.label")
+            c.items([_text(x.get("why")) if isinstance(x, dict) else None for x in _list(src, "key_files")], d, q, "key_files", chars=WHY_CHARS)
+
+        te = c.keyed(t, p, "edges", edge_by, "authored link, written '<from>><to>:<kind>'")
+        for key, e in edge_by.items():
+            q = f"{p}.edges.{key}"
+            d = c.entry(te, key, q, {"label", "note"})
+            c.field(e, d, q, "label", cols=EDGE_LABEL_COLS, code="budget.edge_label")
+            c.field(e.get("evidence") if isinstance(e.get("evidence"), dict) else {}, d, q, "note", chars=NOTE_CHARS)
+
+        tt = []
+        if "tours" in t:
+            tt = S.array(t, "tours", p) or []
+            if len(tt) != len(tours):
+                r.err("translation.shape", f"{p}.tours", f"{len(tt)} tours; the map has {len(tours)}",
+                      "Give one tour per tour of the map, in the same order.")
+        for i, tour in enumerate(tours):
+            if not isinstance(tour, dict):
+                continue
+            q = f"{p}.tours[{i}]"
+            d = tt[i] if i < len(tt) else None
+            if d is not None and not S.obj(d, q, {"title": False, "steps": False}):
+                d = None
+            c.field(tour, d, q, "title", chars=TITLE_CHARS)
+            steps = _list(tour, "steps")
+            ds = []
+            if isinstance(d, dict) and "steps" in d:
+                ds = S.array(d, "steps", q) or []
+                if len(ds) != len(steps):
+                    r.err("translation.shape", f"{q}.steps", f"{len(ds)} steps; the tour has {len(steps)}",
+                          "Give one step per step of the tour, in the same order.")
+            for j, step in enumerate(steps):
+                qq = f"{q}.steps[{j}]"
+                dd = ds[j] if j < len(ds) else None
+                if dd is not None and not S.obj(dd, qq, {"title": False, "body": False}):
+                    dd = None
+                c.field(step, dd, qq, "title", chars=TITLE_CHARS)
+                c.field(step, dd, qq, "body", chars=BODY_CHARS)
+
+        if c.done < c.total:
+            r.warn("lint.translation_incomplete", p,
+                   f"the '{lang}' translation leaves {c.total - c.done} of {c.total} texts in the map's own language (first: {c.first})",
+                   "Translate them, or leave them: readers of this language see the map's own text there.")
+        if lang not in r.info["languages"]:
+            r.info["languages"].append(lang)
+
+
+class _TrCheck:
+    """Checks one translation against the map and counts how much of the map's text it covers."""
+
+    def __init__(self, S: _Shape):
+        self.S, self.r = S, S.r
+        self.total = self.done = 0
+        self.first = None
+
+    def _count(self, has_source, translated, where):
+        if not has_source:
+            return
+        self.total += 1
+        if translated:
+            self.done += 1
+        elif self.first is None:
+            self.first = where
+
+    def _text(self, v, where, chars, cols, code) -> bool:
+        if not isinstance(v, str):
+            self.r.err("schema.type", where, f"expected a string, found {_type_name(v)}", "Write the translated text.")
+            return False
+        if not v.strip():
+            self.r.err("schema.empty", where, "the text is empty", "Write the translated text, or leave the key out to keep the map's own.")
+            return False
+        if cols is not None and display_width(v) > cols:
+            self.r.err(code, where, f"{display_width(v)} display columns; the limit is {cols} (wide CJK glyphs count 2)",
+                       "Shorten it. A label is the name a maintainer would say at a whiteboard.")
+        if chars is not None and len(v) > chars:
+            self.r.err(code, where, f"{len(v)} characters; the limit is {chars}", f"Cut it to {chars} characters or fewer.")
+        return True
+
+    def keyed(self, t, p, section, known, what) -> dict:
+        if section not in t:
+            return {}
+        obj = t[section]
+        if not isinstance(obj, dict):
+            self.S.obj(obj, f"{p}.{section}", {})
+            return {}
+        for k in obj:
+            if k not in known:
+                self.r.err("translation.unknown_id", f"{p}.{section}.{k}", f"'{preview(k)}' is not the id of any {what} in this map",
+                           f"Key each entry by the id of a {what}, or remove it.")
+        return obj
+
+    def entry(self, section: dict, key, q, keys: set):
+        d = section.get(key)
+        if d is None:
+            return None
+        return d if self.S.obj(d, q, {k: False for k in keys}) else None
+
+    def field(self, src, dst, q, key, chars=None, cols=None, code="budget.text"):
+        has = bool(_text(src.get(key))) if isinstance(src, dict) else False
+        ok = False
+        if isinstance(dst, dict) and key in dst:
+            ok = self._text(dst[key], f"{q}.{key}", chars, cols, code)
+            if ok and not has:
+                self.r.err("translation.no_source", f"{q}.{key}", "the map has no text here to translate", f"Remove '{key}'.")
+        self._count(has, ok, f"{q}.{key}")
+
+    def items(self, src_texts, dst, q, key, chars=None, cols=None, code="budget.text"):
+        """an array restating a list of the map item by item; null keeps an item as the map has it"""
+        arr = None
+        if isinstance(dst, dict) and key in dst:
+            arr = self.S.array(dst, key, q)
+            if arr is not None and len(arr) != len(src_texts):
+                self.r.err("translation.shape", f"{q}.{key}", f"{len(arr)} items; the map has {len(src_texts)}",
+                           "Give one item per item of the map, in the same order; write null to keep one as it is.")
+        for i, has in enumerate(src_texts):
+            where = f"{q}.{key}[{i}]"
+            v = arr[i] if arr is not None and i < len(arr) else None
+            ok = v is not None and self._text(v, where, chars, cols, code)
+            if ok and not has:
+                self.r.err("translation.no_source", where, "the map has no text here to translate", "Write null for this item.")
+            self._count(bool(has), ok, where)
+
+
+def _primary_lang(doc) -> str:
+    repo = doc.get("repo") if isinstance(doc.get("repo"), dict) else {}
+    lang = repo.get("lang")
+    return lang if isinstance(lang, str) and lang else "en"
+
+
+def _list(obj, key) -> list:
+    v = obj.get(key) if isinstance(obj, dict) else None
+    return v if isinstance(v, list) else []
+
+
+def _text(v):
+    return v if isinstance(v, str) and v.strip() else None
+
 
 def _lints(r: Report, doc, layers, flat, order, authored, static, tours):
     layer_index = {l["id"]: i for i, l in enumerate(layers) if isinstance(l, dict) and isinstance(l.get("id"), str)}
