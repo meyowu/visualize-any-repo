@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """Assemble the installable repo3d skill from this repository.
 
-    python3 tools/pack_skill.py              # refresh .claude/skills/repo3d/ from repo3d/
+    python3 tools/pack_skill.py              # refresh skills/repo3d/ from repo3d/
     python3 tools/pack_skill.py --check      # exit 1 if the skill folder is out of date
     python3 tools/pack_skill.py --pack DIR   # refresh, then write DIR/repo3d.skill for uploading
 
-Everything in the skill folder is generated; nothing there is edited by hand. The skill carries the
-tool itself, so an agent can map any repository with it, wherever the skill is installed:
+Everything in the skill folder is generated; nothing there is edited by hand. The skill follows the open
+Agent Skills format (a folder with SKILL.md, scripts/ and references/), so any agent that reads skills can
+install it: `npx skills add <owner>/visualize-any-repo` finds it under skills/, or the folder is copied into
+the agent's skills folder. It carries the tool itself, so an agent can map any repository with it:
 
     SKILL.md                    repo3d/SKILL.md, with the lines that say how to run the CLI and where
                                 the schema is rewritten for the installed layout
@@ -14,6 +16,7 @@ tool itself, so an agent can map any repository with it, wherever the skill is i
     scripts/repo3d/             the package (standard library only), templates and pinned three.js
     references/schema.md        repo3d/docs/schema.md
     references/example-map.json a real, validated map (Poetry) to learn the shape from
+    LICENSE                     repo3d/LICENSE (MIT); three.js and tomli carry theirs under scripts/repo3d/vendor/
 
 The package is a plain zip with fixed timestamps: the same inputs give the same bytes.
 """
@@ -24,7 +27,7 @@ import zipfile
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 TOOL = ROOT / "repo3d"
 PKG = TOOL / "src" / "repo3d"
-SKILL = ROOT / ".claude" / "skills" / "repo3d"
+SKILL = ROOT / "skills" / "repo3d"
 
 LAUNCHER = '''#!/usr/bin/env python3
 """Run the repo3d CLI bundled with this skill: python3 scripts/repo3d.py <command> [options]."""
@@ -43,14 +46,14 @@ RUN_SOURCE = """Run the CLI as `repo3d ...` if installed (`pip install -e repo3d
 `{ok, command, outputs, warnings, errors}`; exit 0 is ok, 1 a failed check, 2 a usage or I/O error.
 The schema is `repo3d/docs/schema.md`; read its budgets before writing."""
 
-RUN_SKILL = """The CLI ships inside this skill and needs only Python 3.11 or later: run
-`python3 <this skill's folder>/scripts/repo3d.py <command> ...`. Below, `repo3d` stands for that
-command. Never `pip install repo3d` from a package index: a package of that name there is someone
-else's. Every command prints one JSON object `{ok, command, outputs, warnings, errors}`; exit 0 is
-ok, 1 a failed check, 2 a usage or I/O error. The schema is `references/schema.md`; read its budgets
-before writing. `references/example-map.json` is a real, validated map (Poetry) to learn the shape from.
-Write `repo_map.json` and the built page into the repository being mapped (or wherever the user
-asks), never into this skill's folder."""
+RUN_SKILL = """The CLI ships inside this skill and needs only Python 3.9 or later: run
+`python3 <this skill's folder>/scripts/repo3d.py <command> ...` (on Windows, `python` or `py -3` in
+place of `python3`). Below, `repo3d` stands for that command. Never `pip install repo3d` from a
+package index: a package of that name there is someone else's. Every command prints one JSON object
+`{ok, command, outputs, warnings, errors}`; exit 0 is ok, 1 a failed check, 2 a usage or I/O error.
+The schema is `references/schema.md`; read its budgets before writing. `references/example-map.json`
+is a real, validated map (Poetry) to learn the shape from. Write `repo_map.json` and the built page
+into the repository being mapped (or wherever the user asks), never into this skill's folder."""
 
 
 def skill_md() -> str:
@@ -70,6 +73,7 @@ def wanted() -> dict[str, bytes]:
         "scripts/repo3d.py": LAUNCHER.encode("utf-8"),
         "references/schema.md": (TOOL / "docs" / "schema.md").read_bytes(),
         "references/example-map.json": (TOOL / "examples" / "poetry" / "repo_map.json").read_bytes(),
+        "LICENSE": (TOOL / "LICENSE").read_bytes(),
     }
     for f in sorted(PKG.rglob("*")):
         rel = f.relative_to(PKG)

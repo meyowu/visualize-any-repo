@@ -1,6 +1,8 @@
 ---
 name: repo3d
 description: "Map a repository's architecture into an interactive offline 3D explorer with guided tours. Use when asked to visualize, map, diagram or explain how a codebase fits together, or to produce onboarding material for a repository."
+license: MIT
+compatibility: "Needs a shell and Python 3.9 or later; the bundled CLI uses only the standard library and no network. The page it builds opens offline in any modern browser."
 ---
 
 # repo3d
@@ -9,21 +11,21 @@ You write one file, `repo_map.json`: the layers, parts, links and tours of a rep
 citing a real line of code. The CLI checks it against the tree and builds one offline HTML page. The
 scanner gives facts; the meaning is yours, and every claim must be checkable.
 
-The CLI ships inside this skill and needs only Python 3.11 or later: run
-`python3 <this skill's folder>/scripts/repo3d.py <command> ...`. Below, `repo3d` stands for that
-command. Never `pip install repo3d` from a package index: a package of that name there is someone
-else's. Every command prints one JSON object `{ok, command, outputs, warnings, errors}`; exit 0 is
-ok, 1 a failed check, 2 a usage or I/O error. The schema is `references/schema.md`; read its budgets
-before writing. `references/example-map.json` is a real, validated map (Poetry) to learn the shape from.
-Write `repo_map.json` and the built page into the repository being mapped (or wherever the user
-asks), never into this skill's folder.
+The CLI ships inside this skill and needs only Python 3.9 or later: run
+`python3 <this skill's folder>/scripts/repo3d.py <command> ...` (on Windows, `python` or `py -3` in
+place of `python3`). Below, `repo3d` stands for that command. Never `pip install repo3d` from a
+package index: a package of that name there is someone else's. Every command prints one JSON object
+`{ok, command, outputs, warnings, errors}`; exit 0 is ok, 1 a failed check, 2 a usage or I/O error.
+The schema is `references/schema.md`; read its budgets before writing. `references/example-map.json`
+is a real, validated map (Poetry) to learn the shape from. Write `repo_map.json` and the built page
+into the repository being mapped (or wherever the user asks), never into this skill's folder.
 
 ## The workflow
 
 **1. Orient.** Read the README, the top-level manifests, the directory listing and any architecture
 notes (`docs/dev/architecture.md`, `CONTRIBUTING.md`). Then:
 
-    repo3d scan --root <repo> --out /tmp/scan.json
+    repo3d scan --root <repo> --out <scratch>/scan.json      # any path outside the repository
 
 Read `coverage` and `warnings` first. `coverage.not_understood_share` is the share of source files no
 extractor read (SCSS, HTML, unknown languages): absence of links there means nothing. `excluded`

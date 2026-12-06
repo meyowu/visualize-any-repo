@@ -6,7 +6,7 @@ build-backend = "setuptools.build_meta"
 name = "repo3d"
 version = "0.1.0"
 description = "Turn any code repository into one offline, interactive 3D architecture explorer with guided tours."
-requires-python = ">=3.11"
+requires-python = ">=3.9"
 license = { text = "MIT" }
 authors = [{ name = "repo3d contributors" }]
 dependencies = []
@@ -23,7 +23,7 @@ repo3d = "repo3d.cli:main"
 where = ["src"]
 
 [tool.setuptools.package-data]
-repo3d = ["templates/*", "vendor/three/*"]
+repo3d = ["templates/*", "templates/styles/*", "vendor/three/*", "vendor/tomli/LICENSE"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

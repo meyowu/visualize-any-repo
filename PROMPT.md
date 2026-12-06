@@ -129,8 +129,11 @@ repo ──scan──▶ scan.json ──(author reads code, follows leads)─�
                           build ── one offline <slug>.repo3d.html (+ optional <slug>.card.html)
 ```
 
-- Python 3.11+, standard library only, so `uvx repo3d` and `pip install repo3d` need no compiler.
-  MIT or Apache-2.0.
+- Python 3.9+, standard library only, so `uvx repo3d` and `pip install repo3d` need no compiler.
+  TOML is read with `tomllib`, or on 3.9 and 3.10 with a vendored copy of tomli 2.3.0 (the TOML 1.0
+  parser `tomllib` came from). Nothing may depend on the running Python: the set of standard-library
+  module names is a fixed list in the package, not `sys.stdlib_module_names`, so a scan and a build
+  give the same bytes on every supported version. MIT or Apache-2.0.
 - Each subcommand prints exactly one JSON object to stdout (`{ok, command, outputs, warnings, errors}`)
   and uses exit codes 0 (ok), 1 (validation failed), 2 (usage or I/O). Human-readable progress goes to
   stderr. Agents parse stdout; people read stderr.
@@ -146,7 +149,9 @@ repo3d/
 ├── docs/schema.md                # normative schema, budgets, error codes
 ├── src/repo3d/
 │   ├── cli.py  scan.py  extractors.py  schema.py  derive.py  build.py  audit.py
+│   ├── pystdlib.py               # Python standard-library module names, 3.11 to 3.14
 │   ├── vendor/three/             # pinned bundle + LICENSE + SHA-256
+│   ├── vendor/tomli/             # TOML 1.0 parser for Python 3.9 and 3.10, with its LICENSE
 │   └── templates/                # shell.html, engine.js, studio.css, card.html, and styles/<id>.js
 │                                 # with styles/<id>.card.css: the only files that know a look
 └── tests/
@@ -1009,6 +1014,14 @@ per archetype, in both themes, with WebGL and with the SVG fallback:
 `SKILL.md` front matter: name `repo3d`; description: "Map a repository's architecture into an
 interactive offline 3D explorer with guided tours. Use when asked to visualize, map, diagram or
 explain how a codebase fits together, or to produce onboarding material for a repository."
+Also `license: MIT` and `compatibility` (a shell and Python 3.9 or later; no network).
+
+The skill is a folder in the open Agent Skills format (https://agentskills.io): `SKILL.md`, `scripts/`
+with the CLI and a launcher, `references/` with the schema and one real map, and the licence.
+`tools/pack_skill.py` generates it at `skills/repo3d/`, where cross-agent installers look
+(`npx skills add <owner>/<repo>`); nothing in it is edited by hand. Any agent that can run a shell
+command can follow it, so its text names no agent, no agent-specific tool and no slash command, and a
+copy of the folder must run from wherever it is installed (tests/test_skill_package.py).
 
 The body is a workflow the agent follows on any repository:
 

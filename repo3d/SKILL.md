@@ -1,6 +1,8 @@
 ---
 name: repo3d
 description: "Map a repository's architecture into an interactive offline 3D explorer with guided tours. Use when asked to visualize, map, diagram or explain how a codebase fits together, or to produce onboarding material for a repository."
+license: MIT
+compatibility: "Needs a shell and Python 3.9 or later; the bundled CLI uses only the standard library and no network. The page it builds opens offline in any modern browser."
 ---
 
 # repo3d
@@ -19,7 +21,7 @@ The schema is `repo3d/docs/schema.md`; read its budgets before writing.
 **1. Orient.** Read the README, the top-level manifests, the directory listing and any architecture
 notes (`docs/dev/architecture.md`, `CONTRIBUTING.md`). Then:
 
-    repo3d scan --root <repo> --out /tmp/scan.json
+    repo3d scan --root <repo> --out <scratch>/scan.json      # any path outside the repository
 
 Read `coverage` and `warnings` first. `coverage.not_understood_share` is the share of source files no
 extractor read (SCSS, HTML, unknown languages): absence of links there means nothing. `excluded`

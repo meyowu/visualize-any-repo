@@ -20,7 +20,7 @@ The page then has a language switch, and opens in the reader's browser language 
 
 ## Install and run
 
-Python 3.11 or later; no dependencies.
+Python 3.9 or later; no dependencies.
 
     pip install -e .                       # then: repo3d --help
     PYTHONPATH=src python3 -m repo3d --help   # or run from source, in this directory

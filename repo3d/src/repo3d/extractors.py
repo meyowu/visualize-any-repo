@@ -14,13 +14,17 @@ import fnmatch
 import json
 import posixpath
 import re
-import sys
-import tomllib
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass, field
 from typing import Callable
 
 from . import yamlish
+from .pystdlib import PYTHON_STDLIB
+
+try:
+    import tomllib
+except ModuleNotFoundError:  # Python 3.9 and 3.10: tomli 2.3.0, the TOML 1.0 parser tomllib was made from
+    from .vendor import tomli as tomllib
 
 # =============================================================================================
 # File classes
@@ -286,7 +290,7 @@ def resolve_python(index: "Index", src: str, spec: str) -> list[str]:
     else:
         if not parts:
             return []
-        if parts[0] in sys.stdlib_module_names:
+        if parts[0] in PYTHON_STDLIB:
             return []     # an absolute `import json` is the standard library, never a local json/ package
         bases = index.python_roots_for(src)
     # Production code never imports a test fixture: `import build` in src/ is the PyPI package,
@@ -1793,7 +1797,7 @@ def external_name(lang: str, spec: str) -> str | None:
         if spec.startswith("."):
             return None
         top = spec.split(".")[0]
-        return None if top in sys.stdlib_module_names or top == "__future__" else top
+        return None if top in PYTHON_STDLIB else top
     if lang in ("JavaScript", "TypeScript"):
         if spec.startswith((".", "/", "node:", "#", "~", "@/")) or "{" in spec:
             return None
