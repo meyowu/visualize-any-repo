@@ -1,0 +1,7713 @@
+{
+  "schema_version": 2,
+  "repo": {
+    "name": "SGLang",
+    "archetype": "Service system",
+    "lang": "zh",
+    "tagline": "大语言模型和多模态模型的高性能推理服务框架：前缀缓存、连续批处理、多种并行方式，以及多引擎路由。",
+    "purpose": "SGLang 把模型部署成 OpenAI 兼容的推理服务。一个引擎由三个进程协作：TokenizerManager 分词，Scheduler 组批并管理 KV 缓存，DetokenizerManager 还原文本；ModelRunner 在 GPU 上执行，算子来自 sglang.kernels。多个引擎之前可以放 Rust 写的 sgl-router，支持 prefill 与 decode 分离部署。仓库里还有独立的扩散模型框架 SGLang Diffusion。",
+    "unmapped": [
+      {
+        "path": "test/",
+        "why": "测试，不在服务路径上"
+      },
+      {
+        "path": "benchmark/",
+        "why": "基准测试和性能实验脚本"
+      },
+      {
+        "path": "python/sglang/benchmark/",
+        "why": "bench_serving 等压测工具，从外部调用服务"
+      },
+      {
+        "path": "scripts/",
+        "why": "CI、发布、代码同步和打包脚本"
+      },
+      {
+        "path": "examples/",
+        "why": "使用示例"
+      },
+      {
+        "path": "tools/",
+        "why": "调度模拟器等独立工具"
+      },
+      {
+        "path": "docs/",
+        "why": "文档站点"
+      },
+      {
+        "path": "docker/",
+        "why": "镜像构建"
+      },
+      {
+        "path": "3rdparty/",
+        "why": "第三方硬件适配代码"
+      },
+      {
+        "path": ".agents/",
+        "why": "给编码代理的技能说明"
+      },
+      {
+        "path": "assets/",
+        "why": "图片等资源"
+      },
+      {
+        "path": "rust/sglang-bench/",
+        "why": "Rust 前端的压测工具"
+      },
+      {
+        "path": "python/sglang/srt/debug_utils/",
+        "why": "张量转储、对比和调度模拟等调试工具"
+      },
+      {
+        "path": "python/sglang/srt/kv_canary/",
+        "why": "KV 缓存正确性的金丝雀检查，用于排查问题，不在主路径上"
+      }
+    ],
+    "revision": "291fbfc",
+    "stats": {
+      "files": 5970,
+      "lines": 2387249,
+      "test_files": 4823,
+      "languages": [
+        {
+          "name": "Python",
+          "share": 0.87
+        },
+        {
+          "name": "Rust",
+          "share": 0.086
+        },
+        {
+          "name": "C++",
+          "share": 0.013
+        },
+        {
+          "name": "CUDA",
+          "share": 0.013
+        },
+        {
+          "name": "C",
+          "share": 0.01
+        },
+        {
+          "name": "Other",
+          "share": 0.009
+        }
+      ]
+    }
+  },
+  "layers": [
+    {
+      "id": "entry",
+      "label": "入口与路由",
+      "hint": "路由器、服务前端与扩散模型服务"
+    },
+    {
+      "id": "core",
+      "label": "SRT 运行时",
+      "hint": "一个引擎内部的调度、缓存与执行"
+    },
+    {
+      "id": "base",
+      "label": "算子与底座",
+      "hint": "算子库与公共底座"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "router",
+      "label": "SGL 路由器",
+      "layer": "entry",
+      "role": "service",
+      "summary": "部署在多个引擎前面的独立 Rust 服务：按配置把引擎分桶（统一或 P/D 分组），在桶内选引擎并转发请求；依据引擎上报的负载和 KV 事件做缓存感知、负载感知和会话粘性路由。",
+      "responsibilities": [
+        "接收 OpenAI 兼容与 /generate 请求",
+        "选桶，再选引擎（P/D 时各选一个）",
+        "订阅引擎的 KV 事件与负载报告",
+        "可选的外部 KV 索引服务"
+      ],
+      "paths": [
+        "sgl-router/"
+      ],
+      "entry_points": [
+        {
+          "path": "sgl-router/src/main.rs",
+          "line": 58,
+          "match": "async fn main() -> Result<()> {",
+          "label": "路由器进程入口"
+        }
+      ],
+      "key_files": [
+        {
+          "path": "sgl-router/ARCHITECTURE.md",
+          "why": "默认路由路径的说明：部署方式、请求流程和路由策略"
+        }
+      ],
+      "children": [
+        {
+          "id": "rt-api",
+          "label": "接口与转发",
+          "summary": "axum 写的 HTTP 服务：/v1/chat/completions、/generate 等路由，请求准备（必要时分词），以及把请求转发给选中的引擎。",
+          "paths": [
+            "sgl-router/src/server/",
+            "sgl-router/src/proxy/",
+            "sgl-router/src/protocol/",
+            "sgl-router/src/tokenizer/",
+            "sgl-router/src/config/",
+            "sgl-router/src/main.rs",
+            "sgl-router/src/lib.rs"
+          ],
+          "key_files": [
+            {
+              "path": "sgl-router/src/server/routes/chat.rs",
+              "why": "chat 与 completions 请求的完整处理：选引擎、查前缀、转发和重试"
+            }
+          ],
+          "role": "interface",
+          "stats": {
+            "files": 54,
+            "lines": 34702,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "rt-policy",
+          "label": "桶与路由策略",
+          "summary": "按配置把引擎分成桶，在桶内用缓存感知、二选一、会话亲和等策略挑选引擎；旧的 legacy 策略仍在 policies/ 里。",
+          "paths": [
+            "sgl-router/src/policies/",
+            "sgl-router/src/policies_reorg/",
+            "sgl-router/src/buckets_reorg.rs"
+          ],
+          "role": "library",
+          "stats": {
+            "files": 27,
+            "lines": 12329,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "rt-state",
+          "label": "引擎池与状态",
+          "summary": "引擎的注册、发现和健康检查；订阅每个引擎的 ZMQ KV 事件和负载报告，在路由器里维护前缀索引和负载表。",
+          "paths": [
+            "sgl-router/src/state/",
+            "sgl-router/src/workers/",
+            "sgl-router/src/discovery/",
+            "sgl-router/src/health/",
+            "sgl-router/src/off_worker.rs"
+          ],
+          "role": "service",
+          "stats": {
+            "files": 46,
+            "lines": 33410,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "kv-indexer",
+          "label": "外部 KV 索引",
+          "summary": "可选的独立服务：桥接进程订阅引擎的 KV 事件，经 gRPC 写入内存中的 KV 块索引，为路由器回答前缀命中查询。",
+          "paths": [
+            "sgl-router/sgl-kv-indexer/"
+          ],
+          "role": "service",
+          "stats": {
+            "files": 12,
+            "lines": 5189,
+            "test_files": 5,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 0.963
+              },
+              {
+                "name": "Protocol Buffers",
+                "share": 0.037
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 142,
+        "lines": 86027,
+        "test_files": 143,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 0.997
+          },
+          {
+            "name": "Protocol Buffers",
+            "share": 0.002
+          },
+          {
+            "name": "Shell",
+            "share": 0.001
+          }
+        ]
+      }
+    },
+    {
+      "id": "frontend",
+      "label": "服务前端",
+      "layer": "entry",
+      "role": "interface",
+      "summary": "一个引擎对外的门面。默认是 Python：FastAPI 的 HTTP 服务、OpenAI 等兼容接口和 Engine；也可以换成 Rust 前端，它以线程运行在调度器进程里。这里还有 sglang 命令行和前端语言。",
+      "paths": [
+        "python/sglang/srt/entrypoints/",
+        "python/sglang/cli/",
+        "python/sglang/lang/",
+        "python/sglang/launch_server.py",
+        "rust/sglang-server/",
+        "rust/sglang-processor/",
+        "rust/sglang-api-types/",
+        "rust/sglang-api-codegen/",
+        "proto/",
+        "python/sglang/srt/rust_server/"
+      ],
+      "children": [
+        {
+          "id": "server",
+          "label": "HTTP 服务与 Engine",
+          "summary": "http_server.py 定义 FastAPI 路由；Engine 拉起主进程里的 TokenizerManager、调度器进程和反分词进程，也可以在 Python 里直接当离线引擎用。",
+          "paths": [
+            "python/sglang/srt/entrypoints/"
+          ],
+          "entry_points": [
+            {
+              "path": "python/sglang/srt/entrypoints/http_server.py",
+              "line": 3313,
+              "match": "def launch_server(",
+              "label": "启动 HTTP 服务"
+            },
+            {
+              "path": "python/sglang/srt/entrypoints/engine.py",
+              "line": 260,
+              "match": "class Engine(EngineScoreMixin, EngineBase):",
+              "label": "离线 Engine API"
+            }
+          ],
+          "role": "interface",
+          "stats": {
+            "files": 27,
+            "lines": 9551,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "compat-api",
+          "label": "兼容 API",
+          "summary": "OpenAI 兼容的 chat、completions、embeddings 等处理器，以及 Anthropic、Ollama、Cohere 风格的接口；把请求改写成内部的生成请求交给 TokenizerManager。",
+          "paths": [
+            "python/sglang/srt/entrypoints/openai/",
+            "python/sglang/srt/entrypoints/anthropic/",
+            "python/sglang/srt/entrypoints/ollama/",
+            "python/sglang/srt/entrypoints/cohere/"
+          ],
+          "key_files": [
+            {
+              "path": "python/sglang/srt/entrypoints/openai/serving_chat.py",
+              "why": "chat 请求：套对话模板、解析工具调用和推理内容、流式返回"
+            }
+          ],
+          "role": "interface",
+          "stats": {
+            "files": 57,
+            "lines": 25100,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "cli",
+          "label": "命令行",
+          "summary": "sglang serve 启动语言模型服务；sglang generate 转给扩散模型的命令行。",
+          "paths": [
+            "python/sglang/cli/",
+            "python/sglang/launch_server.py"
+          ],
+          "entry_points": [
+            {
+              "path": "python/sglang/cli/main.py",
+              "line": 20,
+              "match": "def main():",
+              "label": "sglang 命令"
+            }
+          ],
+          "role": "tooling",
+          "stats": {
+            "files": 9,
+            "lines": 1645,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "lang",
+          "label": "前端语言",
+          "summary": "SGLang 最初的前端 DSL：用 Python 写带 gen、select 的提示程序，经 RuntimeEndpoint 调用服务的 /generate。",
+          "paths": [
+            "python/sglang/lang/"
+          ],
+          "role": "library",
+          "stats": {
+            "files": 14,
+            "lines": 4665,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "rs-server",
+          "label": "Rust 前端",
+          "summary": "Rust 写的 HTTP 与 gRPC 前端，替代 Python 的 API 服务、TokenizerManager 和反分词器；作为 PyO3 模块加载，以线程运行在调度器进程里，与调度器直接交换类型化的请求。",
+          "paths": [
+            "rust/sglang-server/",
+            "python/sglang/srt/rust_server/"
+          ],
+          "key_files": [
+            {
+              "path": "python/sglang/srt/rust_server/server.py",
+              "why": "调度器一侧的封装：启动、CPU 核划分和控制消息的转发"
+            }
+          ],
+          "role": "interface",
+          "stats": {
+            "files": 120,
+            "lines": 77309,
+            "test_files": 9,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 0.95
+              },
+              {
+                "name": "Python",
+                "share": 0.05
+              }
+            ]
+          }
+        },
+        {
+          "id": "rs-processor",
+          "label": "Rust 预处理器",
+          "summary": "包装 Dynamo 的对话模板渲染、分词器，以及工具调用和推理内容的解析器，供 Rust 前端使用。",
+          "paths": [
+            "rust/sglang-processor/"
+          ],
+          "role": "library",
+          "stats": {
+            "files": 51,
+            "lines": 17604,
+            "test_files": 40,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "api-proto",
+          "label": "API 协议",
+          "summary": "proto/sglang/api/v1 定义的接口类型；sglang-api-types 由它生成，Rust 前端和路由器共用。",
+          "paths": [
+            "proto/",
+            "rust/sglang-api-types/",
+            "rust/sglang-api-codegen/"
+          ],
+          "role": "contract",
+          "stats": {
+            "files": 21,
+            "lines": 6898,
+            "test_files": 3,
+            "languages": [
+              {
+                "name": "Protocol Buffers",
+                "share": 0.522
+              },
+              {
+                "name": "Rust",
+                "share": 0.478
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 299,
+        "lines": 142772,
+        "test_files": 52,
+        "languages": [
+          {
+            "name": "Rust",
+            "share": 0.661
+          },
+          {
+            "name": "Python",
+            "share": 0.314
+          },
+          {
+            "name": "Protocol Buffers",
+            "share": 0.025
+          }
+        ]
+      }
+    },
+    {
+      "id": "diffusion",
+      "label": "SGLang Diffusion",
+      "layer": "entry",
+      "role": "service",
+      "summary": "独立的图像、视频、音频与动作生成框架：有自己的 HTTP 服务、调度器、流水线和模型实现，复用 SRT 的部分层和 sglang.kernels 的算子。",
+      "paths": [
+        "python/sglang/multimodal_gen/"
+      ],
+      "key_files": [
+        {
+          "path": "python/sglang/multimodal_gen/README.md",
+          "why": "支持的模型和特性一览"
+        }
+      ],
+      "children": [
+        {
+          "id": "dg-serve",
+          "label": "服务与调度",
+          "summary": "OpenAI 兼容的图像、视频接口和命令行；调度器把请求交给 GPU worker，worker 构建并运行流水线。",
+          "paths": [
+            "python/sglang/multimodal_gen/runtime/entrypoints/",
+            "python/sglang/multimodal_gen/runtime/managers/",
+            "python/sglang/multimodal_gen/runtime/disaggregation/",
+            "python/sglang/multimodal_gen/runtime/distributed/",
+            "python/sglang/multimodal_gen/runtime/platforms/",
+            "python/sglang/multimodal_gen/runtime/server_args/",
+            "python/sglang/multimodal_gen/runtime/launch_server.py",
+            "python/sglang/multimodal_gen/runtime/scheduler_client.py",
+            "python/sglang/multimodal_gen/runtime/observability/",
+            "python/sglang/multimodal_gen/runtime/utils/"
+          ],
+          "entry_points": [
+            {
+              "path": "python/sglang/multimodal_gen/runtime/entrypoints/openai/image_api.py",
+              "line": 245,
+              "match": "@router.post(\"/generations\", response_model=ImageResponse)",
+              "label": "图像生成接口"
+            }
+          ],
+          "role": "service",
+          "stats": {
+            "files": 163,
+            "lines": 64379,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "dg-pipe",
+          "label": "生成流水线",
+          "summary": "按阶段组合的流水线：文本编码、潜变量准备、去噪循环、解码；每种模型在 pipelines/ 里登记自己的流水线。",
+          "paths": [
+            "python/sglang/multimodal_gen/runtime/pipelines/",
+            "python/sglang/multimodal_gen/runtime/pipelines_core/",
+            "python/sglang/multimodal_gen/runtime/postprocess/",
+            "python/sglang/multimodal_gen/runtime/cache/",
+            "python/sglang/multimodal_gen/runtime/realtime/",
+            "python/sglang/multimodal_gen/runtime/vla/",
+            "python/sglang/multimodal_gen/runtime/post_training/"
+          ],
+          "role": "pipeline",
+          "stats": {
+            "files": 301,
+            "lines": 106295,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "dg-models",
+          "label": "DiT 与 VAE 等模型",
+          "summary": "DiT、VAE、文本编码器等模型实现，以及扩散专用的注意力、量化等层和权重加载。",
+          "paths": [
+            "python/sglang/multimodal_gen/runtime/models/",
+            "python/sglang/multimodal_gen/runtime/layers/",
+            "python/sglang/multimodal_gen/runtime/loader/",
+            "python/sglang/multimodal_gen/runtime/weights/",
+            "python/sglang/multimodal_gen/runtime/breakable_cuda_graph/"
+          ],
+          "role": "library",
+          "stats": {
+            "files": 371,
+            "lines": 175048,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "dg-configs",
+          "label": "模型与流水线配置",
+          "summary": "每个模型的架构配置、流水线配置和采样参数默认值。",
+          "paths": [
+            "python/sglang/multimodal_gen/configs/"
+          ],
+          "role": "library",
+          "stats": {
+            "files": 238,
+            "lines": 37096,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "dg-apps",
+          "label": "界面与插件",
+          "summary": "ComfyUI 插件和网页界面。",
+          "paths": [
+            "python/sglang/multimodal_gen/apps/"
+          ],
+          "role": "interface",
+          "stats": {
+            "files": 36,
+            "lines": 10466,
+            "test_files": 7,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 0.62
+              },
+              {
+                "name": "JavaScript",
+                "share": 0.296
+              },
+              {
+                "name": "CSS",
+                "share": 0.068
+              },
+              {
+                "name": "HTML",
+                "share": 0.016
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 1136,
+        "lines": 407135,
+        "test_files": 624,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 0.99
+          },
+          {
+            "name": "JavaScript",
+            "share": 0.008
+          },
+          {
+            "name": "CSS",
+            "share": 0.002
+          },
+          {
+            "name": "HTML",
+            "share": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "managers",
+      "label": "请求管理与调度",
+      "layer": "core",
+      "role": "service",
+      "summary": "一个引擎的多进程核心：TokenizerManager 分词并收发请求，Scheduler 组批、管理 KV 缓存并驱动模型执行，DetokenizerManager 把 token 还原成文本；进程之间用 ZMQ 通信。",
+      "responsibilities": [
+        "分词与多模态预处理",
+        "连续批处理：组批、抢占、重试",
+        "前缀缓存匹配与显存预算",
+        "驱动模型前向与采样",
+        "增量反分词与流式输出",
+        "约束解码与工具调用解析"
+      ],
+      "paths": [
+        "python/sglang/srt/managers/",
+        "python/sglang/srt/constrained/",
+        "python/sglang/srt/function_call/",
+        "python/sglang/srt/parser/"
+      ],
+      "key_files": [
+        {
+          "path": "python/sglang/srt/managers/io_struct.py",
+          "why": "进程之间传递的请求和输出的数据结构"
+        }
+      ],
+      "children": [
+        {
+          "id": "tok-mgr",
+          "label": "TokenizerManager",
+          "summary": "运行在 HTTP 服务所在的主进程：分词、预处理多模态输入，经 ZMQ 把请求发给调度器，再从反分词器收回结果，以异步流的形式返回。",
+          "paths": [
+            "python/sglang/srt/managers/tokenizer_manager.py",
+            "python/sglang/srt/managers/tokenizer_manager_score_mixin.py",
+            "python/sglang/srt/managers/tokenizer_control_mixin.py",
+            "python/sglang/srt/managers/multi_tokenizer_mixin.py",
+            "python/sglang/srt/managers/async_dynamic_batch_tokenizer.py",
+            "python/sglang/srt/managers/multimodal_processor.py",
+            "python/sglang/srt/managers/communicator.py"
+          ],
+          "entry_points": [
+            {
+              "path": "python/sglang/srt/managers/tokenizer_manager.py",
+              "line": 1176,
+              "match": "async def generate_request(",
+              "label": "提交一个生成请求"
+            }
+          ],
+          "role": "service",
+          "stats": {
+            "files": 7,
+            "lines": 8882,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "scheduler",
+          "label": "调度器 Scheduler",
+          "summary": "每个 TP 进程一个的事件循环：收请求、匹配前缀缓存、按策略组批（prefill 与 decode）、调用模型执行、处理结果并把输出发给反分词器；可让 CPU 调度与 GPU 计算重叠。",
+          "paths": [
+            "python/sglang/srt/managers/scheduler.py",
+            "python/sglang/srt/managers/scheduler_components/",
+            "python/sglang/srt/managers/schedule_batch.py",
+            "python/sglang/srt/managers/schedule_policy.py",
+            "python/sglang/srt/managers/req.py",
+            "python/sglang/srt/managers/tp_worker.py",
+            "python/sglang/srt/managers/scheduler_pp_mixin.py",
+            "python/sglang/srt/managers/overlap_utils.py",
+            "python/sglang/srt/managers/prefill_delayer.py"
+          ],
+          "entry_points": [
+            {
+              "path": "python/sglang/srt/managers/scheduler.py",
+              "line": 7877,
+              "match": "def run_scheduler_process(",
+              "label": "调度器进程入口"
+            },
+            {
+              "path": "python/sglang/srt/managers/scheduler.py",
+              "line": 2383,
+              "match": "def event_loop_normal(self):",
+              "label": "事件循环"
+            }
+          ],
+          "key_files": [
+            {
+              "path": "python/sglang/srt/managers/schedule_batch.py",
+              "why": "ScheduleBatch 与 ModelWorkerBatch：一批请求从调度到执行的数据结构"
+            },
+            {
+              "path": "python/sglang/srt/managers/schedule_policy.py",
+              "why": "按最长前缀等策略给等待队列排序，决定这一轮 prefill 收哪些请求"
+            }
+          ],
+          "role": "service",
+          "stats": {
+            "files": 39,
+            "lines": 31410,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "detok",
+          "label": "反分词器",
+          "summary": "独立进程：增量地把输出 token id 解码成文本、处理停止串，再发回 TokenizerManager。",
+          "paths": [
+            "python/sglang/srt/managers/detokenizer_manager.py",
+            "python/sglang/srt/managers/incremental_detokenize.py"
+          ],
+          "entry_points": [
+            {
+              "path": "python/sglang/srt/managers/detokenizer_manager.py",
+              "line": 164,
+              "match": "def event_loop(self):",
+              "label": "反分词事件循环"
+            }
+          ],
+          "role": "service",
+          "stats": {
+            "files": 2,
+            "lines": 804,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "dp-ctrl",
+          "label": "DP 控制器",
+          "summary": "数据并行时启动多组调度器，并把请求按负载分给各个 DP 副本。",
+          "paths": [
+            "python/sglang/srt/managers/data_parallel_controller.py"
+          ],
+          "role": "service",
+          "stats": {
+            "files": 1,
+            "lines": 1121,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "structured",
+          "label": "结构化输出与解析",
+          "summary": "约束解码的语法后端（xgrammar、outlines、llguidance），以及工具调用解析器和推理内容解析器。",
+          "paths": [
+            "python/sglang/srt/constrained/",
+            "python/sglang/srt/function_call/",
+            "python/sglang/srt/parser/"
+          ],
+          "role": "library",
+          "stats": {
+            "files": 88,
+            "lines": 32849,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 160,
+        "lines": 84663,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "kvcache",
+      "label": "KV 缓存",
+      "layer": "core",
+      "role": "storage",
+      "summary": "所有请求的 KV 缓存：基数树按前缀共享 KV，显存池分配 token 槽位，HiCache 把缓存分层放到主机内存和外部存储。",
+      "paths": [
+        "python/sglang/srt/mem_cache/",
+        "rust/sglang-radix-tree/",
+        "python/sglang/srt/managers/cache_controller.py"
+      ],
+      "key_files": [
+        {
+          "path": "python/sglang/srt/mem_cache/README.md",
+          "why": "缓存各部分的分工"
+        }
+      ],
+      "children": [
+        {
+          "id": "radix",
+          "label": "前缀缓存树",
+          "summary": "RadixCache 与统一基数缓存：按 token 前缀匹配、插入、加锁和淘汰，让前缀相同的请求复用已经算好的 KV。",
+          "paths": [
+            "python/sglang/srt/mem_cache/radix_cache.py",
+            "python/sglang/srt/mem_cache/unified_radix_cache.py",
+            "python/sglang/srt/mem_cache/unified_cache/",
+            "python/sglang/srt/mem_cache/base_prefix_cache.py",
+            "python/sglang/srt/mem_cache/pure_swa_radix_cache.py",
+            "python/sglang/srt/mem_cache/evict_policy.py",
+            "python/sglang/srt/mem_cache/common.py"
+          ],
+          "entry_points": [
+            {
+              "path": "python/sglang/srt/mem_cache/radix_cache.py",
+              "line": 450,
+              "match": "def match_prefix(self, params: MatchPrefixParams) -> MatchResult:",
+              "label": "前缀匹配"
+            }
+          ],
+          "role": "storage",
+          "stats": {
+            "files": 24,
+            "lines": 20781,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "rs-tree",
+          "label": "Rust 树核心",
+          "summary": "统一基数缓存的树操作（匹配、插入、淘汰、KV 事件）用 Rust 实现，经 PyO3 绑定；平台或配置不支持时退回 Python 实现。",
+          "paths": [
+            "rust/sglang-radix-tree/",
+            "python/sglang/srt/mem_cache/rust_tree_core/"
+          ],
+          "role": "library",
+          "stats": {
+            "files": 15,
+            "lines": 19614,
+            "test_files": 8,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 0.916
+              },
+              {
+                "name": "Python",
+                "share": 0.081
+              },
+              {
+                "name": "C",
+                "share": 0.003
+              }
+            ]
+          }
+        },
+        {
+          "id": "pools",
+          "label": "KV 显存池",
+          "summary": "req_to_token 与 token_to_kv 两级显存池和分配器；由 ModelRunner 按显存预算创建，注意力后端直接读写其中的 K、V。",
+          "paths": [
+            "python/sglang/srt/mem_cache/memory_pool.py",
+            "python/sglang/srt/mem_cache/allocator/",
+            "python/sglang/srt/mem_cache/kv/",
+            "python/sglang/srt/mem_cache/swa_memory_pool.py",
+            "python/sglang/srt/mem_cache/unified_memory_pool.py",
+            "python/sglang/srt/mem_cache/allocation.py",
+            "python/sglang/srt/mem_cache/layout/",
+            "python/sglang/srt/mem_cache/kv_cache_builder.py",
+            "python/sglang/srt/mem_cache/kv_cache_configurator.py"
+          ],
+          "role": "storage",
+          "stats": {
+            "files": 62,
+            "lines": 37316,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "hicache",
+          "label": "分层缓存 HiCache",
+          "summary": "把 KV 备份到主机内存（L2）和外部存储（L3，如 Mooncake Store、3FS），命中时再取回 GPU。",
+          "paths": [
+            "python/sglang/srt/mem_cache/hicache_storage.py",
+            "python/sglang/srt/mem_cache/storage/",
+            "python/sglang/srt/mem_cache/memory_pool_host.py",
+            "python/sglang/srt/mem_cache/pool_host/",
+            "python/sglang/srt/mem_cache/host_memory.py",
+            "python/sglang/srt/mem_cache/storage_prefetch.py",
+            "python/sglang/srt/managers/cache_controller.py"
+          ],
+          "role": "storage",
+          "stats": {
+            "files": 76,
+            "lines": 37240,
+            "test_files": 7,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 0.999
+              },
+              {
+                "name": "C++",
+                "share": 0.001
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 241,
+        "lines": 142997,
+        "test_files": 15,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 0.87
+          },
+          {
+            "name": "Rust",
+            "share": 0.126
+          },
+          {
+            "name": "C++",
+            "share": 0.004
+          },
+          {
+            "name": "C",
+            "share": 0.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "disagg",
+      "label": "P/D 分离",
+      "layer": "core",
+      "role": "service",
+      "summary": "把 prefill 和 decode 放到不同实例上：prefill 实例算完把 KV 传给 decode 实例。这里也有编码器分离（EPD）和 KV 事件发布器。",
+      "paths": [
+        "python/sglang/srt/disaggregation/"
+      ],
+      "children": [
+        {
+          "id": "pd",
+          "label": "Prefill 与 Decode",
+          "summary": "两种角色各自的调度器事件循环和队列：prefill 端算完发送 KV；decode 端预先分配显存，等 KV 到齐再开始解码。",
+          "paths": [
+            "python/sglang/srt/disaggregation/prefill.py",
+            "python/sglang/srt/disaggregation/decode.py",
+            "python/sglang/srt/disaggregation/decode_schedule_batch_mixin.py",
+            "python/sglang/srt/disaggregation/decode_hicache_mixin.py",
+            "python/sglang/srt/disaggregation/decode_kvcache_offload_manager.py",
+            "python/sglang/srt/disaggregation/common/",
+            "python/sglang/srt/disaggregation/base/",
+            "python/sglang/srt/disaggregation/utils.py"
+          ],
+          "role": "service",
+          "stats": {
+            "files": 19,
+            "lines": 18211,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "transfer",
+          "label": "KV 传输后端",
+          "summary": "Mooncake、NIXL、Mori、Ascend 等传输实现，按 --disaggregation-transfer-backend 选择。",
+          "paths": [
+            "python/sglang/srt/disaggregation/mooncake/",
+            "python/sglang/srt/disaggregation/nixl/",
+            "python/sglang/srt/disaggregation/mori/",
+            "python/sglang/srt/disaggregation/ascend/",
+            "python/sglang/srt/disaggregation/fake/",
+            "python/sglang/srt/disaggregation/transport/"
+          ],
+          "role": "platform",
+          "stats": {
+            "files": 25,
+            "lines": 13339,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "epd",
+          "label": "编码器分离",
+          "summary": "把多模态编码器放到单独的实例上运行，再把嵌入传给语言模型实例。",
+          "paths": [
+            "python/sglang/srt/disaggregation/encoder/"
+          ],
+          "role": "service",
+          "stats": {
+            "files": 7,
+            "lines": 9485,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 57,
+        "lines": 42774,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "executor",
+      "label": "模型执行",
+      "layer": "core",
+      "role": "library",
+      "summary": "把调度器组好的批次跑在 GPU 上：ModelRunner 准备 ForwardBatch，选择 CUDA Graph 或即时执行，再采样下一个 token；这里还有权重加载、投机解码和 LoRA。",
+      "paths": [
+        "python/sglang/srt/model_executor/",
+        "python/sglang/srt/model_loader/",
+        "python/sglang/srt/speculative/",
+        "python/sglang/srt/lora/",
+        "python/sglang/srt/sampling/",
+        "python/sglang/srt/compilation/",
+        "python/sglang/srt/connector/",
+        "python/sglang/srt/weight_cache/",
+        "python/sglang/srt/beam_search/",
+        "python/sglang/srt/dllm/",
+        "python/sglang/srt/batch_overlap/",
+        "python/sglang/srt/checkpoint_engine/"
+      ],
+      "children": [
+        {
+          "id": "runner",
+          "label": "ModelRunner",
+          "summary": "加载模型、创建 KV 显存池和注意力后端；forward 时 decode 和 prefill 批次可以重放捕获好的 CUDA Graph，否则即时执行。",
+          "paths": [
+            "python/sglang/srt/model_executor/"
+          ],
+          "entry_points": [
+            {
+              "path": "python/sglang/srt/model_executor/model_runner.py",
+              "line": 2097,
+              "match": "def forward(",
+              "label": "一个批次的前向"
+            }
+          ],
+          "key_files": [
+            {
+              "path": "python/sglang/srt/model_executor/forward_batch_info.py",
+              "why": "ForwardBatch：传给模型和每一层的批次信息"
+            }
+          ],
+          "role": "library",
+          "stats": {
+            "files": 76,
+            "lines": 31037,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "loader",
+          "label": "权重加载",
+          "summary": "从本地、Hugging Face Hub 或远程存储（S3、Redis、另一个运行中的实例）加载权重，按需量化和分片。",
+          "paths": [
+            "python/sglang/srt/model_loader/",
+            "python/sglang/srt/connector/",
+            "python/sglang/srt/weight_cache/",
+            "python/sglang/srt/checkpoint_engine/"
+          ],
+          "role": "library",
+          "stats": {
+            "files": 43,
+            "lines": 18472,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "spec",
+          "label": "投机解码",
+          "summary": "EAGLE、MTP、n-gram 等投机解码：草稿模型先提出多个 token，目标模型一次验证。",
+          "paths": [
+            "python/sglang/srt/speculative/"
+          ],
+          "role": "library",
+          "stats": {
+            "files": 80,
+            "lines": 39890,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "lora",
+          "label": "LoRA",
+          "summary": "多个 LoRA 适配器的加载、显存管理和批量计算后端。",
+          "paths": [
+            "python/sglang/srt/lora/"
+          ],
+          "role": "library",
+          "stats": {
+            "files": 72,
+            "lines": 24065,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "sampling",
+          "label": "采样参数",
+          "summary": "每批的采样参数与惩罚项（SamplingBatchInfo）、自定义 logit 处理器，以及 beam search。",
+          "paths": [
+            "python/sglang/srt/sampling/",
+            "python/sglang/srt/beam_search/"
+          ],
+          "role": "library",
+          "stats": {
+            "files": 48,
+            "lines": 10887,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "compile",
+          "label": "编译",
+          "summary": "torch.compile 与分段 CUDA Graph 的编译后端。",
+          "paths": [
+            "python/sglang/srt/compilation/"
+          ],
+          "role": "tooling",
+          "stats": {
+            "files": 12,
+            "lines": 2078,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 346,
+        "lines": 131677,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "models",
+      "label": "模型实现",
+      "layer": "core",
+      "role": "library",
+      "summary": "各模型架构的 PyTorch 实现（Llama、Qwen、DeepSeek 等数百种）、模型配置，以及视觉语言模型的多模态输入处理。",
+      "paths": [
+        "python/sglang/srt/models/",
+        "python/sglang/srt/configs/",
+        "python/sglang/srt/multimodal/",
+        "python/sglang/srt/hf_transformers/",
+        "python/sglang/srt/rocm_muse_spark/",
+        "python/sglang/srt/managers/mm_utils.py",
+        "rust/sglang-mm/"
+      ],
+      "children": [
+        {
+          "id": "model-defs",
+          "label": "模型定义",
+          "summary": "每个文件一种架构：用 SGLang 的层（RadixAttention、并行线性层、MoE）搭出模型，并实现 load_weights。",
+          "paths": [
+            "python/sglang/srt/models/",
+            "python/sglang/srt/rocm_muse_spark/"
+          ],
+          "key_files": [
+            {
+              "path": "python/sglang/srt/models/llama.py",
+              "why": "最典型的一个：注意力、MLP、解码层和 LogitsProcessor 怎样组合"
+            }
+          ],
+          "role": "library",
+          "stats": {
+            "files": 382,
+            "lines": 231419,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "model-cfg",
+          "label": "模型配置",
+          "summary": "ModelConfig 和各模型的 Hugging Face 配置类，以及 transformers 分词器、处理器的适配。",
+          "paths": [
+            "python/sglang/srt/configs/",
+            "python/sglang/srt/hf_transformers/"
+          ],
+          "role": "library",
+          "stats": {
+            "files": 112,
+            "lines": 27007,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "mm",
+          "label": "多模态处理",
+          "summary": "图像、视频、音频的预处理器，以及把多模态嵌入填回 token 序列的通用流程（mm_utils）。",
+          "paths": [
+            "python/sglang/srt/multimodal/",
+            "python/sglang/srt/managers/mm_utils.py"
+          ],
+          "role": "pipeline",
+          "stats": {
+            "files": 139,
+            "lines": 38973,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "rs-mm",
+          "label": "Rust 多模态预处理",
+          "summary": "Rust 写的多模态预处理，编译成 PyO3 扩展 _multimodal 供部分模型的处理器调用；Rust 前端也依赖它。",
+          "paths": [
+            "rust/sglang-mm/"
+          ],
+          "role": "library",
+          "stats": {
+            "files": 14,
+            "lines": 3415,
+            "test_files": 6,
+            "languages": [
+              {
+                "name": "Rust",
+                "share": 0.953
+              },
+              {
+                "name": "Python",
+                "share": 0.047
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 647,
+        "lines": 300814,
+        "test_files": 6,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 0.989
+          },
+          {
+            "name": "Rust",
+            "share": 0.011
+          }
+        ]
+      }
+    },
+    {
+      "id": "layers",
+      "label": "网络层",
+      "layer": "core",
+      "role": "library",
+      "summary": "模型用到的各种层：注意力、MoE、量化、并行线性层、归一化、旋转位置编码、logits 与采样；CUDA 以外的硬件由硬件后端提供实现。",
+      "paths": [
+        "python/sglang/srt/layers/",
+        "python/sglang/srt/hardware_backend/",
+        "python/sglang/srt/kernel_plugins/"
+      ],
+      "key_files": [
+        {
+          "path": "python/sglang/srt/layers/radix_attention.py",
+          "why": "模型里的注意力层：把计算交给当前的注意力后端"
+        }
+      ],
+      "children": [
+        {
+          "id": "attention",
+          "label": "注意力后端",
+          "summary": "RadixAttention 把计算交给当前的注意力后端：FlashInfer、FlashAttention、Triton、FlashMLA、TRT-LLM 等；后端从 KV 显存池读写 K、V。",
+          "paths": [
+            "python/sglang/srt/layers/attention/",
+            "python/sglang/srt/layers/radix_attention.py"
+          ],
+          "role": "library",
+          "stats": {
+            "files": 172,
+            "lines": 108904,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "moe",
+          "label": "MoE",
+          "summary": "专家路由（top-k）、融合 MoE 内核，以及专家并行时的 token 分发（DeepEP 等）。",
+          "paths": [
+            "python/sglang/srt/layers/moe/"
+          ],
+          "role": "library",
+          "stats": {
+            "files": 77,
+            "lines": 41926,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "quant",
+          "label": "量化",
+          "summary": "FP8、FP4、INT8、AWQ、GPTQ 等量化方法，各自提供线性层和 MoE 的权重格式与计算。",
+          "paths": [
+            "python/sglang/srt/layers/quantization/"
+          ],
+          "role": "library",
+          "stats": {
+            "files": 124,
+            "lines": 52618,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "hw",
+          "label": "其他硬件后端",
+          "summary": "NPU、MLU、XPU、MUSA、CPU 等设备上的注意力、MoE、量化、图执行和显存池实现。",
+          "paths": [
+            "python/sglang/srt/hardware_backend/",
+            "python/sglang/srt/kernel_plugins/"
+          ],
+          "role": "platform",
+          "stats": {
+            "files": 176,
+            "lines": 60762,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 688,
+        "lines": 316040,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1.0
+          }
+        ]
+      }
+    },
+    {
+      "id": "kernels",
+      "label": "sglang.kernels",
+      "layer": "base",
+      "role": "library",
+      "summary": "统一的算子命名空间：ops/ 按算子分组提供可调用的内核，注册表按硬件和能力选择后端实现；jit/ 负责即时编译，aot/ 是预编译 sgl_kernel 包的源码。",
+      "paths": [
+        "python/sglang/kernels/"
+      ],
+      "key_files": [
+        {
+          "path": "python/sglang/kernels/README.md",
+          "why": "目录约定和全部算子分组"
+        }
+      ],
+      "children": [
+        {
+          "id": "k-ops",
+          "label": "算子实现",
+          "summary": "注意力、MoE、GEMM、量化、归一化、KV 缓存、采样等算子组，每组一个子包，用 Triton、CUDA 或 JIT 实现。",
+          "paths": [
+            "python/sglang/kernels/ops/"
+          ],
+          "role": "library",
+          "stats": {
+            "files": 1028,
+            "lines": 395306,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 0.977
+              },
+              {
+                "name": "CUDA",
+                "share": 0.017
+              },
+              {
+                "name": "C",
+                "share": 0.003
+              },
+              {
+                "name": "Assembly",
+                "share": 0.003
+              },
+              {
+                "name": "C++",
+                "share": 0.001
+              }
+            ]
+          }
+        },
+        {
+          "id": "k-jit",
+          "label": "JIT 编译",
+          "summary": "即时编译 CUDA 内核的工具和共享的 C++ 源码。",
+          "paths": [
+            "python/sglang/kernels/jit/"
+          ],
+          "role": "tooling",
+          "stats": {
+            "files": 81,
+            "lines": 25178,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "CUDA",
+                "share": 0.371
+              },
+              {
+                "name": "C",
+                "share": 0.34
+              },
+              {
+                "name": "Python",
+                "share": 0.231
+              },
+              {
+                "name": "C++",
+                "share": 0.059
+              }
+            ]
+          }
+        },
+        {
+          "id": "k-aot",
+          "label": "sgl_kernel 预编译",
+          "summary": "AOT 编译的 sgl_kernel 包的源码树，有自己的 API 和打包，不随 sglang 包发布。",
+          "paths": [
+            "python/sglang/kernels/aot/"
+          ],
+          "role": "library",
+          "stats": {
+            "files": 195,
+            "lines": 65999,
+            "test_files": 30,
+            "languages": [
+              {
+                "name": "C++",
+                "share": 0.433
+              },
+              {
+                "name": "CUDA",
+                "share": 0.211
+              },
+              {
+                "name": "C",
+                "share": 0.198
+              },
+              {
+                "name": "Python",
+                "share": 0.152
+              },
+              {
+                "name": "Shell",
+                "share": 0.006
+              }
+            ]
+          }
+        },
+        {
+          "id": "k-reg",
+          "label": "注册与选择",
+          "summary": "KernelSpec、注册表、按硬件能力选内核的 selector，以及多后端算子的 BaseFusedOp。",
+          "paths": [
+            "python/sglang/kernels/registry.py",
+            "python/sglang/kernels/selector.py",
+            "python/sglang/kernels/spec.py",
+            "python/sglang/kernels/fused_op.py",
+            "python/sglang/kernels/arch/"
+          ],
+          "role": "library",
+          "stats": {
+            "files": 8,
+            "lines": 1394,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 1342,
+        "lines": 495230,
+        "test_files": 30,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 0.829
+          },
+          {
+            "name": "C++",
+            "share": 0.061
+          },
+          {
+            "name": "CUDA",
+            "share": 0.061
+          },
+          {
+            "name": "C",
+            "share": 0.046
+          },
+          {
+            "name": "Assembly",
+            "share": 0.002
+          },
+          {
+            "name": "Shell",
+            "share": 0.001
+          }
+        ]
+      }
+    },
+    {
+      "id": "platform",
+      "label": "公共底座",
+      "layer": "base",
+      "role": "platform",
+      "summary": "各模块共用的底座：启动参数与环境变量、张量并行等分布式通信、设备平台探测、Prometheus 指标与追踪、Rust 扩展加载，以及通用工具函数。",
+      "paths": [
+        "python/sglang/srt/distributed/",
+        "python/sglang/srt/eplb/",
+        "python/sglang/srt/elastic_ep/",
+        "python/sglang/srt/observability/",
+        "python/sglang/srt/utils/",
+        "python/sglang/srt/server_args.py",
+        "python/sglang/srt/arg_groups/",
+        "python/sglang/srt/environ.py",
+        "python/sglang/srt/runtime_context.py",
+        "python/sglang/srt/platforms/",
+        "python/sglang/srt/rust_extensions/"
+      ],
+      "children": [
+        {
+          "id": "config",
+          "label": "启动参数",
+          "summary": "ServerArgs 定义全部命令行参数；arg_groups 里的钩子按模型和硬件校验、补全参数；environ.py 登记环境变量。",
+          "paths": [
+            "python/sglang/srt/server_args.py",
+            "python/sglang/srt/arg_groups/",
+            "python/sglang/srt/environ.py",
+            "python/sglang/srt/runtime_context.py"
+          ],
+          "role": "platform",
+          "stats": {
+            "files": 100,
+            "lines": 34626,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "dist",
+          "label": "分布式通信",
+          "summary": "TP、PP、EP、DP 通信组的建立，自定义 all-reduce 和 NCCL 封装，专家负载均衡（EPLB）和弹性 EP。",
+          "paths": [
+            "python/sglang/srt/distributed/",
+            "python/sglang/srt/eplb/",
+            "python/sglang/srt/elastic_ep/"
+          ],
+          "role": "platform",
+          "stats": {
+            "files": 64,
+            "lines": 24064,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        },
+        {
+          "id": "obs",
+          "label": "可观测性",
+          "summary": "Prometheus 指标、请求追踪和性能计时。",
+          "paths": [
+            "python/sglang/srt/observability/"
+          ],
+          "role": "platform",
+          "stats": {
+            "files": 18,
+            "lines": 9533,
+            "test_files": 0,
+            "languages": [
+              {
+                "name": "Python",
+                "share": 1.0
+              }
+            ]
+          }
+        }
+      ],
+      "stats": {
+        "files": 257,
+        "lines": 86239,
+        "test_files": 0,
+        "languages": [
+          {
+            "name": "Python",
+            "share": 1.0
+          }
+        ]
+      }
+    }
+  ],
+  "externals": [
+    {
+      "id": "clients",
+      "label": "应用与客户端",
+      "role": "interface",
+      "location": "HTTP：OpenAI 兼容接口、/generate",
+      "summary": "调用服务的应用、SDK 和 curl；可以直连一个引擎，也可以经过路由器"
+    },
+    {
+      "id": "hfhub",
+      "label": "Hugging Face Hub",
+      "role": "platform",
+      "location": "huggingface.co",
+      "summary": "模型权重、配置和分词器的来源"
+    },
+    {
+      "id": "flashinfer",
+      "label": "FlashInfer",
+      "role": "library",
+      "location": "flashinfer Python 包",
+      "summary": "常用的 CUDA 注意力内核库，也提供采样和通信融合算子"
+    },
+    {
+      "id": "nccl",
+      "label": "NCCL / RCCL",
+      "role": "library",
+      "location": "libnccl.so.2，ROCm 上为 librccl.so.1",
+      "summary": "GPU 之间的集合通信库，SGLang 用 ctypes 直接调用"
+    },
+    {
+      "id": "kvxfer",
+      "label": "Mooncake / NIXL",
+      "role": "platform",
+      "location": "mooncake、nixl Python 包",
+      "summary": "跨机器的 RDMA 传输引擎，在 prefill 与 decode 实例之间搬运 KV"
+    },
+    {
+      "id": "prometheus",
+      "label": "Prometheus",
+      "role": "tooling",
+      "location": "引擎的 /metrics 接口",
+      "summary": "抓取吞吐、延迟、缓存命中率等指标"
+    },
+    {
+      "id": "dynamo",
+      "label": "Dynamo 组件",
+      "role": "library",
+      "location": "dynamo-renderer、dynamo-parsers 等 Rust crate",
+      "summary": "NVIDIA Dynamo 的对话模板渲染、分词器和解析器，由 Rust 预处理器包装使用"
+    }
+  ],
+  "edges": [
+    {
+      "from": "clients",
+      "to": "rt-api",
+      "kind": "call",
+      "label": "经路由器发请求",
+      "evidence": {
+        "path": "sgl-router/src/server/app.rs",
+        "line": 251,
+        "match": "\"/v1/chat/completions\","
+      }
+    },
+    {
+      "from": "clients",
+      "to": "server",
+      "kind": "call",
+      "label": "直连引擎的 HTTP 接口",
+      "evidence": {
+        "path": "python/sglang/srt/entrypoints/http_server.py",
+        "line": 1902,
+        "match": "@app.post(\"/v1/chat/completions\""
+      }
+    },
+    {
+      "from": "clients",
+      "to": "dg-serve",
+      "kind": "call",
+      "label": "图像与视频生成请求",
+      "evidence": {
+        "path": "python/sglang/multimodal_gen/runtime/entrypoints/openai/image_api.py",
+        "line": 245,
+        "match": "@router.post(\"/generations\""
+      }
+    },
+    {
+      "from": "rt-api",
+      "to": "rt-policy",
+      "kind": "call",
+      "label": "在桶内挑选引擎",
+      "evidence": {
+        "path": "sgl-router/src/server/routes/chat/reorg.rs",
+        "line": 87,
+        "match": "bucket.pick_engines(&ctx.registry, &bucket_request)"
+      }
+    },
+    {
+      "from": "rt-api",
+      "to": "kv-indexer",
+      "kind": "call",
+      "label": "查询前缀命中",
+      "evidence": {
+        "path": "sgl-router/src/server/routes/chat.rs",
+        "line": 697,
+        "match": "index.match_prefix(hashes).await"
+      }
+    },
+    {
+      "from": "rt-api",
+      "to": "server",
+      "kind": "call",
+      "label": "转发到选中的引擎",
+      "evidence": {
+        "path": "sgl-router/src/proxy/mod.rs",
+        "line": 303,
+        "match": "self.client_for(protocol).post(url.clone()).body(body)",
+        "note": "地址是引擎的 URL 加上原请求的路径；P/D 模式下同一个请求同时发给 prefill 和 decode 引擎。"
+      }
+    },
+    {
+      "from": "scheduler",
+      "to": "rt-state",
+      "kind": "data",
+      "label": "KV 事件与负载报告",
+      "evidence": {
+        "path": "python/sglang/srt/managers/scheduler_components/load_publisher.py",
+        "line": 266,
+        "match": "self._socket.send_multipart((LOAD_TOPIC.encode(), seq, payload))",
+        "note": "负载经这个 ZMQ PUB 套接字发出；KV 事件由 kv_events_publisher.py 第 104 行创建的发布器发出，路由器在 state/kv_events/subscriber.rs 订阅。"
+      }
+    },
+    {
+      "from": "scheduler",
+      "to": "kv-indexer",
+      "kind": "data",
+      "label": "KV 事件经桥接写入索引",
+      "evidence": {
+        "path": "sgl-router/sgl-kv-indexer/src/bridge.rs",
+        "line": 309,
+        "match": "subscriber.subscribe(&config.event_topic).await?;",
+        "note": "桥接进程订阅引擎的 ZMQ KV 事件，再经 gRPC 写进索引。"
+      }
+    },
+    {
+      "from": "server",
+      "to": "compat-api",
+      "kind": "call",
+      "label": "交给 OpenAI 兼容处理器",
+      "evidence": {
+        "path": "python/sglang/srt/entrypoints/http_server.py",
+        "line": 1908,
+        "match": "openai_serving_chat.handle_request("
+      }
+    },
+    {
+      "from": "server",
+      "to": "tok-mgr",
+      "kind": "call",
+      "label": "原生 /generate 请求",
+      "evidence": {
+        "path": "python/sglang/srt/entrypoints/http_server.py",
+        "line": 814,
+        "match": "_global_state.tokenizer_manager.generate_request("
+      }
+    },
+    {
+      "from": "compat-api",
+      "to": "tok-mgr",
+      "kind": "call",
+      "label": "改写后提交生成请求",
+      "evidence": {
+        "path": "python/sglang/srt/entrypoints/openai/serving_chat.py",
+        "line": 2548,
+        "match": "self.tokenizer_manager.generate_request(adapted_request, raw_request)"
+      }
+    },
+    {
+      "from": "compat-api",
+      "to": "structured",
+      "kind": "call",
+      "label": "解析工具调用与推理内容",
+      "evidence": {
+        "path": "python/sglang/srt/entrypoints/openai/serving_chat.py",
+        "line": 1784,
+        "match": "parser = FunctionCallParser(effective_tools, self.tool_call_parser)"
+      }
+    },
+    {
+      "from": "server",
+      "to": "scheduler",
+      "kind": "call",
+      "label": "拉起调度器进程",
+      "evidence": {
+        "path": "python/sglang/srt/entrypoints/engine.py",
+        "line": 278,
+        "match": "run_scheduler_process_func: Callable = staticmethod(run_scheduler_process)"
+      }
+    },
+    {
+      "from": "server",
+      "to": "detok",
+      "kind": "call",
+      "label": "拉起反分词进程",
+      "evidence": {
+        "path": "python/sglang/srt/entrypoints/engine.py",
+        "line": 279,
+        "match": "run_detokenizer_process_func: Callable = staticmethod(run_detokenizer_process)"
+      }
+    },
+    {
+      "from": "server",
+      "to": "dp-ctrl",
+      "kind": "call",
+      "label": "数据并行时改由 DP 控制器拉起",
+      "evidence": {
+        "path": "python/sglang/srt/entrypoints/engine.py",
+        "line": 988,
+        "match": "target=run_data_parallel_controller_process,"
+      }
+    },
+    {
+      "from": "dp-ctrl",
+      "to": "scheduler",
+      "kind": "call",
+      "label": "每个 DP 副本一组调度器",
+      "evidence": {
+        "path": "python/sglang/srt/managers/data_parallel_controller.py",
+        "line": 854,
+        "match": "target=self.run_scheduler_process_func,"
+      }
+    },
+    {
+      "from": "server",
+      "to": "prometheus",
+      "kind": "data",
+      "label": "暴露 /metrics",
+      "evidence": {
+        "path": "python/sglang/srt/entrypoints/server_utils.py",
+        "line": 65,
+        "match": "metrics_route = Mount(\"/metrics\", make_asgi_app(registry=registry))"
+      }
+    },
+    {
+      "from": "lang",
+      "to": "server",
+      "kind": "call",
+      "label": "调用 /generate",
+      "evidence": {
+        "path": "python/sglang/lang/backend/runtime_endpoint.py",
+        "line": 86,
+        "match": "self.base_url + \"/generate\","
+      }
+    },
+    {
+      "from": "cli",
+      "to": "server",
+      "kind": "call",
+      "label": "sglang serve 启动服务",
+      "evidence": {
+        "path": "python/sglang/launch_server.py",
+        "line": 50,
+        "match": "from sglang.srt.entrypoints.http_server import launch_server"
+      }
+    },
+    {
+      "from": "cli",
+      "to": "dg-serve",
+      "kind": "call",
+      "label": "sglang generate 转给扩散命令行",
+      "evidence": {
+        "path": "python/sglang/cli/generate.py",
+        "line": 15,
+        "match": "from sglang.multimodal_gen.runtime.entrypoints.cli.generate import ("
+      }
+    },
+    {
+      "from": "tok-mgr",
+      "to": "scheduler",
+      "kind": "data",
+      "label": "分词后的请求（ZMQ）",
+      "evidence": {
+        "path": "python/sglang/srt/managers/tokenizer_manager.py",
+        "line": 924,
+        "match": "return sock_send(self.send_to_scheduler, obj)"
+      }
+    },
+    {
+      "from": "tok-mgr",
+      "to": "mm",
+      "kind": "call",
+      "label": "预处理图像、视频输入",
+      "evidence": {
+        "path": "python/sglang/srt/managers/tokenizer_manager.py",
+        "line": 1571,
+        "match": "mm_inputs = await self.mm_processor.process_mm_data_async("
+      }
+    },
+    {
+      "from": "scheduler",
+      "to": "detok",
+      "kind": "data",
+      "label": "输出的 token id（ZMQ）",
+      "evidence": {
+        "path": "python/sglang/srt/managers/scheduler_components/output_streamer.py",
+        "line": 355,
+        "match": "self.send_to_detokenizer.send_output(payload)"
+      }
+    },
+    {
+      "from": "detok",
+      "to": "tok-mgr",
+      "kind": "data",
+      "label": "解码后的文本（ZMQ）",
+      "evidence": {
+        "path": "python/sglang/srt/managers/detokenizer_manager.py",
+        "line": 171,
+        "match": "sock_send(self.send_to_tokenizer, output)"
+      }
+    },
+    {
+      "from": "rs-server",
+      "to": "scheduler",
+      "kind": "data",
+      "label": "进程内直接交换请求",
+      "evidence": {
+        "path": "python/sglang/srt/managers/scheduler.py",
+        "line": 2943,
+        "match": "self.recv_from_tokenizer = rust_server",
+        "note": "开启 Rust 前端时，调度器从嵌入的 Rust 服务而不是 ZMQ 读取请求；Rust 服务以线程运行在调度器进程里。"
+      }
+    },
+    {
+      "from": "rs-server",
+      "to": "rs-processor",
+      "kind": "call",
+      "label": "分词与渲染对话模板",
+      "evidence": {
+        "path": "rust/sglang-server/src/tokenizer_manager/tokenizer.rs",
+        "line": 17,
+        "match": "use sglang_processor::{DynamoTokenizer, ProcessorError, TextTokenizer};"
+      }
+    },
+    {
+      "from": "rs-processor",
+      "to": "dynamo",
+      "kind": "call",
+      "label": "包装 Dynamo 的解析器",
+      "evidence": {
+        "path": "rust/sglang-processor/src/parser/tools.rs",
+        "line": 6,
+        "match": "use dynamo_parsers::parsers::get_tool_parser_map;"
+      }
+    },
+    {
+      "from": "mm",
+      "to": "rs-mm",
+      "kind": "call",
+      "label": "调用 Rust 预处理扩展",
+      "evidence": {
+        "path": "python/sglang/srt/multimodal/processors/deepseek_v41.py",
+        "line": 49,
+        "match": "\"sglang.srt.rust_extensions._multimodal\""
+      }
+    },
+    {
+      "from": "scheduler",
+      "to": "radix",
+      "kind": "call",
+      "label": "匹配请求的前缀",
+      "evidence": {
+        "path": "python/sglang/srt/managers/req.py",
+        "line": 1158,
+        "match": "match_result = match_kv_cache(",
+        "note": "调度器在 scheduler.py 第 4153 行对每个新请求调用 init_next_round_input，这里再调用前缀树的 match_prefix。"
+      }
+    },
+    {
+      "from": "radix",
+      "to": "rs-tree",
+      "kind": "call",
+      "label": "默认使用 Rust 树核心",
+      "evidence": {
+        "path": "python/sglang/srt/mem_cache/unified_cache/tree_core_registry.py",
+        "line": 42,
+        "match": "_RUST_TREE_CORE_MODULE = \"sglang.srt.mem_cache.rust_tree_core.mem_cache\""
+      }
+    },
+    {
+      "from": "scheduler",
+      "to": "runner",
+      "kind": "call",
+      "label": "执行一个批次",
+      "evidence": {
+        "path": "python/sglang/srt/managers/tp_worker.py",
+        "line": 738,
+        "match": "out = self.model_runner.forward("
+      }
+    },
+    {
+      "from": "scheduler",
+      "to": "structured",
+      "kind": "call",
+      "label": "约束解码的语法",
+      "evidence": {
+        "path": "python/sglang/srt/managers/scheduler.py",
+        "line": 2874,
+        "match": "self.grammar_manager = GrammarManager(self)"
+      }
+    },
+    {
+      "from": "scheduler",
+      "to": "spec",
+      "kind": "call",
+      "label": "创建草稿 worker",
+      "evidence": {
+        "path": "python/sglang/srt/managers/scheduler.py",
+        "line": 1199,
+        "match": "DraftWorkerClass = self.spec_algorithm.create_worker(self.server_args)"
+      }
+    },
+    {
+      "from": "scheduler",
+      "to": "pd",
+      "kind": "call",
+      "label": "P/D 角色的事件循环",
+      "evidence": {
+        "path": "python/sglang/srt/managers/scheduler.py",
+        "line": 7803,
+        "match": "scheduler.event_loop_normal_disagg_prefill()",
+        "note": "按 --disaggregation-mode 选择事件循环；prefill 与 decode 的循环定义在 disaggregation/ 里，以 mixin 并入调度器。"
+      }
+    },
+    {
+      "from": "scheduler",
+      "to": "dist",
+      "kind": "call",
+      "label": "建立 TP、PP 等通信组",
+      "evidence": {
+        "path": "python/sglang/srt/managers/scheduler.py",
+        "line": 631,
+        "match": "bootstrap.init_parallel_runtime("
+      }
+    },
+    {
+      "from": "pd",
+      "to": "transfer",
+      "kind": "call",
+      "label": "按后端创建 KV 发送端",
+      "evidence": {
+        "path": "python/sglang/srt/disaggregation/prefill.py",
+        "line": 580,
+        "match": "kv_sender_class = get_kv_class(backend, KVClassType.SENDER)"
+      }
+    },
+    {
+      "from": "transfer",
+      "to": "kvxfer",
+      "kind": "call",
+      "label": "RDMA 传输 KV",
+      "evidence": {
+        "path": "python/sglang/srt/disaggregation/nixl/transport.py",
+        "line": 156,
+        "match": "agent = nixl_agent(str(uuid.uuid4()), agent_config)",
+        "note": "这是 NIXL 后端；Mooncake 后端经 distributed/device_communicators/mooncake_transfer_engine.py 使用 mooncake 包。"
+      }
+    },
+    {
+      "from": "spec",
+      "to": "runner",
+      "kind": "call",
+      "label": "草稿模型前向",
+      "evidence": {
+        "path": "python/sglang/srt/speculative/eagle_worker_v2.py",
+        "line": 1108,
+        "match": "self.draft_runner.forward(forward_batch)"
+      }
+    },
+    {
+      "from": "runner",
+      "to": "model-defs",
+      "kind": "call",
+      "label": "调用模型的 forward",
+      "evidence": {
+        "path": "python/sglang/srt/model_executor/runner/eager_runner.py",
+        "line": 250,
+        "match": "return model_runner.model.forward(",
+        "note": "这是即时执行的路径；CUDA Graph 捕获时同样调用 model.forward（runner/base_runner.py 第 836 行）。"
+      }
+    },
+    {
+      "from": "runner",
+      "to": "loader",
+      "kind": "call",
+      "label": "加载权重",
+      "evidence": {
+        "path": "python/sglang/srt/model_executor/model_runner_components/load_model_utils.py",
+        "line": 441,
+        "match": "loader = get_model_loader("
+      }
+    },
+    {
+      "from": "loader",
+      "to": "hfhub",
+      "kind": "data",
+      "label": "下载权重与配置",
+      "evidence": {
+        "path": "python/sglang/srt/model_loader/loader.py",
+        "line": 553,
+        "match": "model_path = snapshot_download("
+      }
+    },
+    {
+      "from": "runner",
+      "to": "attention",
+      "kind": "call",
+      "label": "按名称创建注意力后端",
+      "evidence": {
+        "path": "python/sglang/srt/model_executor/model_runner_components/attention_backend_setup.py",
+        "line": 284,
+        "match": "return ATTENTION_BACKENDS[backend_str](model_runner)"
+      }
+    },
+    {
+      "from": "runner",
+      "to": "pools",
+      "kind": "call",
+      "label": "按显存预算创建 KV 池",
+      "evidence": {
+        "path": "python/sglang/srt/model_executor/model_runner.py",
+        "line": 1145,
+        "match": "result = self.kv_cache_configurator.configure(",
+        "note": "返回的 req_to_token_pool 和 token_to_kv_pool 在第 1152 到 1154 行存到 ModelRunner 上，调度器和注意力后端都从这里取。"
+      }
+    },
+    {
+      "from": "runner",
+      "to": "layers",
+      "kind": "call",
+      "label": "采样下一个 token",
+      "evidence": {
+        "path": "python/sglang/srt/model_executor/model_runner.py",
+        "line": 850,
+        "match": "self.sampler = create_sampler()"
+      }
+    },
+    {
+      "from": "runner",
+      "to": "lora",
+      "kind": "call",
+      "label": "管理 LoRA 适配器",
+      "evidence": {
+        "path": "python/sglang/srt/model_executor/model_runner.py",
+        "line": 1713,
+        "match": "self.lora_manager = LoRAManager("
+      }
+    },
+    {
+      "from": "model-defs",
+      "to": "attention",
+      "kind": "call",
+      "label": "每层一个 RadixAttention",
+      "evidence": {
+        "path": "python/sglang/srt/models/llama.py",
+        "line": 241,
+        "match": "self.attn = RadixAttention("
+      }
+    },
+    {
+      "from": "model-defs",
+      "to": "layers",
+      "kind": "call",
+      "label": "计算 logits",
+      "evidence": {
+        "path": "python/sglang/srt/models/llama.py",
+        "line": 593,
+        "match": "self.logits_processor = LogitsProcessor(config)"
+      }
+    },
+    {
+      "from": "model-defs",
+      "to": "moe",
+      "kind": "call",
+      "label": "MoE 专家层",
+      "evidence": {
+        "path": "python/sglang/srt/models/deepseek_v2.py",
+        "line": 785,
+        "match": "self.experts = get_moe_impl_class(quant_config)("
+      }
+    },
+    {
+      "from": "attention",
+      "to": "pools",
+      "kind": "call",
+      "label": "读写显存池里的 K、V",
+      "evidence": {
+        "path": "python/sglang/srt/layers/attention/flashinfer_backend.py",
+        "line": 379,
+        "match": "self.token_to_kv_pool = model_runner.token_to_kv_pool",
+        "note": "新的 K、V 由后端写入这个池，例如 triton_backend.py 第 1812 行的 store。"
+      }
+    },
+    {
+      "from": "attention",
+      "to": "flashinfer",
+      "kind": "call",
+      "label": "FlashInfer 注意力内核",
+      "evidence": {
+        "path": "python/sglang/srt/layers/attention/flashinfer_backend.py",
+        "line": 597,
+        "match": "BatchPrefillWithPagedKVCacheWrapper("
+      }
+    },
+    {
+      "from": "attention",
+      "to": "k-ops",
+      "kind": "call",
+      "label": "KV 索引等算子",
+      "evidence": {
+        "path": "python/sglang/srt/layers/attention/flashinfer_backend.py",
+        "line": 2819,
+        "match": "num_token_blocks = spec_kv_index_token_blocks("
+      }
+    },
+    {
+      "from": "layers",
+      "to": "k-aot",
+      "kind": "call",
+      "label": "rmsnorm 等预编译算子",
+      "evidence": {
+        "path": "python/sglang/srt/layers/layernorm.py",
+        "line": 104,
+        "match": "from sgl_kernel import ("
+      }
+    },
+    {
+      "from": "k-ops",
+      "to": "k-reg",
+      "kind": "call",
+      "label": "登记各后端的实现",
+      "evidence": {
+        "path": "python/sglang/kernels/ops/kvcache/__init__.py",
+        "line": 19,
+        "match": "register_kernel("
+      }
+    },
+    {
+      "from": "k-ops",
+      "to": "k-jit",
+      "kind": "call",
+      "label": "即时编译 CUDA 内核",
+      "evidence": {
+        "path": "python/sglang/kernels/ops/kvcache/nvfp4_store_kv_index.py",
+        "line": 23,
+        "match": "return load_jit("
+      }
+    },
+    {
+      "from": "dist",
+      "to": "nccl",
+      "kind": "call",
+      "label": "经 ctypes 调用 NCCL",
+      "evidence": {
+        "path": "python/sglang/srt/distributed/device_communicators/pynccl.py",
+        "line": 74,
+        "match": "self.nccl = NCCLLibrary(library_path)"
+      }
+    },
+    {
+      "from": "dg-serve",
+      "to": "dg-pipe",
+      "kind": "call",
+      "label": "构建并运行流水线",
+      "evidence": {
+        "path": "python/sglang/multimodal_gen/runtime/managers/gpu_worker.py",
+        "line": 512,
+        "match": "self.pipeline = build_pipeline(self.server_args)"
+      }
+    },
+    {
+      "from": "dg-pipe",
+      "to": "dg-models",
+      "kind": "call",
+      "label": "去噪循环调用 DiT",
+      "evidence": {
+        "path": "python/sglang/multimodal_gen/runtime/pipelines_core/stages/denoising.py",
+        "line": 2713,
+        "match": "model_output = current_model(**call_kwargs)"
+      }
+    },
+    {
+      "from": "dg-models",
+      "to": "k-ops",
+      "kind": "call",
+      "label": "扩散专用算子",
+      "evidence": {
+        "path": "python/sglang/multimodal_gen/runtime/layers/attention/layer.py",
+        "line": 15,
+        "match": "from sglang.kernels.ops.diffusion import ("
+      }
+    },
+    {
+      "from": "attention",
+      "to": "compile",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "attention",
+      "to": "config",
+      "kind": "static",
+      "weight": 115
+    },
+    {
+      "from": "attention",
+      "to": "dist",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "attention",
+      "to": "executor",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "attention",
+      "to": "hw",
+      "kind": "static",
+      "weight": 18
+    },
+    {
+      "from": "attention",
+      "to": "k-aot",
+      "kind": "static",
+      "weight": 20
+    },
+    {
+      "from": "attention",
+      "to": "k-jit",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "attention",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 371
+    },
+    {
+      "from": "attention",
+      "to": "k-reg",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "attention",
+      "to": "kernels",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "attention",
+      "to": "kvcache",
+      "kind": "static",
+      "weight": 29
+    },
+    {
+      "from": "attention",
+      "to": "loader",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "attention",
+      "to": "managers",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "attention",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 35
+    },
+    {
+      "from": "attention",
+      "to": "model-defs",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "attention",
+      "to": "moe",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "attention",
+      "to": "platform",
+      "kind": "static",
+      "weight": 90
+    },
+    {
+      "from": "attention",
+      "to": "pools",
+      "kind": "static",
+      "weight": 56
+    },
+    {
+      "from": "attention",
+      "to": "quant",
+      "kind": "static",
+      "weight": 14
+    },
+    {
+      "from": "attention",
+      "to": "runner",
+      "kind": "static",
+      "weight": 205
+    },
+    {
+      "from": "attention",
+      "to": "sampling",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "attention",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "attention",
+      "to": "spec",
+      "kind": "static",
+      "weight": 41
+    },
+    {
+      "from": "cli",
+      "to": "config",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "cli",
+      "to": "dg-serve",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "cli",
+      "to": "diffusion",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "cli",
+      "to": "epd",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "cli",
+      "to": "platform",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "cli",
+      "to": "server",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "compat-api",
+      "to": "config",
+      "kind": "static",
+      "weight": 17
+    },
+    {
+      "from": "compat-api",
+      "to": "managers",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "compat-api",
+      "to": "mm",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "compat-api",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "compat-api",
+      "to": "model-defs",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "compat-api",
+      "to": "obs",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "compat-api",
+      "to": "platform",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "compat-api",
+      "to": "sampling",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "compat-api",
+      "to": "server",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "compat-api",
+      "to": "structured",
+      "kind": "static",
+      "weight": 41
+    },
+    {
+      "from": "compat-api",
+      "to": "tok-mgr",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "compile",
+      "to": "config",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "compile",
+      "to": "dist",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "compile",
+      "to": "k-reg",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "compile",
+      "to": "platform",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "compile",
+      "to": "runner",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "config",
+      "to": "attention",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "config",
+      "to": "disagg",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "config",
+      "to": "dist",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "config",
+      "to": "executor",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "config",
+      "to": "hw",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "config",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "config",
+      "to": "k-reg",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "config",
+      "to": "kvcache",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "config",
+      "to": "layers",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "config",
+      "to": "loader",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "config",
+      "to": "lora",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "config",
+      "to": "managers",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "config",
+      "to": "mm",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "config",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 50
+    },
+    {
+      "from": "config",
+      "to": "model-defs",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "config",
+      "to": "moe",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "config",
+      "to": "pools",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "config",
+      "to": "radix",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "config",
+      "to": "runner",
+      "kind": "static",
+      "weight": 21
+    },
+    {
+      "from": "config",
+      "to": "sampling",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "config",
+      "to": "spec",
+      "kind": "static",
+      "weight": 20
+    },
+    {
+      "from": "config",
+      "to": "structured",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "config",
+      "to": "tok-mgr",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "config",
+      "to": "transfer",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "detok",
+      "to": "config",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "detok",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "detok",
+      "to": "obs",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "detok",
+      "to": "platform",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "detok",
+      "to": "sampling",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "detok",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "detok",
+      "to": "structured",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "detok",
+      "to": "tok-mgr",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-apps",
+      "to": "config",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-apps",
+      "to": "dg-configs",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "dg-apps",
+      "to": "dg-models",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "dg-apps",
+      "to": "dg-pipe",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "dg-apps",
+      "to": "dg-serve",
+      "kind": "static",
+      "weight": 17
+    },
+    {
+      "from": "dg-apps",
+      "to": "platform",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-configs",
+      "to": "config",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-configs",
+      "to": "dg-models",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "dg-configs",
+      "to": "dg-pipe",
+      "kind": "static",
+      "weight": 21
+    },
+    {
+      "from": "dg-configs",
+      "to": "dg-serve",
+      "kind": "static",
+      "weight": 90
+    },
+    {
+      "from": "dg-configs",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-configs",
+      "to": "kernels",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-configs",
+      "to": "platform",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-configs",
+      "to": "quant",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-models",
+      "to": "attention",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-models",
+      "to": "config",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "dg-models",
+      "to": "dg-configs",
+      "kind": "static",
+      "weight": 179
+    },
+    {
+      "from": "dg-models",
+      "to": "dg-pipe",
+      "kind": "static",
+      "weight": 37
+    },
+    {
+      "from": "dg-models",
+      "to": "dg-serve",
+      "kind": "static",
+      "weight": 640
+    },
+    {
+      "from": "dg-models",
+      "to": "hw",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "dg-models",
+      "to": "k-aot",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "dg-models",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 131
+    },
+    {
+      "from": "dg-models",
+      "to": "k-reg",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "dg-models",
+      "to": "kernels",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "dg-models",
+      "to": "layers",
+      "kind": "static",
+      "weight": 38
+    },
+    {
+      "from": "dg-models",
+      "to": "loader",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "dg-models",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "dg-models",
+      "to": "model-defs",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "dg-models",
+      "to": "moe",
+      "kind": "static",
+      "weight": 14
+    },
+    {
+      "from": "dg-models",
+      "to": "platform",
+      "kind": "static",
+      "weight": 14
+    },
+    {
+      "from": "dg-models",
+      "to": "quant",
+      "kind": "static",
+      "weight": 33
+    },
+    {
+      "from": "dg-models",
+      "to": "runner",
+      "kind": "static",
+      "weight": 18
+    },
+    {
+      "from": "dg-pipe",
+      "to": "config",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "dg-pipe",
+      "to": "dg-configs",
+      "kind": "static",
+      "weight": 146
+    },
+    {
+      "from": "dg-pipe",
+      "to": "dg-models",
+      "kind": "static",
+      "weight": 190
+    },
+    {
+      "from": "dg-pipe",
+      "to": "dg-serve",
+      "kind": "static",
+      "weight": 732
+    },
+    {
+      "from": "dg-pipe",
+      "to": "dist",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "dg-pipe",
+      "to": "k-aot",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-pipe",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "dg-pipe",
+      "to": "kernels",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-pipe",
+      "to": "kvcache",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-pipe",
+      "to": "mm",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "dg-pipe",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-pipe",
+      "to": "obs",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "dg-pipe",
+      "to": "platform",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "dg-pipe",
+      "to": "pools",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-pipe",
+      "to": "radix",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "dg-pipe",
+      "to": "runner",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "dg-pipe",
+      "to": "sampling",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-pipe",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "dg-pipe",
+      "to": "spec",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-serve",
+      "to": "cli",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-serve",
+      "to": "config",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "dg-serve",
+      "to": "dg-apps",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-serve",
+      "to": "dg-configs",
+      "kind": "static",
+      "weight": 51
+    },
+    {
+      "from": "dg-serve",
+      "to": "dg-models",
+      "kind": "static",
+      "weight": 60
+    },
+    {
+      "from": "dg-serve",
+      "to": "dg-pipe",
+      "kind": "static",
+      "weight": 66
+    },
+    {
+      "from": "dg-serve",
+      "to": "dist",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "dg-serve",
+      "to": "hw",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-serve",
+      "to": "k-aot",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-serve",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "dg-serve",
+      "to": "kernels",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-serve",
+      "to": "layers",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "dg-serve",
+      "to": "loader",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "dg-serve",
+      "to": "mm",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "dg-serve",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-serve",
+      "to": "obs",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "dg-serve",
+      "to": "platform",
+      "kind": "static",
+      "weight": 20
+    },
+    {
+      "from": "dg-serve",
+      "to": "quant",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dg-serve",
+      "to": "server",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "diffusion",
+      "to": "config",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "diffusion",
+      "to": "platform",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "disagg",
+      "to": "config",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "disagg",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "disagg",
+      "to": "kvcache",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "disagg",
+      "to": "managers",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "disagg",
+      "to": "platform",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "disagg",
+      "to": "pools",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "disagg",
+      "to": "radix",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "disagg",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "dist",
+      "to": "compile",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "dist",
+      "to": "config",
+      "kind": "static",
+      "weight": 48
+    },
+    {
+      "from": "dist",
+      "to": "hicache",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dist",
+      "to": "hw",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "dist",
+      "to": "k-aot",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dist",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "dist",
+      "to": "k-reg",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dist",
+      "to": "kernels",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dist",
+      "to": "kvcache",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dist",
+      "to": "layers",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "dist",
+      "to": "loader",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "dist",
+      "to": "managers",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "dist",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "dist",
+      "to": "moe",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "dist",
+      "to": "obs",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "dist",
+      "to": "runner",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "dp-ctrl",
+      "to": "config",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "dp-ctrl",
+      "to": "dist",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dp-ctrl",
+      "to": "hicache",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dp-ctrl",
+      "to": "layers",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "dp-ctrl",
+      "to": "obs",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "dp-ctrl",
+      "to": "platform",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "dp-ctrl",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "epd",
+      "to": "config",
+      "kind": "static",
+      "weight": 16
+    },
+    {
+      "from": "epd",
+      "to": "dist",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "epd",
+      "to": "kvcache",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "epd",
+      "to": "layers",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "epd",
+      "to": "loader",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "epd",
+      "to": "managers",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "epd",
+      "to": "mm",
+      "kind": "static",
+      "weight": 21
+    },
+    {
+      "from": "epd",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "epd",
+      "to": "obs",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "epd",
+      "to": "platform",
+      "kind": "static",
+      "weight": 12
+    },
+    {
+      "from": "epd",
+      "to": "runner",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "epd",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "epd",
+      "to": "server",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "epd",
+      "to": "tok-mgr",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "executor",
+      "to": "attention",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "executor",
+      "to": "config",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "executor",
+      "to": "dist",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "executor",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "executor",
+      "to": "layers",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "executor",
+      "to": "managers",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "executor",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "executor",
+      "to": "model-defs",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "executor",
+      "to": "moe",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "executor",
+      "to": "obs",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "executor",
+      "to": "platform",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "executor",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "hicache",
+      "to": "config",
+      "kind": "static",
+      "weight": 27
+    },
+    {
+      "from": "hicache",
+      "to": "disagg",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "hicache",
+      "to": "dist",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "hicache",
+      "to": "k-aot",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "hicache",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "hicache",
+      "to": "layers",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "hicache",
+      "to": "managers",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "hicache",
+      "to": "mm",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "hicache",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "hicache",
+      "to": "obs",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "hicache",
+      "to": "platform",
+      "kind": "static",
+      "weight": 27
+    },
+    {
+      "from": "hicache",
+      "to": "pools",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "hicache",
+      "to": "radix",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "hicache",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "hw",
+      "to": "attention",
+      "kind": "static",
+      "weight": 55
+    },
+    {
+      "from": "hw",
+      "to": "config",
+      "kind": "static",
+      "weight": 74
+    },
+    {
+      "from": "hw",
+      "to": "dist",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "hw",
+      "to": "executor",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "hw",
+      "to": "hicache",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "hw",
+      "to": "k-aot",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "hw",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 41
+    },
+    {
+      "from": "hw",
+      "to": "kernels",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "hw",
+      "to": "kvcache",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "hw",
+      "to": "managers",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "hw",
+      "to": "mm",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "hw",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 12
+    },
+    {
+      "from": "hw",
+      "to": "model-defs",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "hw",
+      "to": "moe",
+      "kind": "static",
+      "weight": 52
+    },
+    {
+      "from": "hw",
+      "to": "obs",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "hw",
+      "to": "pd",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "hw",
+      "to": "platform",
+      "kind": "static",
+      "weight": 48
+    },
+    {
+      "from": "hw",
+      "to": "pools",
+      "kind": "static",
+      "weight": 27
+    },
+    {
+      "from": "hw",
+      "to": "quant",
+      "kind": "static",
+      "weight": 40
+    },
+    {
+      "from": "hw",
+      "to": "radix",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "hw",
+      "to": "runner",
+      "kind": "static",
+      "weight": 91
+    },
+    {
+      "from": "hw",
+      "to": "sampling",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "hw",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "hw",
+      "to": "spec",
+      "kind": "static",
+      "weight": 17
+    },
+    {
+      "from": "k-aot",
+      "to": "config",
+      "kind": "static",
+      "weight": 17
+    },
+    {
+      "from": "k-aot",
+      "to": "dist",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "k-aot",
+      "to": "hw",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "k-aot",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "k-aot",
+      "to": "layers",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "k-aot",
+      "to": "platform",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "k-jit",
+      "to": "config",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "k-jit",
+      "to": "dist",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "k-jit",
+      "to": "k-reg",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "k-jit",
+      "to": "platform",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "k-ops",
+      "to": "attention",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "k-ops",
+      "to": "config",
+      "kind": "static",
+      "weight": 56
+    },
+    {
+      "from": "k-ops",
+      "to": "dg-models",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "k-ops",
+      "to": "dg-serve",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "k-ops",
+      "to": "dist",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "k-ops",
+      "to": "hicache",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "k-ops",
+      "to": "hw",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "k-ops",
+      "to": "k-aot",
+      "kind": "static",
+      "weight": 23
+    },
+    {
+      "from": "k-ops",
+      "to": "k-jit",
+      "kind": "static",
+      "weight": 277
+    },
+    {
+      "from": "k-ops",
+      "to": "k-reg",
+      "kind": "static",
+      "weight": 187
+    },
+    {
+      "from": "k-ops",
+      "to": "kvcache",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "k-ops",
+      "to": "layers",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "k-ops",
+      "to": "lora",
+      "kind": "static",
+      "weight": 24
+    },
+    {
+      "from": "k-ops",
+      "to": "moe",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "k-ops",
+      "to": "platform",
+      "kind": "static",
+      "weight": 216
+    },
+    {
+      "from": "k-ops",
+      "to": "pools",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "k-ops",
+      "to": "quant",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "k-ops",
+      "to": "runner",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "k-ops",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "k-ops",
+      "to": "spec",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "k-reg",
+      "to": "config",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "k-reg",
+      "to": "platform",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "kernels",
+      "to": "hw",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "kernels",
+      "to": "platform",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "kvcache",
+      "to": "attention",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "kvcache",
+      "to": "config",
+      "kind": "static",
+      "weight": 34
+    },
+    {
+      "from": "kvcache",
+      "to": "disagg",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "kvcache",
+      "to": "dist",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "kvcache",
+      "to": "hw",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "kvcache",
+      "to": "k-aot",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "kvcache",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 26
+    },
+    {
+      "from": "kvcache",
+      "to": "k-reg",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "kvcache",
+      "to": "layers",
+      "kind": "static",
+      "weight": 15
+    },
+    {
+      "from": "kvcache",
+      "to": "lora",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "kvcache",
+      "to": "managers",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "kvcache",
+      "to": "mm",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "kvcache",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "kvcache",
+      "to": "obs",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "kvcache",
+      "to": "pd",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "kvcache",
+      "to": "platform",
+      "kind": "static",
+      "weight": 25
+    },
+    {
+      "from": "kvcache",
+      "to": "quant",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "kvcache",
+      "to": "runner",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "kvcache",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "kvcache",
+      "to": "spec",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "kvcache",
+      "to": "transfer",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "lang",
+      "to": "config",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "lang",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "lang",
+      "to": "platform",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "lang",
+      "to": "server",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "lang",
+      "to": "structured",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "layers",
+      "to": "config",
+      "kind": "static",
+      "weight": 114
+    },
+    {
+      "from": "layers",
+      "to": "dist",
+      "kind": "static",
+      "weight": 58
+    },
+    {
+      "from": "layers",
+      "to": "k-aot",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "layers",
+      "to": "k-jit",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "layers",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 84
+    },
+    {
+      "from": "layers",
+      "to": "k-reg",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "layers",
+      "to": "kernels",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "layers",
+      "to": "loader",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "layers",
+      "to": "managers",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "layers",
+      "to": "mm",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "layers",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "layers",
+      "to": "model-defs",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "layers",
+      "to": "platform",
+      "kind": "static",
+      "weight": 64
+    },
+    {
+      "from": "layers",
+      "to": "pools",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "layers",
+      "to": "runner",
+      "kind": "static",
+      "weight": 64
+    },
+    {
+      "from": "layers",
+      "to": "sampling",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "layers",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "layers",
+      "to": "spec",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "loader",
+      "to": "config",
+      "kind": "static",
+      "weight": 15
+    },
+    {
+      "from": "loader",
+      "to": "dist",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "loader",
+      "to": "hw",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "loader",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "loader",
+      "to": "k-reg",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "loader",
+      "to": "kvcache",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "loader",
+      "to": "layers",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "loader",
+      "to": "lora",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "loader",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 16
+    },
+    {
+      "from": "loader",
+      "to": "model-defs",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "loader",
+      "to": "moe",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "loader",
+      "to": "platform",
+      "kind": "static",
+      "weight": 25
+    },
+    {
+      "from": "loader",
+      "to": "quant",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "lora",
+      "to": "config",
+      "kind": "static",
+      "weight": 25
+    },
+    {
+      "from": "lora",
+      "to": "dist",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "lora",
+      "to": "k-aot",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "lora",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 82
+    },
+    {
+      "from": "lora",
+      "to": "layers",
+      "kind": "static",
+      "weight": 18
+    },
+    {
+      "from": "lora",
+      "to": "loader",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "lora",
+      "to": "managers",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "lora",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "lora",
+      "to": "model-defs",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "lora",
+      "to": "moe",
+      "kind": "static",
+      "weight": 57
+    },
+    {
+      "from": "lora",
+      "to": "platform",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "lora",
+      "to": "quant",
+      "kind": "static",
+      "weight": 16
+    },
+    {
+      "from": "lora",
+      "to": "runner",
+      "kind": "static",
+      "weight": 16
+    },
+    {
+      "from": "lora",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "managers",
+      "to": "config",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "managers",
+      "to": "disagg",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "managers",
+      "to": "dist",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "managers",
+      "to": "hicache",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "managers",
+      "to": "k-aot",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "managers",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "managers",
+      "to": "kvcache",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "managers",
+      "to": "layers",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "managers",
+      "to": "lora",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "managers",
+      "to": "mm",
+      "kind": "static",
+      "weight": 17
+    },
+    {
+      "from": "managers",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "managers",
+      "to": "obs",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "managers",
+      "to": "pd",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "managers",
+      "to": "platform",
+      "kind": "static",
+      "weight": 15
+    },
+    {
+      "from": "managers",
+      "to": "pools",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "managers",
+      "to": "runner",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "managers",
+      "to": "sampling",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "managers",
+      "to": "spec",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "mm",
+      "to": "attention",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "mm",
+      "to": "compat-api",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "mm",
+      "to": "config",
+      "kind": "static",
+      "weight": 33
+    },
+    {
+      "from": "mm",
+      "to": "dist",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "mm",
+      "to": "hicache",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "mm",
+      "to": "hw",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "mm",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "mm",
+      "to": "k-reg",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "mm",
+      "to": "kvcache",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "mm",
+      "to": "layers",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "mm",
+      "to": "loader",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "mm",
+      "to": "managers",
+      "kind": "static",
+      "weight": 80
+    },
+    {
+      "from": "mm",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "mm",
+      "to": "model-defs",
+      "kind": "static",
+      "weight": 92
+    },
+    {
+      "from": "mm",
+      "to": "moe",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "mm",
+      "to": "platform",
+      "kind": "static",
+      "weight": 42
+    },
+    {
+      "from": "mm",
+      "to": "runner",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "mm",
+      "to": "structured",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "mm",
+      "to": "tok-mgr",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "model-cfg",
+      "to": "attention",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "model-cfg",
+      "to": "config",
+      "kind": "static",
+      "weight": 26
+    },
+    {
+      "from": "model-cfg",
+      "to": "dist",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "model-cfg",
+      "to": "hw",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "model-cfg",
+      "to": "layers",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "model-cfg",
+      "to": "loader",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "model-cfg",
+      "to": "mm",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "model-cfg",
+      "to": "moe",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "model-cfg",
+      "to": "platform",
+      "kind": "static",
+      "weight": 18
+    },
+    {
+      "from": "model-cfg",
+      "to": "quant",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "model-cfg",
+      "to": "runner",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "model-cfg",
+      "to": "sampling",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "model-cfg",
+      "to": "spec",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "model-defs",
+      "to": "attention",
+      "kind": "static",
+      "weight": 225
+    },
+    {
+      "from": "model-defs",
+      "to": "compat-api",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "model-defs",
+      "to": "compile",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "model-defs",
+      "to": "config",
+      "kind": "static",
+      "weight": 305
+    },
+    {
+      "from": "model-defs",
+      "to": "dist",
+      "kind": "static",
+      "weight": 141
+    },
+    {
+      "from": "model-defs",
+      "to": "executor",
+      "kind": "static",
+      "weight": 16
+    },
+    {
+      "from": "model-defs",
+      "to": "hicache",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "model-defs",
+      "to": "hw",
+      "kind": "static",
+      "weight": 21
+    },
+    {
+      "from": "model-defs",
+      "to": "k-aot",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "model-defs",
+      "to": "k-jit",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "model-defs",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 308
+    },
+    {
+      "from": "model-defs",
+      "to": "k-reg",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "model-defs",
+      "to": "kernels",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "model-defs",
+      "to": "kvcache",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "model-defs",
+      "to": "layers",
+      "kind": "static",
+      "weight": 1789
+    },
+    {
+      "from": "model-defs",
+      "to": "loader",
+      "kind": "static",
+      "weight": 215
+    },
+    {
+      "from": "model-defs",
+      "to": "lora",
+      "kind": "static",
+      "weight": 21
+    },
+    {
+      "from": "model-defs",
+      "to": "managers",
+      "kind": "static",
+      "weight": 87
+    },
+    {
+      "from": "model-defs",
+      "to": "mm",
+      "kind": "static",
+      "weight": 142
+    },
+    {
+      "from": "model-defs",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 146
+    },
+    {
+      "from": "model-defs",
+      "to": "moe",
+      "kind": "static",
+      "weight": 293
+    },
+    {
+      "from": "model-defs",
+      "to": "platform",
+      "kind": "static",
+      "weight": 193
+    },
+    {
+      "from": "model-defs",
+      "to": "pools",
+      "kind": "static",
+      "weight": 16
+    },
+    {
+      "from": "model-defs",
+      "to": "quant",
+      "kind": "static",
+      "weight": 383
+    },
+    {
+      "from": "model-defs",
+      "to": "radix",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "model-defs",
+      "to": "runner",
+      "kind": "static",
+      "weight": 407
+    },
+    {
+      "from": "model-defs",
+      "to": "sampling",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "model-defs",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "model-defs",
+      "to": "spec",
+      "kind": "static",
+      "weight": 17
+    },
+    {
+      "from": "model-defs",
+      "to": "tok-mgr",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "moe",
+      "to": "attention",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "moe",
+      "to": "config",
+      "kind": "static",
+      "weight": 70
+    },
+    {
+      "from": "moe",
+      "to": "dist",
+      "kind": "static",
+      "weight": 31
+    },
+    {
+      "from": "moe",
+      "to": "executor",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "moe",
+      "to": "hicache",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "moe",
+      "to": "hw",
+      "kind": "static",
+      "weight": 19
+    },
+    {
+      "from": "moe",
+      "to": "k-aot",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "moe",
+      "to": "k-jit",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "moe",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 75
+    },
+    {
+      "from": "moe",
+      "to": "k-reg",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "moe",
+      "to": "kernels",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "moe",
+      "to": "loader",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "moe",
+      "to": "lora",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "moe",
+      "to": "mm",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "moe",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "moe",
+      "to": "model-defs",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "moe",
+      "to": "platform",
+      "kind": "static",
+      "weight": 48
+    },
+    {
+      "from": "moe",
+      "to": "pools",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "moe",
+      "to": "quant",
+      "kind": "static",
+      "weight": 47
+    },
+    {
+      "from": "moe",
+      "to": "runner",
+      "kind": "static",
+      "weight": 20
+    },
+    {
+      "from": "obs",
+      "to": "config",
+      "kind": "static",
+      "weight": 12
+    },
+    {
+      "from": "obs",
+      "to": "disagg",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "obs",
+      "to": "hw",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "obs",
+      "to": "managers",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "obs",
+      "to": "mm",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "obs",
+      "to": "pd",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "obs",
+      "to": "runner",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "obs",
+      "to": "sampling",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "obs",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "pd",
+      "to": "attention",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "pd",
+      "to": "config",
+      "kind": "static",
+      "weight": 15
+    },
+    {
+      "from": "pd",
+      "to": "dist",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "pd",
+      "to": "hicache",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "pd",
+      "to": "hw",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "pd",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "pd",
+      "to": "kvcache",
+      "kind": "static",
+      "weight": 15
+    },
+    {
+      "from": "pd",
+      "to": "layers",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "pd",
+      "to": "managers",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "pd",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "pd",
+      "to": "obs",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "pd",
+      "to": "platform",
+      "kind": "static",
+      "weight": 18
+    },
+    {
+      "from": "pd",
+      "to": "pools",
+      "kind": "static",
+      "weight": 19
+    },
+    {
+      "from": "pd",
+      "to": "radix",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "pd",
+      "to": "runner",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "pd",
+      "to": "sampling",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "pd",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 20
+    },
+    {
+      "from": "pd",
+      "to": "spec",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "pd",
+      "to": "transfer",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "platform",
+      "to": "hw",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "platform",
+      "to": "k-aot",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "platform",
+      "to": "kernels",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "platform",
+      "to": "layers",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "platform",
+      "to": "managers",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "platform",
+      "to": "mm",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "platform",
+      "to": "moe",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "platform",
+      "to": "quant",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "platform",
+      "to": "runner",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "platform",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "pools",
+      "to": "attention",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "pools",
+      "to": "config",
+      "kind": "static",
+      "weight": 23
+    },
+    {
+      "from": "pools",
+      "to": "dist",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "pools",
+      "to": "hicache",
+      "kind": "static",
+      "weight": 18
+    },
+    {
+      "from": "pools",
+      "to": "hw",
+      "kind": "static",
+      "weight": 12
+    },
+    {
+      "from": "pools",
+      "to": "k-aot",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "pools",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 31
+    },
+    {
+      "from": "pools",
+      "to": "layers",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "pools",
+      "to": "loader",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "pools",
+      "to": "managers",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "pools",
+      "to": "mm",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "pools",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "pools",
+      "to": "model-defs",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "pools",
+      "to": "moe",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "pools",
+      "to": "pd",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "pools",
+      "to": "platform",
+      "kind": "static",
+      "weight": 40
+    },
+    {
+      "from": "pools",
+      "to": "quant",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "pools",
+      "to": "radix",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "pools",
+      "to": "runner",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "pools",
+      "to": "sampling",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "pools",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "pools",
+      "to": "spec",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "quant",
+      "to": "attention",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "quant",
+      "to": "config",
+      "kind": "static",
+      "weight": 52
+    },
+    {
+      "from": "quant",
+      "to": "dist",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "quant",
+      "to": "hw",
+      "kind": "static",
+      "weight": 63
+    },
+    {
+      "from": "quant",
+      "to": "k-aot",
+      "kind": "static",
+      "weight": 12
+    },
+    {
+      "from": "quant",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 65
+    },
+    {
+      "from": "quant",
+      "to": "k-reg",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "quant",
+      "to": "loader",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "quant",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "quant",
+      "to": "model-defs",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "quant",
+      "to": "moe",
+      "kind": "static",
+      "weight": 261
+    },
+    {
+      "from": "quant",
+      "to": "platform",
+      "kind": "static",
+      "weight": 71
+    },
+    {
+      "from": "quant",
+      "to": "pools",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "quant",
+      "to": "runner",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "radix",
+      "to": "attention",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "radix",
+      "to": "config",
+      "kind": "static",
+      "weight": 14
+    },
+    {
+      "from": "radix",
+      "to": "disagg",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "radix",
+      "to": "dist",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "radix",
+      "to": "hicache",
+      "kind": "static",
+      "weight": 18
+    },
+    {
+      "from": "radix",
+      "to": "layers",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "radix",
+      "to": "managers",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "radix",
+      "to": "mm",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "radix",
+      "to": "model-defs",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "radix",
+      "to": "obs",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "radix",
+      "to": "platform",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "radix",
+      "to": "pools",
+      "kind": "static",
+      "weight": 28
+    },
+    {
+      "from": "radix",
+      "to": "rs-tree",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "radix",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "router",
+      "to": "api-proto",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "router",
+      "to": "rs-processor",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "rs-mm",
+      "to": "mm",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "rs-processor",
+      "to": "api-proto",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "rs-server",
+      "to": "api-proto",
+      "kind": "static",
+      "weight": 32
+    },
+    {
+      "from": "rs-server",
+      "to": "compat-api",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "rs-server",
+      "to": "config",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "rs-server",
+      "to": "disagg",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "rs-server",
+      "to": "hicache",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "rs-server",
+      "to": "managers",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "rs-server",
+      "to": "mm",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "rs-server",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "rs-server",
+      "to": "obs",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "rs-server",
+      "to": "platform",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "rs-server",
+      "to": "radix",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "rs-server",
+      "to": "rs-mm",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "rs-server",
+      "to": "rs-processor",
+      "kind": "static",
+      "weight": 18
+    },
+    {
+      "from": "rs-server",
+      "to": "sampling",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "rs-server",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "rs-server",
+      "to": "server",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "rs-server",
+      "to": "tok-mgr",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "rs-tree",
+      "to": "config",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "rs-tree",
+      "to": "disagg",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "rs-tree",
+      "to": "hicache",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "rs-tree",
+      "to": "mm",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "rs-tree",
+      "to": "platform",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "rs-tree",
+      "to": "pools",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "rs-tree",
+      "to": "radix",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "rs-tree",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "rt-api",
+      "to": "api-proto",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "rt-api",
+      "to": "kv-indexer",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "rt-api",
+      "to": "rs-processor",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "rt-api",
+      "to": "rt-policy",
+      "kind": "static",
+      "weight": 21
+    },
+    {
+      "from": "rt-api",
+      "to": "rt-state",
+      "kind": "static",
+      "weight": 50
+    },
+    {
+      "from": "rt-policy",
+      "to": "kv-indexer",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "rt-policy",
+      "to": "rt-api",
+      "kind": "static",
+      "weight": 17
+    },
+    {
+      "from": "rt-policy",
+      "to": "rt-state",
+      "kind": "static",
+      "weight": 74
+    },
+    {
+      "from": "rt-state",
+      "to": "api-proto",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "rt-state",
+      "to": "kv-indexer",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "rt-state",
+      "to": "rs-processor",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "rt-state",
+      "to": "rt-api",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "rt-state",
+      "to": "rt-policy",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "runner",
+      "to": "attention",
+      "kind": "static",
+      "weight": 26
+    },
+    {
+      "from": "runner",
+      "to": "compile",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "runner",
+      "to": "config",
+      "kind": "static",
+      "weight": 68
+    },
+    {
+      "from": "runner",
+      "to": "dist",
+      "kind": "static",
+      "weight": 31
+    },
+    {
+      "from": "runner",
+      "to": "hicache",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "runner",
+      "to": "hw",
+      "kind": "static",
+      "weight": 24
+    },
+    {
+      "from": "runner",
+      "to": "k-aot",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "runner",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 12
+    },
+    {
+      "from": "runner",
+      "to": "k-reg",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "runner",
+      "to": "kvcache",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "runner",
+      "to": "layers",
+      "kind": "static",
+      "weight": 67
+    },
+    {
+      "from": "runner",
+      "to": "loader",
+      "kind": "static",
+      "weight": 15
+    },
+    {
+      "from": "runner",
+      "to": "lora",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "runner",
+      "to": "managers",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "runner",
+      "to": "mm",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "runner",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 32
+    },
+    {
+      "from": "runner",
+      "to": "model-defs",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "runner",
+      "to": "moe",
+      "kind": "static",
+      "weight": 19
+    },
+    {
+      "from": "runner",
+      "to": "obs",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "runner",
+      "to": "platform",
+      "kind": "static",
+      "weight": 68
+    },
+    {
+      "from": "runner",
+      "to": "pools",
+      "kind": "static",
+      "weight": 18
+    },
+    {
+      "from": "runner",
+      "to": "quant",
+      "kind": "static",
+      "weight": 12
+    },
+    {
+      "from": "runner",
+      "to": "sampling",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "runner",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "runner",
+      "to": "spec",
+      "kind": "static",
+      "weight": 25
+    },
+    {
+      "from": "sampling",
+      "to": "attention",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "sampling",
+      "to": "config",
+      "kind": "static",
+      "weight": 22
+    },
+    {
+      "from": "sampling",
+      "to": "detok",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "sampling",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 16
+    },
+    {
+      "from": "sampling",
+      "to": "kvcache",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "sampling",
+      "to": "layers",
+      "kind": "static",
+      "weight": 12
+    },
+    {
+      "from": "sampling",
+      "to": "managers",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "sampling",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "sampling",
+      "to": "model-defs",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "sampling",
+      "to": "platform",
+      "kind": "static",
+      "weight": 14
+    },
+    {
+      "from": "sampling",
+      "to": "pools",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "sampling",
+      "to": "radix",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "sampling",
+      "to": "runner",
+      "kind": "static",
+      "weight": 14
+    },
+    {
+      "from": "sampling",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 22
+    },
+    {
+      "from": "sampling",
+      "to": "spec",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "sampling",
+      "to": "structured",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "scheduler",
+      "to": "attention",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "scheduler",
+      "to": "config",
+      "kind": "static",
+      "weight": 56
+    },
+    {
+      "from": "scheduler",
+      "to": "detok",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "scheduler",
+      "to": "disagg",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "scheduler",
+      "to": "dist",
+      "kind": "static",
+      "weight": 20
+    },
+    {
+      "from": "scheduler",
+      "to": "epd",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "scheduler",
+      "to": "executor",
+      "kind": "static",
+      "weight": 8
+    },
+    {
+      "from": "scheduler",
+      "to": "hicache",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "scheduler",
+      "to": "hw",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "scheduler",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "scheduler",
+      "to": "kvcache",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "scheduler",
+      "to": "layers",
+      "kind": "static",
+      "weight": 19
+    },
+    {
+      "from": "scheduler",
+      "to": "loader",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "scheduler",
+      "to": "lora",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "scheduler",
+      "to": "mm",
+      "kind": "static",
+      "weight": 11
+    },
+    {
+      "from": "scheduler",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 13
+    },
+    {
+      "from": "scheduler",
+      "to": "model-defs",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "scheduler",
+      "to": "moe",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "scheduler",
+      "to": "obs",
+      "kind": "static",
+      "weight": 24
+    },
+    {
+      "from": "scheduler",
+      "to": "pd",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "scheduler",
+      "to": "platform",
+      "kind": "static",
+      "weight": 47
+    },
+    {
+      "from": "scheduler",
+      "to": "pools",
+      "kind": "static",
+      "weight": 36
+    },
+    {
+      "from": "scheduler",
+      "to": "quant",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "scheduler",
+      "to": "radix",
+      "kind": "static",
+      "weight": 24
+    },
+    {
+      "from": "scheduler",
+      "to": "rs-server",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "scheduler",
+      "to": "runner",
+      "kind": "static",
+      "weight": 35
+    },
+    {
+      "from": "scheduler",
+      "to": "sampling",
+      "kind": "static",
+      "weight": 24
+    },
+    {
+      "from": "scheduler",
+      "to": "spec",
+      "kind": "static",
+      "weight": 29
+    },
+    {
+      "from": "scheduler",
+      "to": "structured",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "scheduler",
+      "to": "tok-mgr",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "server",
+      "to": "compat-api",
+      "kind": "static",
+      "weight": 23
+    },
+    {
+      "from": "server",
+      "to": "config",
+      "kind": "static",
+      "weight": 21
+    },
+    {
+      "from": "server",
+      "to": "detok",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "server",
+      "to": "disagg",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "server",
+      "to": "dist",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "server",
+      "to": "dp-ctrl",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "server",
+      "to": "hicache",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "server",
+      "to": "layers",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "server",
+      "to": "loader",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "server",
+      "to": "managers",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "server",
+      "to": "mm",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "server",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "server",
+      "to": "obs",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "server",
+      "to": "platform",
+      "kind": "static",
+      "weight": 23
+    },
+    {
+      "from": "server",
+      "to": "rs-server",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "server",
+      "to": "sampling",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "server",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "server",
+      "to": "structured",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "server",
+      "to": "tok-mgr",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "spec",
+      "to": "attention",
+      "kind": "static",
+      "weight": 51
+    },
+    {
+      "from": "spec",
+      "to": "compile",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "spec",
+      "to": "config",
+      "kind": "static",
+      "weight": 92
+    },
+    {
+      "from": "spec",
+      "to": "dist",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "spec",
+      "to": "hw",
+      "kind": "static",
+      "weight": 25
+    },
+    {
+      "from": "spec",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 73
+    },
+    {
+      "from": "spec",
+      "to": "kernels",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "spec",
+      "to": "kvcache",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "spec",
+      "to": "layers",
+      "kind": "static",
+      "weight": 35
+    },
+    {
+      "from": "spec",
+      "to": "loader",
+      "kind": "static",
+      "weight": 6
+    },
+    {
+      "from": "spec",
+      "to": "lora",
+      "kind": "static",
+      "weight": 7
+    },
+    {
+      "from": "spec",
+      "to": "managers",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "spec",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 38
+    },
+    {
+      "from": "spec",
+      "to": "model-defs",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "spec",
+      "to": "obs",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "spec",
+      "to": "pd",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "spec",
+      "to": "platform",
+      "kind": "static",
+      "weight": 55
+    },
+    {
+      "from": "spec",
+      "to": "pools",
+      "kind": "static",
+      "weight": 38
+    },
+    {
+      "from": "spec",
+      "to": "quant",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "spec",
+      "to": "runner",
+      "kind": "static",
+      "weight": 95
+    },
+    {
+      "from": "spec",
+      "to": "sampling",
+      "kind": "static",
+      "weight": 39
+    },
+    {
+      "from": "spec",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 58
+    },
+    {
+      "from": "structured",
+      "to": "compat-api",
+      "kind": "static",
+      "weight": 51
+    },
+    {
+      "from": "structured",
+      "to": "config",
+      "kind": "static",
+      "weight": 25
+    },
+    {
+      "from": "structured",
+      "to": "dist",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "structured",
+      "to": "k-aot",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "structured",
+      "to": "k-ops",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "structured",
+      "to": "mm",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "structured",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "structured",
+      "to": "platform",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "structured",
+      "to": "sampling",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "structured",
+      "to": "scheduler",
+      "kind": "static",
+      "weight": 3
+    },
+    {
+      "from": "structured",
+      "to": "tok-mgr",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "tok-mgr",
+      "to": "compat-api",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "tok-mgr",
+      "to": "config",
+      "kind": "static",
+      "weight": 10
+    },
+    {
+      "from": "tok-mgr",
+      "to": "detok",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "tok-mgr",
+      "to": "disagg",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "tok-mgr",
+      "to": "dist",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "tok-mgr",
+      "to": "epd",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "tok-mgr",
+      "to": "executor",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "tok-mgr",
+      "to": "kvcache",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "tok-mgr",
+      "to": "layers",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "tok-mgr",
+      "to": "loader",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "tok-mgr",
+      "to": "lora",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "tok-mgr",
+      "to": "mm",
+      "kind": "static",
+      "weight": 16
+    },
+    {
+      "from": "tok-mgr",
+      "to": "model-cfg",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "tok-mgr",
+      "to": "obs",
+      "kind": "static",
+      "weight": 9
+    },
+    {
+      "from": "tok-mgr",
+      "to": "pd",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "tok-mgr",
+      "to": "platform",
+      "kind": "static",
+      "weight": 14
+    },
+    {
+      "from": "tok-mgr",
+      "to": "runner",
+      "kind": "static",
+      "weight": 1
+    },
+    {
+      "from": "tok-mgr",
+      "to": "sampling",
+      "kind": "static",
+      "weight": 5
+    },
+    {
+      "from": "tok-mgr",
+      "to": "spec",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "transfer",
+      "to": "config",
+      "kind": "static",
+      "weight": 15
+    },
+    {
+      "from": "transfer",
+      "to": "dist",
+      "kind": "static",
+      "weight": 4
+    },
+    {
+      "from": "transfer",
+      "to": "obs",
+      "kind": "static",
+      "weight": 2
+    },
+    {
+      "from": "transfer",
+      "to": "pd",
+      "kind": "static",
+      "weight": 36
+    },
+    {
+      "from": "transfer",
+      "to": "platform",
+      "kind": "static",
+      "weight": 8
+    }
+  ],
+  "tours": [
+    {
+      "title": "一个 chat 请求的旅程",
+      "steps": [
+        {
+          "title": "进门：路由器或直连",
+          "focus": [
+            "clients",
+            "rt-api",
+            "rt-policy",
+            "server"
+          ],
+          "body": "应用发出 POST /v1/chat/completions。多引擎部署时请求先到 sgl-router：它选一个桶，再在桶内按缓存命中、负载或会话挑选引擎，把原请求转发过去。单引擎时请求直接到 http_server.py 的 FastAPI 路由。"
+        },
+        {
+          "title": "套模板，交给 TokenizerManager",
+          "focus": [
+            "server",
+            "compat-api",
+            "tok-mgr"
+          ],
+          "body": "路由把请求交给 OpenAI 兼容处理器 serving_chat.py：套上模型的对话模板，把参数改写成内部的生成请求，再调用 TokenizerManager.generate_request。原生的 /generate 跳过这一步，直接调用它。"
+        },
+        {
+          "title": "分词，经 ZMQ 进调度器",
+          "focus": [
+            "tok-mgr",
+            "mm",
+            "scheduler"
+          ],
+          "body": "TokenizerManager 和 HTTP 服务在同一个进程。它把文本分词，图像、视频交给多模态处理器，然后经 ZMQ 把请求发给调度器进程，自己在一个异步流上等结果。"
+        },
+        {
+          "title": "调度器的事件循环",
+          "focus": [
+            "scheduler",
+            "radix"
+          ],
+          "body": "调度器的循环每一轮做四件事：收新请求，排进等待队列；为新请求在前缀树里匹配已缓存的前缀；从等待队列挑请求组成 prefill 批，或继续推进 decode 批；最后执行批次并处理结果。前缀命中的部分不用再算。"
+        },
+        {
+          "title": "批次跑在 GPU 上",
+          "focus": [
+            "scheduler",
+            "runner",
+            "model-defs"
+          ],
+          "body": "TpModelWorker 把批次包成 ForwardBatch，交给 ModelRunner.forward。decode 和 prefill 批次能重放捕获好的 CUDA Graph 就重放，否则即时执行；两条路都调用模型的 forward，最后由采样器得到下一个 token。"
+        },
+        {
+          "title": "输出经反分词器回来",
+          "focus": [
+            "scheduler",
+            "detok",
+            "tok-mgr"
+          ],
+          "body": "调度器把新 token id 经 ZMQ 发给反分词器进程，它增量解码成文本、处理停止串，再发回 TokenizerManager。TokenizerManager 把结果交给等待中的异步流，HTTP 服务以 SSE 流式返回给客户端。"
+        },
+        {
+          "title": "另一条路：Rust 前端",
+          "focus": [
+            "rs-server",
+            "rs-processor",
+            "scheduler"
+          ],
+          "body": "开启 Rust 前端后，HTTP 服务、分词和反分词都由 sglang-server 完成。它作为 PyO3 模块以线程运行在调度器进程里，调度器直接从它读取类型化的请求，不再经过 ZMQ 和 Python 主进程。"
+        }
+      ]
+    },
+    {
+      "title": "一个批次在 GPU 上怎么算",
+      "steps": [
+        {
+          "title": "启动时准备好一切",
+          "focus": [
+            "runner",
+            "loader",
+            "pools",
+            "attention"
+          ],
+          "body": "ModelRunner 启动时加载权重（本地或 Hugging Face Hub），按剩余显存创建 KV 显存池，再按名称创建注意力后端；这些对象之后被调度器和每一层共用。"
+        },
+        {
+          "title": "CUDA Graph 或即时执行",
+          "focus": [
+            "runner",
+            "compile"
+          ],
+          "body": "forward 先判断这个批次能否用 CUDA Graph：decode 批次和合适的 prefill 批次重放启动时捕获好的图，省掉逐个内核启动的开销；不能用时由 EagerRunner 即时执行。"
+        },
+        {
+          "title": "模型由 SGLang 的层搭成",
+          "focus": [
+            "model-defs",
+            "attention",
+            "moe",
+            "layers"
+          ],
+          "body": "以 llama.py 为例：每个解码层是 RadixAttention 加 MLP，线性层按张量并行切分；DeepSeek 等 MoE 模型的 MLP 换成专家层。最后由 LogitsProcessor 算出 logits。"
+        },
+        {
+          "title": "注意力读写 KV 显存池",
+          "focus": [
+            "attention",
+            "pools",
+            "flashinfer"
+          ],
+          "body": "RadixAttention 本身不做计算，而是交给当前的注意力后端。后端把这一步的新 K、V 写进 KV 显存池，再按每个请求在池里的 token 位置调用 FlashInfer、FlashAttention 或 Triton 的分页注意力内核。"
+        },
+        {
+          "title": "落到 sglang.kernels",
+          "focus": [
+            "k-ops",
+            "k-aot",
+            "k-reg"
+          ],
+          "body": "层里的计算最后调用 sglang.kernels：ops/ 按算子分组，注册表按 GPU 型号和能力挑选实现；部分算子来自预编译的 sgl_kernel 包，也有的在第一次用到时即时编译。"
+        },
+        {
+          "title": "多卡之间的通信",
+          "focus": [
+            "dist",
+            "nccl",
+            "moe"
+          ],
+          "body": "张量并行时，每层的输出要在多张卡之间 all-reduce；专家并行时 token 要发给持有对应专家的卡。通信组在调度器启动时建立，底层经 ctypes 调用 NCCL，也有自定义的 all-reduce 内核。"
+        }
+      ]
+    },
+    {
+      "title": "扩展到多个引擎",
+      "steps": [
+        {
+          "title": "路由器在前面",
+          "focus": [
+            "router",
+            "clients",
+            "server"
+          ],
+          "body": "sgl-router 是单独的 Rust 进程。部署由若干桶组成，每个桶要么是一组统一引擎，要么是 prefill 和 decode 两组引擎。请求到来时，路由器先选桶，再在桶内选引擎并转发。"
+        },
+        {
+          "title": "引擎上报 KV 事件和负载",
+          "focus": [
+            "scheduler",
+            "rt-state",
+            "kv-indexer"
+          ],
+          "body": "每个引擎的调度器经 ZMQ 发布 KV 事件（哪些块被缓存、被淘汰）和负载报告。路由器订阅它们，在本地维护前缀索引，从而把前缀相同的请求送到已经缓存了这段前缀的引擎；也可以改用外部 KV 索引服务。"
+        },
+        {
+          "title": "P/D 分离",
+          "focus": [
+            "pd",
+            "scheduler",
+            "rt-policy"
+          ],
+          "body": "P/D 模式下，路由器把同一个请求同时发给选中的 prefill 引擎和 decode 引擎。两边的调度器运行各自的事件循环：decode 端先预分配好 KV 显存，prefill 端算完后把 KV 发过去。"
+        },
+        {
+          "title": "KV 跨机器传输",
+          "focus": [
+            "transfer",
+            "kvxfer",
+            "hicache"
+          ],
+          "body": "KV 的搬运交给传输后端，常用 Mooncake 或 NIXL，经 RDMA 在机器之间直接传输显存里的数据。HiCache 可以再把 KV 分层放到主机内存和 Mooncake Store、3FS 等外部存储里，扩大可命中的缓存。"
+        },
+        {
+          "title": "数据并行与专家并行",
+          "focus": [
+            "dp-ctrl",
+            "dist"
+          ],
+          "body": "单个引擎内部也能横向扩展：DP 控制器拉起多组调度器，按负载分发请求；大型 MoE 模型可以开启专家并行，配合 EPLB 在卡之间重新分配专家。"
+        }
+      ]
+    }
+  ],
+  "translations": {
+    "en": {
+      "repo": {
+        "tagline": "Fast LLM and multimodal serving: prefix caching, continuous batching, many kinds of parallelism, multi-engine routing.",
+        "purpose": "SGLang serves models as an OpenAI-compatible API. An engine is three cooperating processes: TokenizerManager tokenizes, Scheduler batches and manages KV cache, DetokenizerManager restores text. ModelRunner runs on the GPU with sglang.kernels. A Rust sgl-router can front many engines and supports prefill/decode disaggregation. The repo also has SGLang Diffusion, a separate diffusion framework."
+      },
+      "layers": {
+        "entry": {
+          "label": "Entry and routing",
+          "hint": "Router, serving frontends and diffusion serving"
+        },
+        "core": {
+          "label": "SRT runtime",
+          "hint": "Scheduling, caching and execution inside one engine"
+        },
+        "base": {
+          "label": "Kernels and foundation",
+          "hint": "Kernel library and shared foundation"
+        }
+      },
+      "nodes": {
+        "router": {
+          "label": "SGL router",
+          "summary": "Standalone Rust service fronting many engines: buckets them by config (unified or P/D), picks one in the bucket and forwards. Engine load and KV events drive cache-, load- and session-aware routing.",
+          "responsibilities": [
+            "Accept OpenAI-compatible and /generate requests",
+            "Pick a bucket, then an engine (one of each for P/D)",
+            "Subscribe to engine KV events and load reports",
+            "Optional external KV index service"
+          ],
+          "entry_points": [
+            "Router process entry"
+          ],
+          "key_files": [
+            "Explains the default routing path: deployment layout, request flow and routing policies"
+          ]
+        },
+        "rt-api": {
+          "label": "API and forwarding",
+          "summary": "axum HTTP server: routes such as /v1/chat/completions and /generate, request preparation (tokenizing when needed), and forwarding to the chosen engine.",
+          "key_files": [
+            "Full handling of chat and completions requests: engine choice, prefix lookup, forwarding and retries"
+          ]
+        },
+        "rt-policy": {
+          "label": "Buckets and policies",
+          "summary": "Splits engines into buckets by config and picks one within a bucket via policies like cache-aware, power-of-two choices or session affinity; old legacy policies remain in policies/."
+        },
+        "rt-state": {
+          "label": "Engine pool and state",
+          "summary": "Engine registration, discovery and health checks; subscribes to each engine's ZMQ KV events and load reports to keep a prefix index and load table in the router."
+        },
+        "kv-indexer": {
+          "label": "External KV index",
+          "summary": "Optional standalone service: a bridge process subscribes to engine KV events and writes them over gRPC into an in-memory KV block index that answers the router's prefix-hit queries."
+        },
+        "frontend": {
+          "label": "Serving frontend",
+          "summary": "An engine's public face: Python by default (FastAPI app, OpenAI and other compatible APIs, Engine) or a Rust frontend in a thread of the scheduler process. Also the sglang CLI and frontend language."
+        },
+        "server": {
+          "label": "HTTP server and Engine",
+          "summary": "http_server.py defines the FastAPI routes. Engine starts TokenizerManager in the main process plus the scheduler and detokenizer processes; it also works in Python as an offline engine.",
+          "entry_points": [
+            "Launch HTTP server",
+            "Offline Engine API"
+          ]
+        },
+        "compat-api": {
+          "label": "Compatible APIs",
+          "summary": "OpenAI-compatible handlers for chat, completions, embeddings and more, plus Anthropic-, Ollama- and Cohere-style APIs; rewrites requests as internal generate requests for TokenizerManager.",
+          "key_files": [
+            "Chat requests: apply the chat template, parse tool calls and reasoning content, stream the response"
+          ]
+        },
+        "cli": {
+          "label": "CLI",
+          "summary": "sglang serve launches the language-model server; sglang generate hands off to the diffusion CLI.",
+          "entry_points": [
+            "sglang command"
+          ]
+        },
+        "lang": {
+          "label": "Frontend language",
+          "summary": "SGLang's original frontend DSL: prompt programs written in Python with gen and select, calling the server's /generate through RuntimeEndpoint."
+        },
+        "rs-server": {
+          "label": "Rust frontend",
+          "summary": "Rust HTTP/gRPC frontend replacing the Python API server, TokenizerManager and detokenizer. A PyO3 module running in a scheduler-process thread, it trades typed requests with the scheduler directly.",
+          "key_files": [
+            "Scheduler-side wrapper: startup, CPU core partitioning and forwarding of control messages"
+          ]
+        },
+        "rs-processor": {
+          "label": "Rust preprocessor",
+          "summary": "Wraps Dynamo's chat-template rendering, tokenizers, and tool-call and reasoning parsers for use by the Rust frontend."
+        },
+        "api-proto": {
+          "label": "API protocol",
+          "summary": "API types defined in proto/sglang/api/v1; sglang-api-types is generated from them and shared by the Rust frontend and the router."
+        },
+        "diffusion": {
+          "label": "SGLang Diffusion",
+          "summary": "Standalone framework for image, video, audio and action generation, with its own HTTP server, scheduler, pipelines and models; reuses some SRT layers and sglang.kernels ops.",
+          "key_files": [
+            "Overview of supported models and features"
+          ]
+        },
+        "dg-serve": {
+          "label": "Serving and scheduling",
+          "summary": "OpenAI-compatible image and video APIs plus a CLI; the scheduler hands requests to GPU workers, which build and run pipelines.",
+          "entry_points": [
+            "Image generation API"
+          ]
+        },
+        "dg-pipe": {
+          "label": "Generation pipelines",
+          "summary": "Pipelines composed of stages: text encoding, latent preparation, denoising loop, decoding. Each model registers its own pipeline in pipelines/."
+        },
+        "dg-models": {
+          "label": "DiT, VAE and more",
+          "summary": "Implementations of DiT, VAE, text encoders and other models, plus diffusion-specific layers (attention, quantization, etc.) and weight loading."
+        },
+        "dg-configs": {
+          "label": "Model/pipeline configs",
+          "summary": "Per-model architecture configs, pipeline configs and default sampling parameters."
+        },
+        "dg-apps": {
+          "label": "UI and plugins",
+          "summary": "ComfyUI plugin and web UI."
+        },
+        "managers": {
+          "label": "Request scheduling",
+          "summary": "An engine's multi-process core, linked by ZMQ: TokenizerManager tokenizes and relays requests; Scheduler batches, manages KV cache and drives the model; DetokenizerManager turns tokens into text.",
+          "responsibilities": [
+            "Tokenization and multimodal preprocessing",
+            "Continuous batching: batch building, preemption, retries",
+            "Prefix-cache matching and GPU memory budgeting",
+            "Driving model forward passes and sampling",
+            "Incremental detokenization and streaming output",
+            "Constrained decoding and tool-call parsing"
+          ],
+          "key_files": [
+            "Data structures for the requests and outputs passed between processes"
+          ]
+        },
+        "tok-mgr": {
+          "label": "TokenizerManager",
+          "summary": "Lives in the HTTP server's main process: tokenizes, preprocesses multimodal input, sends requests to the scheduler over ZMQ, collects results from the detokenizer and returns them as async streams.",
+          "entry_points": [
+            "Submit generate request"
+          ]
+        },
+        "scheduler": {
+          "label": "Scheduler",
+          "summary": "Event loop per TP process: takes requests, matches prefix cache, batches prefill/decode by policy, runs the model, handles results, sends output to detokenizer. CPU scheduling can overlap GPU work.",
+          "entry_points": [
+            "Scheduler process entry",
+            "Event loop"
+          ],
+          "key_files": [
+            "ScheduleBatch and ModelWorkerBatch: data structures carrying a batch from scheduling to execution",
+            "Orders the waiting queue by policies such as longest prefix, deciding which requests join this round's prefill"
+          ]
+        },
+        "detok": {
+          "label": "Detokenizer",
+          "summary": "Separate process: incrementally decodes output token ids into text, handles stop strings, and sends the result back to TokenizerManager.",
+          "entry_points": [
+            "Detokenizer event loop"
+          ]
+        },
+        "dp-ctrl": {
+          "label": "DP controller",
+          "summary": "Under data parallelism, launches several scheduler groups and spreads requests across the DP replicas by load."
+        },
+        "structured": {
+          "label": "Grammars and parsers",
+          "summary": "Grammar backends for constrained decoding (xgrammar, outlines, llguidance), plus tool-call and reasoning-content parsers."
+        },
+        "kvcache": {
+          "label": "KV cache",
+          "summary": "KV cache for all requests: a radix tree shares KV by prefix, memory pools allocate token slots, and HiCache tiers the cache into host memory and external storage.",
+          "key_files": [
+            "How the cache's parts split the work"
+          ]
+        },
+        "radix": {
+          "label": "Prefix cache tree",
+          "summary": "RadixCache and the unified radix cache: match, insert, lock and evict by token prefix, so requests sharing a prefix reuse already-computed KV.",
+          "entry_points": [
+            "Prefix matching"
+          ]
+        },
+        "rs-tree": {
+          "label": "Rust tree core",
+          "summary": "Tree operations of the unified radix cache (match, insert, evict, KV events) in Rust with PyO3 bindings; falls back to Python when the platform or config doesn't support it."
+        },
+        "pools": {
+          "label": "KV memory pools",
+          "summary": "Two-level req_to_token and token_to_kv GPU memory pools and allocators; ModelRunner creates them within the memory budget, and attention backends read and write K and V in them directly."
+        },
+        "hicache": {
+          "label": "HiCache tiered cache",
+          "summary": "Backs KV up to host memory (L2) and external storage (L3, e.g. Mooncake Store, 3FS), and loads it back to the GPU on a hit."
+        },
+        "disagg": {
+          "label": "P/D disaggregation",
+          "summary": "Runs prefill and decode on separate instances: the prefill instance computes, then sends KV to the decode instance. Also holds encoder disaggregation (EPD) and the KV event publisher."
+        },
+        "pd": {
+          "label": "Prefill and decode",
+          "summary": "Each role's scheduler event loop and queues: the prefill side sends KV once computed; the decode side preallocates memory and starts decoding once all KV has arrived."
+        },
+        "transfer": {
+          "label": "KV transfer backends",
+          "summary": "Transfer implementations such as Mooncake, NIXL, Mori and Ascend, chosen with --disaggregation-transfer-backend."
+        },
+        "epd": {
+          "label": "Encoder disaggregation",
+          "summary": "Runs the multimodal encoder on its own instance, then sends the embeddings to the language-model instance."
+        },
+        "executor": {
+          "label": "Model execution",
+          "summary": "Runs the scheduler's batches on the GPU: ModelRunner prepares a ForwardBatch, picks CUDA Graph or eager execution, then samples the next token. Also weight loading, speculative decoding and LoRA."
+        },
+        "runner": {
+          "label": "ModelRunner",
+          "summary": "Loads the model and creates the KV memory pools and attention backend. In forward, decode and prefill batches can replay captured CUDA Graphs; otherwise they run eagerly.",
+          "entry_points": [
+            "Forward one batch"
+          ],
+          "key_files": [
+            "ForwardBatch: the batch info passed to the model and every layer"
+          ]
+        },
+        "loader": {
+          "label": "Weight loading",
+          "summary": "Loads weights from local disk, Hugging Face Hub or remote storage (S3, Redis, another running instance), quantizing and sharding as needed."
+        },
+        "spec": {
+          "label": "Speculative decoding",
+          "summary": "EAGLE, MTP, n-gram and other speculative decoding: a draft model proposes several tokens and the target model verifies them in one pass."
+        },
+        "lora": {
+          "label": "LoRA",
+          "summary": "Loading, memory management and batched compute backends for multiple LoRA adapters."
+        },
+        "sampling": {
+          "label": "Sampling parameters",
+          "summary": "Per-batch sampling parameters and penalties (SamplingBatchInfo), custom logit processors, and beam search."
+        },
+        "compile": {
+          "label": "Compilation",
+          "summary": "Compile backends for torch.compile and piecewise CUDA Graphs."
+        },
+        "models": {
+          "label": "Model implementations",
+          "summary": "PyTorch implementations of hundreds of architectures (Llama, Qwen, DeepSeek, ...), model configs, and multimodal input processing for vision-language models."
+        },
+        "model-defs": {
+          "label": "Model definitions",
+          "summary": "One architecture per file: builds the model from SGLang layers (RadixAttention, parallel linear layers, MoE) and implements load_weights.",
+          "key_files": [
+            "The canonical example: how attention, MLP, decoder layers and LogitsProcessor fit together"
+          ]
+        },
+        "model-cfg": {
+          "label": "Model configs",
+          "summary": "ModelConfig and per-model Hugging Face config classes, plus adapters for transformers tokenizers and processors."
+        },
+        "mm": {
+          "label": "Multimodal processing",
+          "summary": "Image, video and audio preprocessors, plus the shared flow (mm_utils) that fills multimodal embeddings back into the token sequence."
+        },
+        "rs-mm": {
+          "label": "Rust MM preprocessing",
+          "summary": "Multimodal preprocessing written in Rust, built as the PyO3 extension _multimodal and called by some models' processors; the Rust frontend depends on it too."
+        },
+        "layers": {
+          "label": "Model layers",
+          "summary": "Layers the models use: attention, MoE, quantization, parallel linear, normalization, rotary embeddings, logits and sampling. Hardware backends supply implementations for non-CUDA devices.",
+          "key_files": [
+            "The attention layer used in models: hands the computation to the current attention backend"
+          ]
+        },
+        "attention": {
+          "label": "Attention backends",
+          "summary": "RadixAttention hands computation to the current attention backend: FlashInfer, FlashAttention, Triton, FlashMLA, TRT-LLM and more. Backends read and write K and V in the KV memory pool."
+        },
+        "moe": {
+          "label": "MoE",
+          "summary": "Expert routing (top-k), fused MoE kernels, and token dispatch under expert parallelism (DeepEP etc.)."
+        },
+        "quant": {
+          "label": "Quantization",
+          "summary": "Quantization methods such as FP8, FP4, INT8, AWQ and GPTQ, each supplying weight formats and compute for linear and MoE layers."
+        },
+        "hw": {
+          "label": "Other hardware backends",
+          "summary": "Attention, MoE, quantization, graph execution and memory pool implementations for NPU, MLU, XPU, MUSA, CPU and other devices."
+        },
+        "kernels": {
+          "label": "sglang.kernels",
+          "summary": "Unified kernel namespace: ops/ holds callable kernels by op group; a registry picks backends by hardware and capability; jit/ does JIT compiling; aot/ is source for the prebuilt sgl_kernel package.",
+          "key_files": [
+            "Directory conventions and the full list of op groups"
+          ]
+        },
+        "k-ops": {
+          "label": "Op implementations",
+          "summary": "Op groups for attention, MoE, GEMM, quantization, normalization, KV cache, sampling and more; one subpackage per group, written in Triton, CUDA or JIT."
+        },
+        "k-jit": {
+          "label": "JIT compilation",
+          "summary": "Tooling for JIT-compiling CUDA kernels, plus shared C++ sources."
+        },
+        "k-aot": {
+          "label": "Prebuilt sgl_kernel",
+          "summary": "Source tree of the AOT-compiled sgl_kernel package, with its own API and packaging; not shipped with the sglang package."
+        },
+        "k-reg": {
+          "label": "Registry and selection",
+          "summary": "KernelSpec, the registry, the selector that picks kernels by hardware capability, and BaseFusedOp for multi-backend ops."
+        },
+        "platform": {
+          "label": "Shared foundation",
+          "summary": "Base shared by all modules: launch args and env vars, distributed comms such as tensor parallel, device platform detection, Prometheus metrics and tracing, Rust extension loading, general utilities."
+        },
+        "config": {
+          "label": "Launch arguments",
+          "summary": "ServerArgs defines all CLI arguments; hooks in arg_groups validate and fill in args per model and hardware; environ.py registers environment variables."
+        },
+        "dist": {
+          "label": "Distributed comms",
+          "summary": "Sets up TP, PP, EP and DP groups; custom all-reduce and NCCL wrappers; expert load balancing (EPLB) and elastic EP."
+        },
+        "obs": {
+          "label": "Observability",
+          "summary": "Prometheus metrics, request tracing and performance timing."
+        },
+        "clients": {
+          "label": "Apps and clients",
+          "summary": "Apps, SDKs and curl calling the service; they can hit one engine directly or go through the router.",
+          "location": "HTTP: OpenAI-compatible API, /generate"
+        },
+        "hfhub": {
+          "label": "Hugging Face Hub",
+          "summary": "Source of model weights, configs and tokenizers.",
+          "location": "huggingface.co"
+        },
+        "flashinfer": {
+          "label": "FlashInfer",
+          "summary": "Widely used CUDA attention kernel library; also provides sampling and fused communication kernels.",
+          "location": "flashinfer Python package"
+        },
+        "nccl": {
+          "label": "NCCL / RCCL",
+          "summary": "Collective communication library between GPUs; SGLang calls it directly through ctypes.",
+          "location": "libnccl.so.2; librccl.so.1 on ROCm"
+        },
+        "kvxfer": {
+          "label": "Mooncake / NIXL",
+          "summary": "Cross-machine RDMA transfer engines that move KV between prefill and decode instances.",
+          "location": "mooncake and nixl Python packages"
+        },
+        "prometheus": {
+          "label": "Prometheus",
+          "summary": "Scrapes metrics such as throughput, latency and cache hit rate.",
+          "location": "The engine's /metrics endpoint"
+        },
+        "dynamo": {
+          "label": "Dynamo components",
+          "summary": "NVIDIA Dynamo's chat-template rendering, tokenizers and parsers, wrapped and used by the Rust preprocessor.",
+          "location": "Rust crates such as dynamo-renderer and dynamo-parsers"
+        }
+      },
+      "edges": {
+        "clients>rt-api:call": {
+          "label": "Requests via the router"
+        },
+        "clients>server:call": {
+          "label": "Direct HTTP to an engine"
+        },
+        "clients>dg-serve:call": {
+          "label": "Image and video generation requests"
+        },
+        "rt-api>rt-policy:call": {
+          "label": "Pick an engine within the bucket"
+        },
+        "rt-api>kv-indexer:call": {
+          "label": "Query prefix hits"
+        },
+        "rt-api>server:call": {
+          "label": "Forward to the chosen engine",
+          "note": "Target is the engine URL plus the original request path; in P/D mode the same request goes to both the prefill and decode engines."
+        },
+        "scheduler>rt-state:data": {
+          "label": "KV events and load reports",
+          "note": "Load goes out on this ZMQ PUB socket; KV events come from the publisher created at kv_events_publisher.py line 104, and the router subscribes in state/kv_events/subscriber.rs."
+        },
+        "scheduler>kv-indexer:data": {
+          "label": "KV events bridged into the index",
+          "note": "A bridge process subscribes to the engine's ZMQ KV events and writes them into the index over gRPC."
+        },
+        "server>compat-api:call": {
+          "label": "Hand to OpenAI-compatible handlers"
+        },
+        "server>tok-mgr:call": {
+          "label": "Native /generate requests"
+        },
+        "compat-api>tok-mgr:call": {
+          "label": "Submit rewritten generate request"
+        },
+        "compat-api>structured:call": {
+          "label": "Parse tool calls and reasoning"
+        },
+        "server>scheduler:call": {
+          "label": "Launch scheduler processes"
+        },
+        "server>detok:call": {
+          "label": "Launch detokenizer process"
+        },
+        "server>dp-ctrl:call": {
+          "label": "Under DP, launch via the DP controller"
+        },
+        "dp-ctrl>scheduler:call": {
+          "label": "One scheduler group per DP replica"
+        },
+        "server>prometheus:data": {
+          "label": "Expose /metrics"
+        },
+        "lang>server:call": {
+          "label": "Call /generate"
+        },
+        "cli>server:call": {
+          "label": "sglang serve launches the server"
+        },
+        "cli>dg-serve:call": {
+          "label": "sglang generate goes to diffusion CLI"
+        },
+        "tok-mgr>scheduler:data": {
+          "label": "Tokenized requests (ZMQ)"
+        },
+        "tok-mgr>mm:call": {
+          "label": "Preprocess image and video input"
+        },
+        "scheduler>detok:data": {
+          "label": "Output token ids (ZMQ)"
+        },
+        "detok>tok-mgr:data": {
+          "label": "Decoded text (ZMQ)"
+        },
+        "rs-server>scheduler:data": {
+          "label": "In-process request exchange",
+          "note": "With the Rust frontend on, the scheduler reads requests from the embedded Rust server instead of ZMQ; the Rust server runs as a thread in the scheduler process."
+        },
+        "rs-server>rs-processor:call": {
+          "label": "Tokenize and render chat templates"
+        },
+        "rs-processor>dynamo:call": {
+          "label": "Wrap Dynamo's parsers"
+        },
+        "mm>rs-mm:call": {
+          "label": "Call the Rust preprocessing extension"
+        },
+        "scheduler>radix:call": {
+          "label": "Match request prefixes",
+          "note": "At scheduler.py line 4153 the scheduler calls init_next_round_input for each new request, which then calls the prefix tree's match_prefix."
+        },
+        "radix>rs-tree:call": {
+          "label": "Uses the Rust tree core by default"
+        },
+        "scheduler>runner:call": {
+          "label": "Run a batch"
+        },
+        "scheduler>structured:call": {
+          "label": "Grammar for constrained decoding"
+        },
+        "scheduler>spec:call": {
+          "label": "Create the draft worker"
+        },
+        "scheduler>pd:call": {
+          "label": "Event loops for P/D roles",
+          "note": "--disaggregation-mode selects the event loop; the prefill and decode loops are defined in disaggregation/ and mixed into the scheduler."
+        },
+        "scheduler>dist:call": {
+          "label": "Set up TP, PP and other groups"
+        },
+        "pd>transfer:call": {
+          "label": "Create KV sender for the backend"
+        },
+        "transfer>kvxfer:call": {
+          "label": "Move KV over RDMA",
+          "note": "This is the NIXL backend; the Mooncake backend uses the mooncake package via distributed/device_communicators/mooncake_transfer_engine.py."
+        },
+        "spec>runner:call": {
+          "label": "Draft model forward"
+        },
+        "runner>model-defs:call": {
+          "label": "Call the model's forward",
+          "note": "This is the eager path; CUDA Graph capture also calls model.forward (runner/base_runner.py line 836)."
+        },
+        "runner>loader:call": {
+          "label": "Load weights"
+        },
+        "loader>hfhub:data": {
+          "label": "Download weights and configs"
+        },
+        "runner>attention:call": {
+          "label": "Create attention backend by name"
+        },
+        "runner>pools:call": {
+          "label": "Create KV pools within memory budget",
+          "note": "The returned req_to_token_pool and token_to_kv_pool are stored on ModelRunner at lines 1152-1154; the scheduler and attention backends both take them from there."
+        },
+        "runner>layers:call": {
+          "label": "Sample the next token"
+        },
+        "runner>lora:call": {
+          "label": "Manage LoRA adapters"
+        },
+        "model-defs>attention:call": {
+          "label": "One RadixAttention per layer"
+        },
+        "model-defs>layers:call": {
+          "label": "Compute logits"
+        },
+        "model-defs>moe:call": {
+          "label": "MoE expert layers"
+        },
+        "attention>pools:call": {
+          "label": "Read and write K, V in the pool",
+          "note": "Backends write new K and V into this pool, e.g. the store at triton_backend.py line 1812."
+        },
+        "attention>flashinfer:call": {
+          "label": "FlashInfer attention kernels"
+        },
+        "attention>k-ops:call": {
+          "label": "KV indexing and other ops"
+        },
+        "layers>k-aot:call": {
+          "label": "Prebuilt ops such as rmsnorm"
+        },
+        "k-ops>k-reg:call": {
+          "label": "Register each backend's implementation"
+        },
+        "k-ops>k-jit:call": {
+          "label": "JIT-compile CUDA kernels"
+        },
+        "dist>nccl:call": {
+          "label": "Call NCCL via ctypes"
+        },
+        "dg-serve>dg-pipe:call": {
+          "label": "Build and run pipelines"
+        },
+        "dg-pipe>dg-models:call": {
+          "label": "Denoising loop calls DiT"
+        },
+        "dg-models>k-ops:call": {
+          "label": "Diffusion-specific ops"
+        }
+      },
+      "tours": [
+        {
+          "title": "The journey of a chat request",
+          "steps": [
+            {
+              "title": "Getting in: router or direct",
+              "body": "An app sends POST /v1/chat/completions. With several engines, it first reaches sgl-router, which picks a bucket, then an engine in it by cache hits, load or session, and forwards the original request. With one engine, the request goes straight to the FastAPI routes in http_server.py."
+            },
+            {
+              "title": "Apply the template, hand to TokenizerManager",
+              "body": "The route passes the request to the OpenAI-compatible handler serving_chat.py, which applies the model's chat template, rewrites the parameters as an internal generate request and calls TokenizerManager.generate_request. Native /generate skips this step and calls it directly."
+            },
+            {
+              "title": "Tokenize, then over ZMQ to the scheduler",
+              "body": "TokenizerManager shares a process with the HTTP server. It tokenizes the text, passes images and video to the multimodal processor, sends the request to the scheduler process over ZMQ, and waits for results on an async stream."
+            },
+            {
+              "title": "The scheduler's event loop",
+              "body": "Each round the scheduler does four things: queue new requests; match new requests against cached prefixes in the prefix tree; pick waiting requests for a prefill batch, or keep advancing the decode batch; run the batch and process results. Prefix hits are not recomputed."
+            },
+            {
+              "title": "The batch runs on the GPU",
+              "body": "TpModelWorker wraps the batch in a ForwardBatch and passes it to ModelRunner.forward. Decode and prefill batches replay a captured CUDA Graph when they can, otherwise run eagerly; both paths call the model's forward, and the sampler then produces the next token."
+            },
+            {
+              "title": "Output returns via the detokenizer",
+              "body": "The scheduler sends new token ids over ZMQ to the detokenizer process, which decodes them incrementally, handles stop strings and sends the text back to TokenizerManager. TokenizerManager hands it to the waiting async stream, and the HTTP server streams it to the client as SSE."
+            },
+            {
+              "title": "The other path: Rust frontend",
+              "body": "With the Rust frontend enabled, sglang-server handles HTTP, tokenization and detokenization. It runs as a PyO3 module on a thread inside the scheduler process; the scheduler reads typed requests from it directly, bypassing ZMQ and the Python main process."
+            }
+          ]
+        },
+        {
+          "title": "How a batch is computed on the GPU",
+          "steps": [
+            {
+              "title": "Everything is set up at startup",
+              "body": "At startup ModelRunner loads weights (local or from Hugging Face Hub), sizes the KV memory pools to the remaining GPU memory, and creates the attention backend by name. The scheduler and every layer then share these objects."
+            },
+            {
+              "title": "CUDA Graph or eager",
+              "body": "forward first checks whether the batch can use a CUDA Graph: decode batches and suitable prefill batches replay graphs captured at startup, saving per-kernel launch overhead. Otherwise EagerRunner executes the batch eagerly."
+            },
+            {
+              "title": "Models are built from SGLang layers",
+              "body": "Take llama.py: each decoder layer is RadixAttention plus an MLP, with linear layers split for tensor parallelism; MoE models such as DeepSeek swap the MLP for an expert layer. LogitsProcessor computes the logits at the end."
+            },
+            {
+              "title": "Attention reads and writes the KV pool",
+              "body": "RadixAttention computes nothing itself; it delegates to the current attention backend. The backend writes this step's new K and V into the KV memory pool, then calls FlashInfer, FlashAttention or Triton paged-attention kernels using each request's token positions in the pool."
+            },
+            {
+              "title": "Down to sglang.kernels",
+              "body": "Layer compute ends in sglang.kernels: ops/ is grouped by op, and the registry picks an implementation by GPU model and capability. Some ops come from the prebuilt sgl_kernel package; others are JIT-compiled on first use."
+            },
+            {
+              "title": "Communication across GPUs",
+              "body": "With tensor parallelism, each layer's output is all-reduced across GPUs; with expert parallelism, tokens go to the GPU holding their expert. Groups are set up when the scheduler starts. Underneath, NCCL is called via ctypes, and there are custom all-reduce kernels too."
+            }
+          ]
+        },
+        {
+          "title": "Scaling to multiple engines",
+          "steps": [
+            {
+              "title": "The router in front",
+              "body": "sgl-router is a separate Rust process. A deployment consists of buckets; each is either one group of unified engines or two groups, prefill and decode. For each request, the router picks a bucket, then an engine in it, and forwards."
+            },
+            {
+              "title": "Engines report KV events and load",
+              "body": "Each engine's scheduler publishes KV events (which blocks were cached or evicted) and load reports over ZMQ. The router subscribes and keeps a local prefix index, so requests sharing a prefix go to the engine that already caches it. An external KV index service can be used instead."
+            },
+            {
+              "title": "P/D disaggregation",
+              "body": "In P/D mode the router sends the same request to both the chosen prefill engine and decode engine. Each side's scheduler runs its own event loop: the decode side preallocates KV memory, and the prefill side sends the KV over once computed."
+            },
+            {
+              "title": "Moving KV across machines",
+              "body": "A transfer backend, usually Mooncake or NIXL, moves KV directly between machines' GPU memory over RDMA. HiCache can further tier KV into host memory and external storage such as Mooncake Store or 3FS, enlarging the cache requests can hit."
+            },
+            {
+              "title": "Data and expert parallelism",
+              "body": "A single engine can also scale out: the DP controller launches several scheduler groups and distributes requests by load. Large MoE models can enable expert parallelism, with EPLB redistributing experts across GPUs."
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

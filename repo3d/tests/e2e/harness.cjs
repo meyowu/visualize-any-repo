@@ -9,8 +9,8 @@ const { assemble, styles, DEFAULT_STYLE } = require('./assemble.cjs');
 const OUT = path.join(__dirname, 'out');
 const PAGES = path.join(OUT, 'pages');
 const SHOTS = path.join(OUT, 'shots');
-/* the dev maps, then real-world fixtures: maps of three public repositories, validated, under examples/ */
-const EXAMPLES = ['typst', 'poetry', 'excalidraw'];
+/* the dev maps, then real-world fixtures: maps of four public repositories, validated, under examples/ */
+const EXAMPLES = ['typst', 'poetry', 'excalidraw', 'sglang'];
 const MAPS = ['saas', 'compiler', 'ml', 'firmware', 'dense', 'stress', 'minimal', 'shelves'].concat(EXAMPLES);
 const THEMES = ['light', 'dark'];
 /* the 3D view, and the flat view that takes over without WebGL; the second element joins the URL state */

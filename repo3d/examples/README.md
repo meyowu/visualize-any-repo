@@ -1,9 +1,9 @@
 # Examples
 
-Three maps of real, unrelated public repositories, each of a different archetype, written by
+Four maps of real, unrelated public repositories, each of a different archetype, written by
 following the workflow in `../SKILL.md`. Each directory holds the map (`repo_map.json`, derived and
 validated against the commit below), `screenshot.jpg` (the default view) and `screenshot-selected.jpg`
-(the busiest part selected). The built pages are not committed; rebuild them with the command given,
+(the busiest part selected), and `screenshot-atelier.jpg` (the default view in the Atelier style). The built pages are not committed; rebuild them with the command given,
 run from `repo3d/`. To ground a map again, clone the repository at the commit and run
 `repo3d check --root <clone> examples/<name>/repo_map.json`.
 
@@ -26,3 +26,12 @@ the embeddable editor package, small model packages, and the excalidraw.com app 
 collaboration. Chosen because one package holds two thirds of the code and must be split by domain,
 and because the app talks to six outside services that only the code reveals.
 Rebuild: `PYTHONPATH=src python3 -m repo3d build examples/excalidraw/repo_map.json --out examples/excalidraw`
+
+**SGLang** (Service system), https://github.com/sgl-project/sglang at commit
+`291fbfccf25aa22cf2237de75536bd8eb658bb38`. An inference server for large language and multimodal
+models, about 6,000 source files, mostly Python with Rust, C++ and CUDA: a Rust router in front of many
+engines, the serving frontends, an engine of three cooperating processes (tokenizer, scheduler,
+detokenizer), the KV cache and the kernels. Chosen for its size, because the processes talk over ZMQ
+sockets that no import shows, and because the map is written in Chinese with an English translation
+(`translations`); the screenshots show the English text (`#lang=en`).
+Rebuild: `PYTHONPATH=src python3 -m repo3d build examples/sglang/repo_map.json --out examples/sglang`

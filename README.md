@@ -11,7 +11,7 @@ It comes as an agent skill: you ask your coding agent for a map, the agent reads
 and the bundled CLI checks it and builds the page. The skill uses the open
 [Agent Skills](https://agentskills.io) format, which Claude Code, Codex, Cursor, GitHub Copilot, Gemini
 CLI, OpenCode and many other agents read, and it needs only Python 3.9 or later. Maps of
-[Poetry, Typst and Excalidraw](repo3d/examples/) show the result.
+[Poetry, Typst, Excalidraw and SGLang](repo3d/examples/) show the result.
 
 ## Install
 

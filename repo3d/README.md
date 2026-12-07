@@ -7,7 +7,7 @@ the tool checks those citations against the tree before it builds the page.
 
 ![The Excalidraw example: four layers, from the apps down to geometry, with the services the app talks to](examples/excalidraw/screenshot.jpg)
 
-The map behind this picture and two more, for Poetry and Typst, are in [`examples/`](examples/).
+The map behind this picture and three more, for Poetry, Typst and SGLang, are in [`examples/`](examples/).
 
 The same map can be drawn in a second style, **Atelier**: each layer a glass floor in a tower, its parts
 standing on a ring, the wiring hung around the rims. Choose it with `repo3d build --style atelier`;
