@@ -5,7 +5,10 @@ interactive 3D picture of its architecture, with the layers, the parts on them, 
 and guided tours for newcomers. Every call and data link cites a real line of code, and the tool checks
 each citation before it builds the page; import links come straight from a scan of the code.
 
-![Excalidraw mapped by repo3d: four layers from the apps down to geometry, links wired as shared rails and risers](repo3d/examples/excalidraw/screenshot.jpg)
+[![A 57-second demo on SGLang: the 3D map, a part selected, the line of code behind a link, a part opened in place, a guided tour the camera follows, two languages and the Atelier style](media/repo3d-demo.webp)](media/repo3d-demo.mp4)
+
+The demo above shows the [SGLang](repo3d/examples/) map and loops without sound. The full video, in
+1080p, is [`media/repo3d-demo.mp4`](media/repo3d-demo.mp4) (57 s).
 
 It comes as an agent skill: you ask your coding agent for a map, the agent reads the code and writes it,
 and the bundled CLI checks it and builds the page. The skill uses the open
